@@ -4,7 +4,9 @@ namespace Tests\Unit\Actions\Sorteo;
 
 use App\Actions\Sorteo\ExecuteSorteoAction;
 use App\Contracts\RandomizerContract;
+use App\Enums\ImportStatus;
 use App\Models\Ganador;
+use App\Models\ImportLog;
 use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
 use App\Models\ParticipanteSorteo;
@@ -99,5 +101,25 @@ class ExecuteSorteoActionTest extends TestCase
         $mockRng = $this->createMock(RandomizerContract::class);
         $action = new ExecuteSorteoAction($mockRng);
         $action->execute($instancia->id);
+    }
+
+    public function test_it_refuses_to_draw_when_the_latest_import_is_not_completed(): void
+    {
+        $sorteo = Sorteo::create(['nombre' => 'Sorteo Test', 'instancias_por_sorteo' => 10]);
+        $instancia = InstanciaSorteo::create(['sorteo_id' => $sorteo->id, 'nombre' => 'Instancia 1', 'fecha_ejecucion' => now()]);
+        $premio = Premio::create(['nombre' => 'Auto 0KM']);
+        PremioInstancia::create(['instancia_sorteo_id' => $instancia->id, 'premio_id' => $premio->id, 'posicion' => 1, 'cantidad' => 1]);
+        Inscripto::create(['sorteo_id' => $sorteo->id, 'dni' => '111', 'carton_number' => '1001', 'full_name' => 'Juan']);
+        ParticipanteSorteo::create(['instancia_sorteo_id' => $instancia->id, 'carton_number' => '1001', 'procesado_en' => now()]);
+        ImportLog::create(['sorteo_id' => $sorteo->id, 'file_name' => 'incompleta.csv', 'total_rows' => 10, 'status' => ImportStatus::Fallida]);
+
+        try {
+            (new ExecuteSorteoAction($this->createStub(RandomizerContract::class)))->execute($instancia->id);
+            $this->fail('Debió rechazar el sorteo.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('incompleta.csv', $e->getMessage());
+        }
+
+        $this->assertSame(0, Ganador::count());
     }
 }

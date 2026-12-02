@@ -61,6 +61,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
         if (!confirm("¿Estás seguro de limpiar y recargar participantes? Esto eliminará la lista actual de participantes habilitados para esta instancia.")) return;
         setLoading(true);
         router.post(instancias.clean.url({ instancia: instancia.id }), {}, {
+            onError: (errors) => alert(errors.error ?? "No se pudieron cargar los participantes."),
             onFinish: () => setLoading(false)
         });
     };

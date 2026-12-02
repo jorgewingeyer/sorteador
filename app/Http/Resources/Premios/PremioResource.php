@@ -22,7 +22,9 @@ class PremioResource extends JsonResource
             'descripcion' => $this->descripcion,
             'sorteos' => $this->whenLoaded('instancias', fn () => $this->instancias->map(fn (PremioInstancia $asignacion): array => [
                 'id' => $asignacion->id,
+                'sorteo_id' => $asignacion->instanciaSorteo->sorteo_id,
                 'nombre' => $asignacion->instanciaSorteo->sorteo->nombre,
+                'instancia_id' => $asignacion->instancia_sorteo_id,
                 'instancia' => $asignacion->instanciaSorteo->nombre,
                 'posicion' => $asignacion->posicion,
             ])->values()),

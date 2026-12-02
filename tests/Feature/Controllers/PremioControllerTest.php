@@ -19,7 +19,9 @@ it('lists the sorteos where each prize is assigned', function () {
 
             return $porNombre['Premio 1']['sorteos'] === [[
                 'id' => $caso->premios[0]->id,
+                'sorteo_id' => $caso->sorteo->id,
                 'nombre' => 'Sorteo Test',
+                'instancia_id' => $caso->instancia->id,
                 'instancia' => 'Instancia 1',
                 'posicion' => 1,
             ]] && $porNombre['Sin asignar']['sorteos'] === [];

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Link } from '@inertiajs/react';
 import { ToggleTheme } from '@/layouts/app/toogle-theme';
-import { dashboard, login } from '@/routes';
+import { login, sorteo } from '@/routes';
 
 interface HeaderProps {
     isAuthenticated: boolean;
@@ -18,11 +18,11 @@ export function Header({ isAuthenticated }: HeaderProps) {
                 {isAuthenticated ? (
                     <>
                         <Link
-                            href={dashboard()}
+                            href={sorteo()}
                             className="px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 backdrop-blur-sm"
                             style={{ color: 'white', border: '1px solid rgba(255,255,255,0.4)' }}
                         >
-                            Dashboard
+                            Panel
                         </Link>
                         <div style={{ width: '1px', height: '20px', background: 'rgba(255,255,255,0.3)' }} />
                         <ThemeToggle />

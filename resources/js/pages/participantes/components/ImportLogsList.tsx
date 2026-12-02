@@ -122,10 +122,9 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
             <TableRow>
               <TableHead>Fecha</TableHead>
               <TableHead>Archivo</TableHead>
-              <TableHead>Usuario</TableHead>
               <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Filas en CSV</TableHead>
-              <TableHead className="text-right">Nuevos Inscriptos</TableHead>
+              <TableHead className="text-right">Filas</TableHead>
+              <TableHead className="text-right">Nuevos</TableHead>
               <TableHead className="text-right">Ya existían</TableHead>
               <TableHead className="text-right">Errores</TableHead>
             </TableRow>
@@ -133,12 +132,12 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
           <TableBody>
             {loading && logs.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="text-center h-24">Cargando...</TableCell>
+                <TableCell colSpan={7} className="text-center h-24">Cargando...</TableCell>
               </TableRow>
             )}
             {!loading && logs.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="text-center h-24 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center h-24 text-muted-foreground">
                   No hay registros de importación.
                 </TableCell>
               </TableRow>
@@ -149,14 +148,16 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
               return (
                 <Fragment key={log.id}>
                   <TableRow key={log.id}>
-                    <TableCell>{format(new Date(log.created_at), "d MMM yyyy HH:mm", { locale: es })}</TableCell>
+                    <TableCell>
+                      <div>{format(new Date(log.created_at), "d MMM yyyy HH:mm", { locale: es })}</div>
+                      <div className="text-xs text-muted-foreground">{log.user?.name ?? 'Sistema'}</div>
+                    </TableCell>
                     <TableCell>
                         <div className="flex flex-col">
-                            <span className="font-medium">{log.file_name}</span>
+                            <span className="font-medium whitespace-normal break-all">{log.file_name}</span>
                             <span className="text-xs text-muted-foreground">{(log.file_size / 1024).toFixed(1)} KB</span>
                         </div>
                     </TableCell>
-                    <TableCell>{log.user?.name ?? 'Sistema'}</TableCell>
                     <TableCell>
                       <Badge variant={STATUS_BADGES[log.status].variant}>{STATUS_BADGES[log.status].label}</Badge>
                     </TableCell>
@@ -180,7 +181,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                   </TableRow>
                   {debugEntries.length > 0 && (
                     <TableRow key={`${log.id}-debug`}>
-                      <TableCell colSpan={8} className="bg-muted/30">
+                      <TableCell colSpan={7} className="bg-muted/30">
                         <details>
                           <summary className="cursor-pointer text-sm font-medium">
                             Ver descartes ({log.error_count}) · Duplicados detectados: {log.duplicate_count}

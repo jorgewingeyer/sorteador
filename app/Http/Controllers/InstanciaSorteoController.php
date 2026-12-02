@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Instancia\AddPremioToInstancia;
+use App\Actions\Instancia\AvanceDePremios;
 use App\Actions\Instancia\RemovePremioFromInstancia;
+use App\Actions\Instancia\SiguientePaso;
 use App\Actions\Instancia\UpdateInstancia;
 use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Premios\GetAllPremios;
@@ -23,7 +25,13 @@ class InstanciaSorteoController extends Controller
 {
     public function show(InstanciaSorteo $instancia): Response
     {
-        $instancia->load(['sorteo', 'ganadores.premioInstancia.premio', 'ganadores.inscripto', 'ganadores.entregaPremio', 'premiosInstancia.premio']);
+        $instancia->load([
+            'sorteo.ultimoImport',
+            'ganadores' => fn ($query) => $query->orderByDesc('id'),
+            'ganadores.premioInstancia.premio',
+            'ganadores.inscripto',
+            'ganadores.entregaPremio',
+        ]);
 
         // Count participants ready for raffle
         $participantsCount = $instancia->participantesSorteo()->count();
@@ -40,6 +48,8 @@ class InstanciaSorteoController extends Controller
             'instancia' => (new InstanciaSorteoResource($instancia))->resolve(),
             'sorteo' => (new \App\Http\Resources\SorteoResource($instancia->sorteo))->resolve(),
             'participantsCount' => $participantsCount,
+            'avance' => AvanceDePremios::execute($instancia),
+            'paso' => SiguientePaso::execute($instancia, $instancia->sorteo, $instancia->sorteo->ultimoImport)->value,
             'ganadores' => $instancia->ganadores, // TODO: Use resource
             'premios' => PremioResource::collection($premios)->resolve(),
         ]);

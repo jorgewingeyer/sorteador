@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sorteo;
 
+use App\Actions\Participantes\EnsureLatestImportCompleted;
 use App\Contracts\RandomizerContract;
 use App\Enums\InstanciaStatus;
 use App\Models\Ganador;
@@ -35,6 +36,8 @@ class ExecuteSorteoAction
         if ($instancia->estado === InstanciaStatus::Finalizada) {
             throw new Exception('Esta instancia de sorteo ya ha finalizado.');
         }
+
+        EnsureLatestImportCompleted::execute($instancia->sorteo_id);
 
         // 1. Verificar si hay participantes habilitados
         $totalParticipantes = ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)->count();

@@ -3,6 +3,7 @@
 namespace Tests\Unit\Actions\Participantes;
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Enums\ImportStatus;
 use App\Models\Ganador;
 use App\Models\ImportLog;
 use App\Models\Inscripto;
@@ -35,6 +36,7 @@ class CleanParticipantesActionTest extends TestCase
             'imported_rows' => 4,
             'skipped_rows' => 0,
             'error_log' => [],
+            'status' => ImportStatus::Completada,
         ]);
 
         // Cartón 1001 aparece 3 veces (distintos DNI)
@@ -67,6 +69,7 @@ class CleanParticipantesActionTest extends TestCase
             'imported_rows' => 2,
             'skipped_rows' => 0,
             'error_log' => [],
+            'status' => ImportStatus::Completada,
         ]);
 
         Inscripto::create(['sorteo_id' => $sorteo->id, 'dni' => '111', 'carton_number' => 'WINNER', 'full_name' => 'Ganador', 'import_log_id' => $log->id]);
@@ -114,6 +117,7 @@ class CleanParticipantesActionTest extends TestCase
             'imported_rows' => 2,
             'skipped_rows' => 0,
             'error_log' => [],
+            'status' => ImportStatus::Completada,
         ]);
 
         Inscripto::create(['sorteo_id' => $sorteo->id, 'dni' => '999', 'carton_number' => 'OLD-001', 'full_name' => 'Fantasma', 'import_log_id' => $oldLog->id]);
@@ -128,6 +132,7 @@ class CleanParticipantesActionTest extends TestCase
             'imported_rows' => 1,
             'skipped_rows' => 1,
             'error_log' => [],
+            'status' => ImportStatus::Completada,
         ]);
 
         // OLD-001 aparece en el nuevo CSV → su import_log_id se actualiza al nuevo log
@@ -144,5 +149,25 @@ class CleanParticipantesActionTest extends TestCase
         $this->assertDatabaseHas('participantes_sorteo', ['carton_number' => 'OLD-001']);
         $this->assertDatabaseHas('participantes_sorteo', ['carton_number' => 'NEW-001']);
         $this->assertDatabaseMissing('participantes_sorteo', ['carton_number' => 'OLD-002']);
+    }
+
+    public function test_it_refuses_to_load_participants_when_the_latest_import_is_not_completed(): void
+    {
+        foreach ([ImportStatus::Procesando, ImportStatus::Fallida] as $status) {
+            $sorteo = Sorteo::create(['nombre' => "Sorteo {$status->value}", 'instancias_por_sorteo' => 10]);
+            $instancia = InstanciaSorteo::create(['sorteo_id' => $sorteo->id, 'nombre' => 'Instancia 1', 'fecha_ejecucion' => now()]);
+            ImportLog::create(['sorteo_id' => $sorteo->id, 'file_name' => 'completa.csv', 'total_rows' => 1, 'status' => ImportStatus::Completada]);
+            ImportLog::create(['sorteo_id' => $sorteo->id, 'file_name' => 'incompleta.csv', 'total_rows' => 10, 'status' => $status]);
+            ParticipanteSorteo::create(['instancia_sorteo_id' => $instancia->id, 'carton_number' => '1001', 'procesado_en' => now()]);
+
+            try {
+                CleanParticipantesAction::execute($instancia->id);
+                $this->fail("Debió rechazar una importación {$status->value}.");
+            } catch (\RuntimeException $e) {
+                $this->assertStringContainsString('incompleta.csv', $e->getMessage());
+            }
+
+            $this->assertDatabaseHas('participantes_sorteo', ['instancia_sorteo_id' => $instancia->id, 'carton_number' => '1001']);
+        }
     }
 }

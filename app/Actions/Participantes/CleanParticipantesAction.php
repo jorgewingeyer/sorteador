@@ -3,7 +3,6 @@
 namespace App\Actions\Participantes;
 
 use App\Actions\Action;
-use App\Models\ImportLog;
 use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +12,8 @@ class CleanParticipantesAction extends Action
 {
     /**
      * Limpia y recarga la tabla de participantes_sorteo para una instancia específica.
+     *
+     * Rechaza la carga si el último import del sorteo no está completo.
      *
      * 1. Elimina registros previos de esa instancia.
      * 2. Obtiene inscriptos únicos del sorteo padre filtrados por el último import.
@@ -27,10 +28,7 @@ class CleanParticipantesAction extends Action
         // Determinar el import más reciente ANTES de la transacción.
         // Se hace aquí para evitar problemas de visibilidad de datos en SQLite
         // con SAVEPOINTs anidados (ej: tests con RefreshDatabase).
-        $latestImportLogId = ImportLog::where('sorteo_id', $sorteoId)
-            ->orderByDesc('id')
-            ->pluck('id')
-            ->first();
+        $latestImportLogId = EnsureLatestImportCompleted::execute($sorteoId)?->id;
 
         Log::info("Iniciando limpieza de participantes para instancia {$instanciaSorteoId} (Sorteo {$sorteoId})", [
             'latest_import_log_id' => $latestImportLogId,

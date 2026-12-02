@@ -20,8 +20,23 @@ interface ImportLogDebugEntry {
   match?: ImportLogMatch
 }
 
+type ImportStatus = "procesando" | "completada" | "fallida"
+
+const STATUS_BADGES: Record<ImportStatus, { label: string; variant: "default" | "secondary" | "destructive" }> = {
+  procesando: { label: "En proceso", variant: "secondary" },
+  completada: { label: "Completa", variant: "default" },
+  fallida: { label: "Incompleta", variant: "destructive" },
+}
+
+const ENTRY_LABELS: Record<NonNullable<ImportLogDebugEntry["type"]>, string> = {
+  duplicate: "Descartado por duplicado",
+  validation: "Descartado por validación",
+  exception: "Error",
+}
+
 interface ImportLog {
   id: number
+  status: ImportStatus
   file_name: string
   file_size: number
   total_rows: number
@@ -86,6 +101,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
               <TableHead>Fecha</TableHead>
               <TableHead>Archivo</TableHead>
               <TableHead>Usuario</TableHead>
+              <TableHead>Estado</TableHead>
               <TableHead className="text-right">Filas en CSV</TableHead>
               <TableHead className="text-right">Nuevos Inscriptos</TableHead>
               <TableHead className="text-right">Ya existían</TableHead>
@@ -95,12 +111,12 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
           <TableBody>
             {loading && logs.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="text-center h-24">Cargando...</TableCell>
+                <TableCell colSpan={8} className="text-center h-24">Cargando...</TableCell>
               </TableRow>
             )}
             {!loading && logs.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="text-center h-24 text-muted-foreground">
+                <TableCell colSpan={8} className="text-center h-24 text-muted-foreground">
                   No hay registros de importación.
                 </TableCell>
               </TableRow>
@@ -120,6 +136,9 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                         </div>
                     </TableCell>
                     <TableCell>{log.user?.name ?? 'Sistema'}</TableCell>
+                    <TableCell>
+                      <Badge variant={STATUS_BADGES[log.status].variant}>{STATUS_BADGES[log.status].label}</Badge>
+                    </TableCell>
                     <TableCell className="text-right">{log.total_rows.toLocaleString()}</TableCell>
                     <TableCell className="text-right font-medium text-green-700 dark:text-green-400">
                       {log.imported_rows.toLocaleString()}
@@ -140,7 +159,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                   </TableRow>
                   {debugEntries.length > 0 && (
                     <TableRow key={`${log.id}-debug`}>
-                      <TableCell colSpan={7} className="bg-muted/30">
+                      <TableCell colSpan={8} className="bg-muted/30">
                         <details>
                           <summary className="cursor-pointer text-sm font-medium">
                             Ver debug completo de descartes ({debugEntries.length}) · Duplicados detectados: {duplicateEntries.length}
@@ -157,7 +176,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                               >
                                 <div className="flex flex-wrap items-center gap-2">
                                   <Badge variant={entry.type === "duplicate" ? "destructive" : "secondary"}>
-                                    {entry.type === "duplicate" ? "Descartado por duplicado" : "Descartado por validación"}
+                                    {ENTRY_LABELS[entry.type ?? "validation"]}
                                   </Badge>
                                   <span>Línea {entry.line ?? "-"}</span>
                                   {entry.original_line ? <span>Duplica a línea {entry.original_line}</span> : null}

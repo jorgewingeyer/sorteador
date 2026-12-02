@@ -3,17 +3,17 @@
 namespace App\Actions\Participantes;
 
 use App\Actions\Action;
-use App\Actions\Participantes\Transformers\CsvParticipanteTransformer;
+use App\Enums\ImportStatus;
 use App\Jobs\ProcessCsvChunk;
 use App\Models\ImportLog;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 /**
  * ImportParticipantesFromCSV
  *
- * Streams a CSV file, transforms rows, validates, and inserts in chunks.
+ * Streams a CSV file and queues its rows in chunks for ProcessCsvChunk.
  */
 abstract class ImportParticipantesFromCSV extends Action
 {
@@ -68,9 +68,16 @@ abstract class ImportParticipantesFromCSV extends Action
         $headers = [];
         $batch = [];
 
+        // Un import nuevo reemplaza a los que quedaron sin terminar: sus bloques pendientes ya no se procesan.
+        ImportLog::where('sorteo_id', $sorteoId)
+            ->where('status', ImportStatus::Procesando)
+            ->get()
+            ->each(fn (ImportLog $unfinished) => $unfinished->markAsFailed('Reemplazada por una importación más nueva.'));
+
         // Create initial log entry
         $importLog = ImportLog::create([
             'sorteo_id' => $sorteoId,
+            'status' => ImportStatus::Procesando,
             'file_name' => @mb_convert_encoding($fileName, 'UTF-8', 'UTF-8, ISO-8859-1'),
             'file_size' => $fileSize,
             'total_rows' => 0, // Will be updated
@@ -94,7 +101,7 @@ abstract class ImportParticipantesFromCSV extends Action
             $commaCount = substr_count($headerLine, ',');
             $delimiter = $semicolonCount > $commaCount ? ';' : ',';
 
-            $rawHeaders = str_getcsv(rtrim($headerLine, "\r\n"), $delimiter);
+            $rawHeaders = str_getcsv(rtrim($headerLine, "\r\n"), $delimiter, '"', '\\');
             $headers = array_map(function ($h) {
                 $h = is_string($h) ? trim($h) : '';
                 // Ensure UTF-8
@@ -102,8 +109,8 @@ abstract class ImportParticipantesFromCSV extends Action
                 $hNorm = mb_strtolower($h, 'UTF-8');
                 // normalize special headers
                 $hNorm = str_replace(
-                    [' ', '.', 'ó', 'á', 'é', 'í', 'ú', 'ñ'], 
-                    ['_', '', 'o', 'a', 'e', 'i', 'u', 'n'], 
+                    [' ', '.', 'ó', 'á', 'é', 'í', 'ú', 'ñ'],
+                    ['_', '', 'o', 'a', 'e', 'i', 'u', 'n'],
                     $hNorm
                 );
 
@@ -111,8 +118,14 @@ abstract class ImportParticipantesFromCSV extends Action
             }, $rawHeaders);
             Log::info('CSV import headers detected', ['headers' => $headers, 'delimiter' => $delimiter]);
 
+            $totalRows = self::countRows($handle, $delimiter);
+            if ($totalRows === 0) {
+                throw new \RuntimeException('El archivo CSV no contiene registros.');
+            }
+            $importLog->update(['total_rows' => $totalRows]);
+
             $lineNumber = 1;
-            while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
+            while (($row = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
                 $lineNumber++;
 
                 $processed++;
@@ -127,21 +140,19 @@ abstract class ImportParticipantesFromCSV extends Action
                 }
                 $assoc['_source_line'] = $lineNumber;
 
-                // Transform row data using CsvParticipanteTransformer
-                // Note: We need to adapt CsvParticipanteTransformer to return an array
-                // For now, let's assume raw data is passed to the job which handles validation/mapping
+                // Raw data is passed to the job, which handles validation/mapping
                 $batch[] = $assoc;
                 $imported++;
-                
+
                 if (count($batch) >= self::CHUNK_SIZE) {
-                    ProcessCsvChunk::dispatchSync($batch, $sorteoId, $importLog->id);
+                    ProcessCsvChunk::dispatch($batch, $sorteoId, $importLog->id);
                     $chunks++;
                     $batch = [];
                 }
             }
 
             if (! empty($batch)) {
-                ProcessCsvChunk::dispatchSync($batch, $sorteoId, $importLog->id);
+                ProcessCsvChunk::dispatch($batch, $sorteoId, $importLog->id);
                 $chunks++;
             }
         } catch (\Throwable $e) {
@@ -151,26 +162,37 @@ abstract class ImportParticipantesFromCSV extends Action
                 'message' => $errorMessage,
             ]);
             $errors[] = ['line' => $processed + 1, 'error' => $errorMessage];
+            $importLog->refresh()->markAsFailed($errorMessage);
         } finally {
             fclose($handle);
-
-            $existingErrorLog = is_array($importLog->error_log) ? $importLog->error_log : [];
-            $mergedErrors = array_merge($existingErrorLog, $errors);
-
-            // Update import log with totals
-            $importLog->update([
-                'total_rows' => $processed,
-                'error_log' => $mergedErrors,
-            ]);
         }
 
         return [
-            'status' => 'ok',
+            'status' => empty($errors) ? 'ok' : 'error',
             'imported' => 0, // Processing in background
             'failed' => 0,   // Processing in background
             'processed' => $processed,
             'chunks' => $chunks,
             'errors' => $errors,
         ];
+    }
+
+    /**
+     * Cuenta las filas restantes y devuelve el puntero a su posición original.
+     *
+     * @param  resource  $handle
+     */
+    private static function countRows($handle, string $delimiter): int
+    {
+        $position = ftell($handle);
+        $rows = 0;
+
+        while (fgetcsv($handle, 0, $delimiter, '"', '\\') !== false) {
+            $rows++;
+        }
+
+        fseek($handle, $position);
+
+        return $rows;
     }
 }

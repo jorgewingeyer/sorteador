@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class ParticipantesController extends Controller
@@ -46,6 +47,12 @@ class ParticipantesController extends Controller
         set_time_limit(300); // Allow more time for large files
         $validated = $request->validated();
         $stats = ImportParticipantesFromCSV::execute($request->file('file'), (int) $validated['sorteo_id']);
+
+        if ($stats['status'] === 'error') {
+            throw ValidationException::withMessages([
+                'file' => array_column($stats['errors'], 'error'),
+            ]);
+        }
 
         Log::info('CSV import queued', [
             'processed' => $stats['processed'],

@@ -19,7 +19,7 @@ abstract class ParticipanteRowValidator extends Action
     public static function execute(array $data): array
     {
         $v = Validator::make($data, [
-            'sorteo_id' => ['required', 'integer', 'exists:sorteos,id'],
+            'sorteo_id' => ['required', 'integer'],
             'dni' => ['required', 'string', 'max:64'],
             'full_name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:64'],

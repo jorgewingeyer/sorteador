@@ -6,7 +6,6 @@ use App\Actions\Action;
 use App\Http\Resources\ParticipanteResource;
 use App\Models\Inscripto;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -23,15 +22,15 @@ abstract class GetAllParticipantes extends Action
     {
         try {
             $page = (int) ($options['page'] ?? 1);
-            $perPage = (int) ($options['per_page'] ?? 50);
+            $perPage = min(max((int) ($options['per_page'] ?? 50), 1), 100);
             $sort = (string) ($options['sort'] ?? 'created_at');
             $direction = strtolower((string) ($options['direction'] ?? 'desc'));
 
             $allowedSorts = ['created_at', 'full_name', 'dni', 'carton_number', 'sorteo_id'];
-            if (!in_array($sort, $allowedSorts, true)) {
+            if (! in_array($sort, $allowedSorts, true)) {
                 $sort = 'created_at';
             }
-            if (!in_array($direction, ['asc', 'desc'], true)) {
+            if (! in_array($direction, ['asc', 'desc'], true)) {
                 $direction = 'desc';
             }
 
@@ -39,25 +38,25 @@ abstract class GetAllParticipantes extends Action
                 ->select(['id', 'sorteo_id', 'full_name', 'dni', 'phone', 'location', 'province', 'carton_number', 'created_at'])
                 ->with(['sorteo:id,nombre', 'ganadores']);
 
-            if (!empty($options['q'])) {
+            if (! empty($options['q'])) {
                 $q = (string) $options['q'];
                 $query->where(function ($w) use ($q) {
-                    $w->where('full_name', 'ilike', '%' . $q . '%')
-                        ->orWhere('dni', 'like', '%' . $q . '%')
-                        ->orWhere('carton_number', 'like', '%' . $q . '%');
+                    $w->whereLike('full_name', "%{$q}%")
+                        ->orWhereLike('dni', "%{$q}%")
+                        ->orWhereLike('carton_number', "%{$q}%");
                 });
             }
 
-            if (!empty($options['sorteo_id'])) {
+            if (! empty($options['sorteo_id'])) {
                 $query->where('sorteo_id', (int) $options['sorteo_id']);
             }
 
-            if (!empty($options['province'])) {
+            if (! empty($options['province'])) {
                 $query->where('province', (string) $options['province']);
             }
 
             // Filtro por estado de ganador
-            if (!empty($options['ganador_status'])) {
+            if (! empty($options['ganador_status'])) {
                 $status = (string) $options['ganador_status'];
 
                 if ($status === 'ganador') {
@@ -67,11 +66,8 @@ abstract class GetAllParticipantes extends Action
                 }
             }
 
-            $query->orderBy($sort, $direction);
+            $query->orderBy($sort, $direction)->orderBy('id', $direction);
 
-            // Cache key logic - removed cache for simplicity during development/refactor
-            // Or keep it but cache the paginator result, not the response
-            
             $paginator = $query->paginate($perPage, ['*'], 'page', $page);
 
             return ParticipanteResource::collection($paginator)

@@ -33,12 +33,12 @@ abstract class CsvParticipanteTransformer extends Action
 
         $nombre = self::sanitize($rowByHeader['nombre'] ?? $rowByHeader['Nombre'] ?? '');
         $apellido = self::sanitize($rowByHeader['apellido'] ?? $rowByHeader['Apellido'] ?? '');
-        
+
         // Handle case where full_name is in a single column or split
         if (empty($nombre) && empty($apellido) && isset($rowByHeader['full_name'])) {
-             $fullName = self::sanitize($rowByHeader['full_name']);
+            $fullName = self::sanitize($rowByHeader['full_name']);
         } else {
-             $fullName = trim($nombre.' '.$apellido);
+            $fullName = trim($nombre.' '.$apellido);
         }
 
         $phone = self::sanitize($rowByHeader['tel'] ?? $rowByHeader['Tel.'] ?? $rowByHeader['telefono'] ?? $rowByHeader['phone'] ?? '');
@@ -48,13 +48,13 @@ abstract class CsvParticipanteTransformer extends Action
         // Support various header names for carton number
         // Keys are normalized in ImportParticipantesFromCSV (lowercase, no spaces, no dots, unaccented)
         $carton = self::sanitize(
-            $rowByHeader['nro_carton'] ?? 
+            $rowByHeader['nro_carton'] ??
             $rowByHeader['nro_cartn'] ?? // Fallback for bad encoding
-            $rowByHeader['carton'] ?? 
-            $rowByHeader['carton_number'] ?? 
+            $rowByHeader['carton'] ??
+            $rowByHeader['carton_number'] ??
             ''
         );
-        
+
         return [
             'sorteo_id' => $sorteoId,
             'dni' => $dni,

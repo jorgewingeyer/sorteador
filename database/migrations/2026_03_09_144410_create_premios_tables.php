@@ -27,7 +27,7 @@ return new class extends Migration
             $table->foreignId('premio_id')->constrained('premios')->cascadeOnDelete();
             $table->integer('posicion'); // 1, 2, 3...
             $table->integer('cantidad')->default(1);
-            
+
             $table->unique(['instancia_sorteo_id', 'posicion']);
             $table->timestamps();
         });

@@ -14,7 +14,7 @@ class ParticipanteSorteo extends Model
     protected $fillable = [
         'instancia_sorteo_id',
         'carton_number',
-        'procesado_en'
+        'procesado_en',
     ];
 
     protected $casts = [

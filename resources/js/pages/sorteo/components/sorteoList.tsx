@@ -93,6 +93,8 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
         router.post(def.url, { is_active: checked }, {
             preserveState: true,
             preserveScroll: true,
+            // Activar un sorteo desactiva los demás: hay que traer el estado de todos
+            onSuccess: () => fetchList(),
             onError: (errors) => {
                 console.error("Error al cambiar estado:", errors)
                 // Revert optimistic update

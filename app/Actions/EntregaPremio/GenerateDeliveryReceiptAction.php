@@ -16,16 +16,16 @@ class GenerateDeliveryReceiptAction
             'ganador.inscripto.sorteo',
             'ganador.instanciaSorteo.sorteo',
             'ganador.premioInstancia.premio',
-            'ganador.user'
+            'ganador.user',
         ]);
 
         /** @var Ganador $ganador */
         $ganador = $entrega->ganador;
-        
+
         $winnerName = $ganador->inscripto ? $ganador->inscripto->full_name : ($ganador->user ? $ganador->user->name : 'N/A');
         $winnerDni = $ganador->inscripto ? $ganador->inscripto->dni : 'N/A';
         $winnerPhone = $ganador->inscripto ? $ganador->inscripto->phone : 'N/A';
-        
+
         // Get Sorteo from Inscripto or InstanciaSorteo
         /** @var Sorteo $sorteo */
         $sorteo = $ganador->inscripto ? $ganador->inscripto->sorteo : $ganador->instanciaSorteo->sorteo;
@@ -39,13 +39,13 @@ class GenerateDeliveryReceiptAction
             'premio' => $ganador->premioInstancia->premio,
             'instancia' => $ganador->instanciaSorteo,
             'sorteo' => $sorteo,
-            'logoPath' => storage_path('app/public/logoLoteria.png'),
+            'logoPath' => public_path('logo-comprobante.png'),
         ];
 
         $pdf = Pdf::loadView('pdf.delivery-receipt', $data);
 
         $pdf->setPaper('a4', 'portrait');
 
-        return $pdf->download('recibo-entrega-' . $entrega->id . '.pdf');
+        return $pdf->download('recibo-entrega-'.$entrega->id.'.pdf');
     }
 }

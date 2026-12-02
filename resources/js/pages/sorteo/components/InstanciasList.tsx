@@ -81,7 +81,7 @@ export default function InstanciasList({ sorteoId, instancias, limit }: Instanci
                   <TableCell>{instancia.fecha_ejecucion}</TableCell>
                   <TableCell>
                     <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset ${
-                      instancia.estado === 'completado' 
+                      instancia.estado === 'finalizada' 
                         ? 'bg-green-50 text-green-700 ring-green-600/20' 
                         : 'bg-yellow-50 text-yellow-800 ring-yellow-600/20'
                     }`}>

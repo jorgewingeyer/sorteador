@@ -30,7 +30,8 @@ class ProcessCsvChunk implements ShouldQueue
     public function __construct(
         public array $chunk,
         public int $sorteoId,
-        public int $importLogId
+        public int $importLogId,
+        public int $chunkNumber
     ) {}
 
     /**
@@ -53,8 +54,14 @@ class ProcessCsvChunk implements ShouldQueue
                 return;
             }
 
+            // La cola puede entregar el mismo bloque dos veces: solo cuenta la primera.
+            if (in_array($this->chunkNumber, $log->processed_chunks ?? [], true)) {
+                return;
+            }
+
             $insertedCount = $this->storeBatch($batch);
 
+            $log->processed_chunks = [...($log->processed_chunks ?? []), $this->chunkNumber];
             $log->imported_rows += $insertedCount;
             $log->skipped_rows += $discarded + max(count($batch) - $insertedCount, 0);
 
@@ -152,9 +159,9 @@ class ProcessCsvChunk implements ShouldQueue
     }
 
     /**
-     * Upsert: inserta nuevos registros O actualiza import_log_id en los existentes.
-     * Esto marca todos los registros presentes en este CSV como "vistos en este import",
-     * permitiendo excluir participantes de imports anteriores que ya no están en el padrón.
+     * Upsert: inserta nuevos registros O actualiza los existentes con los datos de este CSV.
+     * El import_log_id los marca como "vistos en este import", permitiendo excluir participantes
+     * de imports anteriores que ya no están en el padrón. Un dato de contacto vacío no borra el anterior.
      *
      * @param  array<int, array<string, mixed>>  $batch
      * @return int Cantidad de registros nuevos
@@ -165,15 +172,30 @@ class ProcessCsvChunk implements ShouldQueue
             return 0;
         }
 
-        $inscriptos = DB::table('inscriptos')->where('sorteo_id', $this->sorteoId);
-        $countBefore = $inscriptos->count();
+        $existing = DB::table('inscriptos')
+            ->where('sorteo_id', $this->sorteoId)
+            ->whereIn('carton_number', array_unique(array_column($batch, 'carton_number')))
+            ->get(['dni', 'carton_number'])
+            ->mapWithKeys(fn (object $row): array => ["{$row->dni}|{$row->carton_number}" => true]);
+
+        $keepIfEmpty = fn (string $column) => DB::raw("coalesce(nullif(excluded.{$column}, ''), inscriptos.{$column})");
 
         DB::table('inscriptos')->upsert(
             array_map(fn (array $row): array => array_merge($row, ['import_log_id' => $this->importLogId]), $batch),
             ['sorteo_id', 'dni', 'carton_number'],
-            ['import_log_id', 'updated_at']
+            [
+                'import_log_id',
+                'full_name',
+                'phone' => $keepIfEmpty('phone'),
+                'location' => $keepIfEmpty('location'),
+                'province' => $keepIfEmpty('province'),
+                'updated_at',
+            ]
         );
 
-        return $inscriptos->count() - $countBefore;
+        return count(array_filter(
+            $batch,
+            fn (array $row): bool => ! $existing->has("{$row['dni']}|{$row['carton_number']}")
+        ));
     }
 }

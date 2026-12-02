@@ -16,44 +16,45 @@ interface EntregaPremioModalProps {
       full_name: string
       dni: string
     }
-  } | null
-  onSuccess: () => void
+  }
 }
 
-export default function EntregaPremioModal({ open, onOpenChange, ganador, onSuccess }: EntregaPremioModalProps) {
-  const { data, setData, post, processing, errors, reset } = useForm({
-    ganador_id: ganador?.id ?? 0,
-    dni_receptor: "",
-    nombre_receptor: "",
+export default function EntregaPremioModal({ open, onOpenChange, ganador }: EntregaPremioModalProps) {
+  // El padre monta un modal por ganador (key), así que el formulario siempre arranca con sus datos.
+  const { data, setData, post, processing, errors, reset, clearErrors } = useForm<{
+    ganador_id: number
+    dni_receptor: string
+    nombre_receptor: string
+    observaciones: string
+    foto_evidencia: File | null
+    error?: string
+  }>({
+    ganador_id: ganador.id,
+    dni_receptor: ganador.inscripto?.dni || "",
+    nombre_receptor: ganador.inscripto?.full_name || "",
     observaciones: "",
-    foto_evidencia: null as File | null,
+    foto_evidencia: null,
   })
 
-  // Actualizar ID cuando cambia el ganador seleccionado
-  if (ganador && data.ganador_id !== ganador.id) {
-    setData((prev) => ({
-      ...prev,
-      ganador_id: ganador.id,
-      // Pre-llenar con datos del ganador por defecto
-      dni_receptor: ganador.inscripto?.dni || "",
-      nombre_receptor: ganador.inscripto?.full_name || "",
-    }))
+  // Al cerrar se descarta lo cargado: el campo de archivo se vacía y la foto no debe quedar en memoria.
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      reset()
+      clearErrors()
+    }
+    onOpenChange(next)
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     post(entregas.store.url(), {
-      onSuccess: () => {
-        reset()
-        onSuccess()
-        onOpenChange(false)
-      },
+      onSuccess: () => handleOpenChange(false),
       forceFormData: true,
     })
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Registrar Entrega de Premio</DialogTitle>
@@ -63,6 +64,11 @@ export default function EntregaPremioModal({ open, onOpenChange, ganador, onSucc
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {errors.error && (
+            <div className="p-3 text-sm text-red-500 bg-red-50 rounded-md border border-red-200 dark:bg-red-950/40 dark:border-red-900/60">
+              {errors.error}
+            </div>
+          )}
           <div className="grid gap-2">
             <Label htmlFor="nombre_receptor">Nombre quien retira</Label>
             <Input
@@ -108,7 +114,7 @@ export default function EntregaPremioModal({ open, onOpenChange, ganador, onSucc
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={processing}>

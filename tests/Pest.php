@@ -1,5 +1,16 @@
 <?php
 
+use App\Actions\Sorteo\ExecuteSorteoAction;
+use App\Contracts\RandomizerContract;
+use App\Enums\ImportStatus;
+use App\Enums\InstanciaStatus;
+use App\Models\ImportLog;
+use App\Models\Inscripto;
+use App\Models\InstanciaSorteo;
+use App\Models\Premio;
+use App\Models\PremioInstancia;
+use App\Models\Sorteo;
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -41,7 +52,84 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Sorteo activo con padrón completo y una instancia pendiente con premios.
+ *
+ * @param  array<int, int>  $cantidades  Cantidad de cada premio, por posición
+ * @param  array<int, string>  $cartones
+ * @return object{sorteo: Sorteo, instancia: InstanciaSorteo, import: ImportLog, premios: array<int, PremioInstancia>}
+ */
+function crearSorteo(array $cantidades = [1], array $cartones = ['1001', '1002', '1003']): object
 {
-    // ..
+    $sorteo = Sorteo::create(['nombre' => 'Sorteo Test', 'instancias_por_sorteo' => 10, 'is_active' => true]);
+    $instancia = InstanciaSorteo::create([
+        'sorteo_id' => $sorteo->id,
+        'nombre' => 'Instancia 1',
+        'fecha_ejecucion' => now(),
+        'estado' => InstanciaStatus::Pendiente,
+    ]);
+    $import = crearImport($sorteo, $cartones);
+
+    $premios = [];
+    foreach ($cantidades as $indice => $cantidad) {
+        $premios[] = PremioInstancia::create([
+            'instancia_sorteo_id' => $instancia->id,
+            'premio_id' => Premio::create(['nombre' => 'Premio '.($indice + 1)])->id,
+            'posicion' => $indice + 1,
+            'cantidad' => $cantidad,
+        ]);
+    }
+
+    return (object) compact('sorteo', 'instancia', 'import', 'premios');
+}
+
+/**
+ * Importación completa con un titular por cartón.
+ *
+ * @param  array<int, string>  $cartones
+ */
+function crearImport(Sorteo $sorteo, array $cartones, string $prefijoDni = 'dni'): ImportLog
+{
+    $import = ImportLog::create([
+        'sorteo_id' => $sorteo->id,
+        'file_name' => 'padron.csv',
+        'total_rows' => count($cartones),
+        'status' => ImportStatus::Completada,
+    ]);
+
+    foreach ($cartones as $carton) {
+        Inscripto::create([
+            'sorteo_id' => $sorteo->id,
+            'import_log_id' => $import->id,
+            'dni' => "{$prefijoDni}-{$carton}",
+            'full_name' => "Titular {$carton}",
+            'carton_number' => $carton,
+        ]);
+    }
+
+    return $import;
+}
+
+/**
+ * Reemplaza el azar por un índice fijo, solo para que el test sea determinista.
+ */
+function fijarIndiceSorteado(int $indice): void
+{
+    app()->bind(RandomizerContract::class, fn () => new class($indice) implements RandomizerContract
+    {
+        public function __construct(private int $indice) {}
+
+        public function randomInt(int $min, int $max): int
+        {
+            return $this->indice;
+        }
+    });
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function sortear(InstanciaSorteo $instancia): array
+{
+    return app(ExecuteSorteoAction::class)->execute($instancia->id);
 }

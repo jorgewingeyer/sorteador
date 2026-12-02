@@ -2,8 +2,6 @@
 
 namespace App\Http\Resources;
 
-use Carbon\Carbon;
-use App\Http\Resources\Premios\PremioResource;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**

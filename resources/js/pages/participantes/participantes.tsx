@@ -19,9 +19,10 @@ interface Props {
     sorteo?: SorteoItem;
     sorteos: SorteoItem[];
     participantes?: ParticipanteListResponse;
+    maxUploadKb: number;
 }
 
-export default function Participantes({ sorteoId, sorteo, sorteos, participantes }: Props) {
+export default function Participantes({ sorteoId, sorteo, sorteos, participantes, maxUploadKb }: Props) {
     if (!sorteoId) {
         return (
             <AppLayout breadcrumbs={breadcrumbs}>
@@ -36,7 +37,7 @@ export default function Participantes({ sorteoId, sorteo, sorteos, participantes
                 title={sorteo?.nombre ? `Participantes: ${sorteo.nombre}` : "Participantes"}
                 description="Mantén un registro de todos los participantes en tu sorteo."
             >
-                <ImportCSV initialSorteoId={sorteoId} />
+                <ImportCSV initialSorteoId={sorteoId} maxUploadKb={maxUploadKb} />
                 <ImportLogsList sorteoId={sorteoId} />
                 <ParticipantesList initialSorteoId={sorteoId} initialData={participantes} sorteos={sorteos} />
             </PageWrapper>

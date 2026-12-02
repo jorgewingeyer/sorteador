@@ -5,13 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\InstanciaStatus;
 use App\Models\Sorteo;
 use Inertia\Inertia;
-use Laravel\Fortify\Features;
 
 class HomeController extends Controller
 {
     public function index()
     {
-        $sorteo = Sorteo::where('is_active', true)->first();
+        $sorteo = Sorteo::where('is_active', true)->orderByDesc('id')->first();
         $instancia = null;
 
         if ($sorteo) {
@@ -23,7 +22,6 @@ class HomeController extends Controller
         }
 
         return Inertia::render('welcome/welcome', [
-            'canRegister' => Features::enabled(Features::registration()),
             'instanciaSorteoId' => $instancia ? $instancia->id : null,
             'sorteoNombre' => $sorteo ? $sorteo->nombre : null,
             'instanciaNombre' => $instancia ? $instancia->nombre : null,

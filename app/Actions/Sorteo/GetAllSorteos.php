@@ -19,7 +19,7 @@ abstract class GetAllSorteos extends Action
     {
         try {
             $page = (int) ($options['page'] ?? 1);
-            $perPage = (int) ($options['per_page'] ?? 15);
+            $perPage = min(max((int) ($options['per_page'] ?? 15), 1), 100);
             $sort = (string) ($options['sort'] ?? 'created_at');
             $direction = strtolower((string) ($options['direction'] ?? 'desc'));
 

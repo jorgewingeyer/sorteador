@@ -31,8 +31,9 @@ export function ResetWinnersDialog({ sorteos, defaultSorteoId }: ResetWinnersDia
 
     const handleReset = async () => {
         const sorteoId = selectedSorteoId === '__all__' ? null : parseInt(selectedSorteoId);
-        await resetWinners(sorteoId);
-        setIsOpen(false);
+        if (await resetWinners(sorteoId)) {
+            setIsOpen(false);
+        }
     };
 
     const handleOpenChange = (open: boolean) => {
@@ -85,7 +86,7 @@ export function ResetWinnersDialog({ sorteos, defaultSorteoId }: ResetWinnersDia
                         <AlertTriangle className="size-4" />
                         <AlertTitle>Acción irreversible</AlertTitle>
                         <AlertDescription>
-                            Se eliminarán los ganadores de <strong>{sorteoName}</strong>. Los participantes quedarán habilitados para volver a ganar.
+                            Se eliminarán los ganadores de <strong>{sorteoName}</strong> y sus instancias volverán a estar pendientes. Habrá que limpiar y cargar participantes antes de sortear de nuevo.
                         </AlertDescription>
                     </Alert>
 

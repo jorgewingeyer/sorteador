@@ -17,13 +17,12 @@ import { subscribeToDrawExecuted } from './utils/draw-sync';
 import './welcome.css';
 
 interface WelcomeProps {
-    canRegister?: boolean;
     instanciaSorteoId?: number | null;
     sorteoNombre?: string | null;
     instanciaNombre?: string | null;
 }
 
-export default function Welcome({ canRegister = true, instanciaSorteoId, sorteoNombre, instanciaNombre }: WelcomeProps) {
+export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNombre }: WelcomeProps) {
     const { auth } = usePage<SharedData>().props;
     const { isDrawing, winner, showConfetti, countdown, handleDraw, handleDrawWithResult, resetRaffle } = useRaffle(instanciaSorteoId);
 
@@ -55,7 +54,7 @@ export default function Welcome({ canRegister = true, instanciaSorteoId, sorteoN
             <CountdownOverlay value={countdown} />
 
             {/* Header de navegación */}
-            <Header isAuthenticated={!!auth.user} canRegister={canRegister} />
+            <Header isAuthenticated={!!auth.user} />
 
             {/* Contenido principal — oculto cuando hay ganador para no filtrarse bajo WinnerCard */}
             {!winner && (

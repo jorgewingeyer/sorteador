@@ -21,8 +21,8 @@ class EntregaPremioControllerTest extends TestCase
 
     public function test_store_creates_entrega_premio_and_redirects()
     {
-        Storage::fake('public');
-        
+        Storage::fake('local');
+
         // 1. Setup
         $user = User::factory()->create();
         $this->actingAs($user);
@@ -32,13 +32,13 @@ class EntregaPremioControllerTest extends TestCase
         $premio = Premio::create(['nombre' => 'Premio Test']);
         $premioInstancia = PremioInstancia::create(['instancia_sorteo_id' => $instancia->id, 'premio_id' => $premio->id, 'posicion' => 1]);
         $inscripto = Inscripto::create(['sorteo_id' => $sorteo->id, 'dni' => '123', 'carton_number' => '1001', 'full_name' => 'Ganador']);
-        
+
         $ganador = Ganador::create([
             'instancia_sorteo_id' => $instancia->id,
             'carton_number' => '1001',
             'premio_instancia_id' => $premioInstancia->id,
             'winning_position' => 1,
-            'inscripto_id' => $inscripto->id
+            'inscripto_id' => $inscripto->id,
         ]);
 
         // 2. Request
@@ -48,7 +48,7 @@ class EntregaPremioControllerTest extends TestCase
             'dni_receptor' => '99999999',
             'nombre_receptor' => 'Receptor Test',
             'observaciones' => 'Test',
-            'foto_evidencia' => $foto
+            'foto_evidencia' => $foto,
         ]);
 
         // 3. Assert
@@ -57,10 +57,71 @@ class EntregaPremioControllerTest extends TestCase
 
         $this->assertDatabaseHas('entregas_premios', [
             'ganador_id' => $ganador->id,
-            'dni_receptor' => '99999999'
+            'dni_receptor' => '99999999',
         ]);
 
         $entrega = EntregaPremio::first();
-        Storage::disk('public')->assertExists($entrega->foto_evidencia_path);
+        Storage::disk('local')->assertExists($entrega->foto_evidencia_path);
+    }
+
+    private function crearEntrega(?string $fotoPath): EntregaPremio
+    {
+        $sorteo = Sorteo::create(['nombre' => 'Sorteo Test', 'instancias_por_sorteo' => 10]);
+        $instancia = InstanciaSorteo::create(['sorteo_id' => $sorteo->id, 'nombre' => 'Instancia 1', 'fecha_ejecucion' => now()]);
+        $premio = Premio::create(['nombre' => 'Premio Test']);
+        $premioInstancia = PremioInstancia::create(['instancia_sorteo_id' => $instancia->id, 'premio_id' => $premio->id, 'posicion' => 1]);
+        $inscripto = Inscripto::create(['sorteo_id' => $sorteo->id, 'dni' => '123', 'carton_number' => '1001', 'full_name' => 'Ganador']);
+        $ganador = Ganador::create([
+            'instancia_sorteo_id' => $instancia->id,
+            'carton_number' => '1001',
+            'premio_instancia_id' => $premioInstancia->id,
+            'winning_position' => 1,
+            'inscripto_id' => $inscripto->id,
+        ]);
+
+        return EntregaPremio::create(['ganador_id' => $ganador->id, 'foto_evidencia_path' => $fotoPath]);
+    }
+
+    public function test_guest_cannot_see_the_evidence(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('evidencia_entregas/foto.jpg', 'contenido');
+        $entrega = $this->crearEntrega('evidencia_entregas/foto.jpg');
+
+        $this->get(route('entregas.evidencia', $entrega))->assertRedirect(route('login'));
+    }
+
+    public function test_user_sees_the_private_evidence(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('evidencia_entregas/foto.jpg', 'contenido');
+        $entrega = $this->crearEntrega('evidencia_entregas/foto.jpg');
+
+        $response = $this->actingAs(User::factory()->create())->get(route('entregas.evidencia', $entrega));
+
+        $response->assertOk();
+        $this->assertSame('contenido', $response->streamedContent());
+    }
+
+    public function test_user_still_sees_evidence_stored_before_in_the_public_disk(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        Storage::disk('public')->put('evidencia_entregas/vieja.jpg', 'vieja');
+        $entrega = $this->crearEntrega('evidencia_entregas/vieja.jpg');
+
+        $response = $this->actingAs(User::factory()->create())->get(route('entregas.evidencia', $entrega));
+
+        $response->assertOk();
+        $this->assertSame('vieja', $response->streamedContent());
+    }
+
+    public function test_delivery_without_evidence_returns_not_found(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        $entrega = $this->crearEntrega(null);
+
+        $this->actingAs(User::factory()->create())->get(route('entregas.evidencia', $entrega))->assertNotFound();
     }
 }

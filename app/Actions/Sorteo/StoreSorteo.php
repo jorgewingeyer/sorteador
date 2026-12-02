@@ -9,7 +9,9 @@ use App\Models\Sorteo;
 class StoreSorteo extends Action
 {
     /**
-     * @param  array{nombre:string,fecha:string}  $data
+     * El sorteo nace activo solo si no hay otro activo: crear uno no cambia el que se está mostrando.
+     *
+     * @param  array{nombre: string, descripcion?: string|null, instancias_por_sorteo: int}  $data
      */
     public static function execute(array $data): Sorteo
     {
@@ -17,6 +19,7 @@ class StoreSorteo extends Action
             'nombre' => $data['nombre'],
             'descripcion' => $data['descripcion'] ?? null,
             'instancias_por_sorteo' => $data['instancias_por_sorteo'],
+            'is_active' => Sorteo::where('is_active', true)->doesntExist(),
         ]);
 
         event(new SorteoCreated($sorteo));

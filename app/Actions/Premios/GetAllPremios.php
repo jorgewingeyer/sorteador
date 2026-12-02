@@ -37,9 +37,11 @@ abstract class GetAllPremios extends Action
 
         try {
             $query->orderBy($sort, $direction);
+
             return $query->paginate($perPage, ['*'], 'page', $page);
         } catch (\Exception $e) {
             Log::error('Error al obtener premios: '.$e->getMessage());
+
             return Premio::query()->orderBy('created_at', 'desc')->paginate($perPage, ['*'], 'page', $page);
         }
     }

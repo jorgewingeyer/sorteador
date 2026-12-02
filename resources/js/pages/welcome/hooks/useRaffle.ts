@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { WinnerResult } from '../types';
 import { playCountdownSound, stopCountdownAudio } from '../utils/sounds';
+import { postJson } from '@/lib/http';
 import apiSorteo from '@/routes/api/sorteo';
 
 interface UseRaffleReturn {
@@ -70,24 +71,13 @@ export function useRaffle(instanciaSorteoId?: number | null): UseRaffleReturn {
             return;
         }
 
-        await runDrawAnimation(async () => {
-            const response = await fetch(apiSorteo.realizar.url(), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
-                },
-                body: JSON.stringify({ instancia_sorteo_id: instanciaSorteoId }),
-            });
-
-            const payload = await response.json();
-
-            if (!response.ok) {
-                throw new Error(payload.error ?? payload.message ?? 'Error al realizar el sorteo');
-            }
-
-            return payload as WinnerResult;
-        });
+        await runDrawAnimation(() =>
+            postJson<WinnerResult>(
+                apiSorteo.realizar.url(),
+                { instancia_sorteo_id: instanciaSorteoId },
+                'Error al realizar el sorteo',
+            ),
+        );
     };
 
     const handleDrawWithResult = async (result: WinnerResult) => {

@@ -34,7 +34,10 @@ abstract class VerificarSorteoPosible extends Action
 
         $importLogId = EnsureLatestImportCompleted::execute($instancia->sorteo_id)?->id;
 
-        if ($instancia->participantesSorteo()->doesntExist()) {
+        $habilitados = $instancia->participantesSorteo()
+            ->whereNotIn('carton_number', $instancia->sorteo->ganadores()->pluck('carton_number'));
+
+        if ($habilitados->doesntExist()) {
             throw new Exception('No hay participantes habilitados para este sorteo. Ejecute la limpieza primero.');
         }
 

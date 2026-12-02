@@ -1,10 +1,13 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Actions\Sorteo\VerificarSorteoPosible;
 use App\Enums\InstanciaStatus;
 use App\Models\Ganador;
 use App\Models\Inscripto;
+use App\Models\InstanciaSorteo;
 use App\Models\ParticipanteSorteo;
+use App\Models\PremioInstancia;
 use App\Models\SorteoAudit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -126,4 +129,99 @@ it('does not rebuild the pool of a finished instance', function () {
 
     expect(fn () => CleanParticipantesAction::execute($caso->instancia->id))->toThrow(Exception::class, 'finaliz');
     expect(ParticipanteSorteo::count())->toBe($restantes);
+});
+
+/**
+ * Suma otra instancia pendiente, con un premio, al sorteo del caso.
+ */
+function agregarInstancia(object $caso): InstanciaSorteo
+{
+    $instancia = InstanciaSorteo::create([
+        'sorteo_id' => $caso->sorteo->id,
+        'nombre' => 'Otra instancia',
+        'fecha_ejecucion' => now(),
+        'estado' => InstanciaStatus::Pendiente,
+    ]);
+    PremioInstancia::create([
+        'instancia_sorteo_id' => $instancia->id,
+        'premio_id' => $caso->premios[0]->premio_id,
+        'posicion' => 1,
+        'cantidad' => 1,
+    ]);
+
+    return $instancia;
+}
+
+it('does not let a carton win in two instances whose lists were prepared beforehand', function () {
+    $caso = crearSorteo(cartones: ['1001', '1002', '1003']);
+    $segunda = agregarInstancia($caso);
+    CleanParticipantesAction::execute($caso->instancia->id);
+    CleanParticipantesAction::execute($segunda->id);
+    fijarIndiceSorteado(0);
+
+    expect(sortear($caso->instancia)['carton_number'])->toBe('1001')
+        ->and(sortear($segunda)['carton_number'])->toBe('1002');
+
+    $auditoria = SorteoAudit::where('instancia_sorteo_id', $segunda->id)->sole();
+
+    expect($auditoria->participants_pool_size)->toBe(2)
+        ->and($auditoria->snapshot_data['pool_sha256'])->toBe(hash('sha256', "1002\n1003\n"));
+});
+
+it('excludes the winners of the other instances also when the list is prepared afterwards', function () {
+    $caso = crearSorteo(cartones: ['1001', '1002']);
+    $segunda = agregarInstancia($caso);
+    fijarIndiceSorteado(0);
+
+    CleanParticipantesAction::execute($caso->instancia->id);
+    sortear($caso->instancia);
+    CleanParticipantesAction::execute($segunda->id);
+
+    expect(sortear($segunda)['carton_number'])->toBe('1002');
+});
+
+it('does not exclude the winners of other sorteos', function () {
+    $otro = crearSorteo(cartones: ['1001']);
+    CleanParticipantesAction::execute($otro->instancia->id);
+    sortear($otro->instancia);
+
+    $caso = crearSorteo(cartones: ['1001', '1002']);
+    CleanParticipantesAction::execute($caso->instancia->id);
+    fijarIndiceSorteado(0);
+
+    expect(sortear($caso->instancia)['carton_number'])->toBe('1001');
+});
+
+it('refuses to draw when every carton of the list already won', function () {
+    $caso = crearSorteo(cartones: ['1001']);
+    $segunda = agregarInstancia($caso);
+    CleanParticipantesAction::execute($caso->instancia->id);
+    CleanParticipantesAction::execute($segunda->id);
+    sortear($caso->instancia);
+
+    expect(fn () => sortear($segunda))->toThrow(Exception::class, 'No hay participantes habilitados')
+        ->and(fn () => VerificarSorteoPosible::execute($segunda))->toThrow(Exception::class, 'No hay participantes habilitados')
+        ->and(Ganador::count())->toBe(1)
+        ->and($segunda->refresh()->estado)->toBe(InstanciaStatus::Pendiente);
+});
+
+it('locks the sorteo before reading its winners, so two instances cannot draw at once', function () {
+    $caso = crearSorteo();
+    CleanParticipantesAction::execute($caso->instancia->id);
+
+    $consultas = [];
+    DB::listen(function (QueryExecuted $query) use (&$consultas): void {
+        $consultas[] = $query->sql;
+    });
+
+    sortear($caso->instancia);
+
+    $bloqueo = collect($consultas)->search(fn (string $sql) => str_contains($sql, 'from "sorteos"'));
+    $ganadores = collect($consultas)->search(fn (string $sql) => str_contains($sql, 'from "ganadores"'));
+
+    expect($bloqueo)->toBeLessThan($ganadores);
+
+    if (DB::getDriverName() === 'pgsql') {
+        expect($consultas[$bloqueo])->toContain('for update');
+    }
 });

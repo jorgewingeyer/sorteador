@@ -10,6 +10,7 @@ use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
 use App\Models\ParticipanteSorteo;
 use App\Models\PremioInstancia;
+use App\Models\Sorteo;
 use App\Models\SorteoAudit;
 use Exception;
 use Illuminate\Support\Facades\Auth;
@@ -52,7 +53,10 @@ class ExecuteSorteoAction
             throw new Exception('Esta instancia de sorteo ya ha finalizado.');
         }
 
-        if (! $instancia->sorteo->is_active) {
+        // Las instancias de un mismo sorteo se sortean de a una: cada una ve a los ganadores de las demás.
+        $sorteo = $instancia->sorteo()->lockForUpdate()->firstOrFail();
+
+        if (! $sorteo->is_active) {
             throw new Exception('El sorteo no está activo.');
         }
 
@@ -61,6 +65,8 @@ class ExecuteSorteoAction
         }
 
         $importLogId = EnsureLatestImportCompleted::execute($instancia->sorteo_id)?->id;
+
+        $this->descartarGanadores($instancia, $sorteo);
 
         $totalParticipantes = ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)->count();
 
@@ -192,6 +198,20 @@ class ExecuteSorteoAction
     private function tieneCupo(PremioInstancia $premio, array $cartonesPorPremio): bool
     {
         return ($cartonesPorPremio[$premio->id] ?? 0) < ($premio->cantidad ?? 1);
+    }
+
+    /**
+     * Saca de la lista los cartones que ganaron en otra instancia del sorteo después de que se armó.
+     */
+    private function descartarGanadores(InstanciaSorteo $instancia, Sorteo $sorteo): void
+    {
+        $descartados = ParticipanteSorteo::where('instancia_sorteo_id', $instancia->id)
+            ->whereIn('carton_number', $sorteo->ganadores()->pluck('carton_number'))
+            ->delete();
+
+        if ($descartados > 0) {
+            Log::info("Instancia {$instancia->id}: {$descartados} cartones descartados por haber ganado en otra instancia del sorteo.");
+        }
     }
 
     /**

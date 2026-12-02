@@ -123,8 +123,8 @@ export default function ParticipantesList({ initialSorteoId, initialData, sorteo
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
-                <SelectItem value="ganador">🏆 Ganadores</SelectItem>
-                <SelectItem value="no_ganador">⏳ No Ganadores</SelectItem>
+                <SelectItem value="ganador">Ganadores</SelectItem>
+                <SelectItem value="no_ganador">No ganadores</SelectItem>
               </SelectContent>
             </Select>
           </div>

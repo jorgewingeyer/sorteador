@@ -61,6 +61,40 @@ export interface InstanciaDelSorteo extends InstanciaSorteoItem {
   premios: PremioAsignado[]
 }
 
+export interface PremioConAvance {
+  premio_id: number
+  posicion: number
+  nombre: string
+  descripcion: string | null
+  cantidad: number
+  sorteados: number
+}
+
+export interface AvanceDePremios {
+  premios: PremioConAvance[]
+  actual: { posicion: number; nombre: string; quedan: number; cantidad: number } | null
+  siguiente: { posicion: number; nombre: string } | null
+  sorteados: number
+  total: number
+}
+
+export interface GanadorDeInstancia {
+  id: number
+  premio_instancia_id: number
+  carton_number: string
+  winning_position?: number
+  inscripto?: { full_name: string; dni: string }
+  premio_instancia?: { premio: { nombre: string } }
+  entrega_premio?: {
+    id: number
+    fecha_entrega: string
+    dni_receptor: string | null
+    nombre_receptor: string
+    observaciones: string | null
+    foto_evidencia_path: string | null
+  } | null
+}
+
 export interface SorteoItem {
   id: number
   nombre: string

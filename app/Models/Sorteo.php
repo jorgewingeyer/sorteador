@@ -12,10 +12,12 @@ class Sorteo extends Model
             'nombre',
             'descripcion',
             'is_active',
-            'instancias_por_sorteo'];
+            'instancias_por_sorteo',
+            'hidden_at'];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'hidden_at' => 'datetime',
     ];
 
     public function instancias(): HasMany

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import PageSection from "@/components/PageSection"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
@@ -8,8 +9,9 @@ import sorteo from "@/routes/sorteo"
 import { participantes } from "@/routes"
 import { router } from "@inertiajs/react"
 import { type SorteoItem, type SorteoListProps, type SorteoListResponse } from "@/types/sorteo"
-import { ArrowUpDown, ChevronDown, ChevronUp } from "lucide-react"
+import { ArrowLeft, ArrowUpDown, ChevronDown, ChevronUp, EyeOff } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
+import { postJson } from "@/lib/http"
 import SorteoController from "@/actions/App/Http/Controllers/SorteoController"
 import type { PremioListResponse } from "@/types/premios"
 import InstanciasList from "./InstanciasList"
@@ -21,8 +23,12 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
   const [perPage] = useState<number>(listSorteos?.meta?.per_page ?? 10)
   const [sort, setSort] = useState<"nombre" | "created_at">("created_at")
   const [direction, setDirection] = useState<"asc" | "desc">("desc")
+  const [showHidden, setShowHidden] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
+  const [visibilityError, setVisibilityError] = useState<string | null>(null)
+  const [saving, setSaving] = useState<boolean>(false)
+  const lastRequest = useRef(0)
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
 
   const toggleRow = (id: number) => {
@@ -35,20 +41,24 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
     setExpandedRows(next)
   }
 
-  const query = useMemo(() => ({ page, per_page: perPage, sort, direction }), [page, perPage, sort, direction])
+  const query = useMemo(
+    () => ({ page, per_page: perPage, sort, direction, ocultos: showHidden ? 1 : 0 }),
+    [page, perPage, sort, direction, showHidden],
+  )
 
   const fetchList = useCallback(async () => {
+    const request = ++lastRequest.current
     setLoading(true)
     setError(null)
     try {
       const url = sorteo.list.url({ query })
       const res = await fetch(url, { headers: { Accept: "application/json" } })
       const json = (await res.json()) as SorteoListResponse
-      setData(json)
+      if (request === lastRequest.current) setData(json)
     } catch {
-      setError("No se pudieron cargar los sorteos.")
+      if (request === lastRequest.current) setError("No se pudieron cargar los sorteos.")
     } finally {
-      setLoading(false)
+      if (request === lastRequest.current) setLoading(false)
     }
   }, [query])
 
@@ -77,6 +87,36 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
 
   const items: SorteoItem[] = data?.data ?? []
   const meta = data?.meta
+  const hiddenCount = data?.total_ocultos ?? 0
+
+  const switchView = (hidden: boolean) => {
+    setShowHidden(hidden)
+    setPage(1)
+    setVisibilityError(null)
+    setData((prev) => (prev ? { ...prev, data: [] } : null))
+  }
+
+  const toggleVisibility = async (item: SorteoItem) => {
+    setSaving(true)
+    setVisibilityError(null)
+    try {
+      await postJson(
+        sorteo.toggleVisibility.url(item.id),
+        { is_hidden: !item.is_hidden },
+        "No se pudo cambiar la visibilidad del sorteo.",
+      )
+      if (items.length === 1 && page > 1) {
+        setPage(page - 1)
+      } else {
+        await fetchList()
+      }
+    } catch (e) {
+      setVisibilityError(e instanceof Error ? e.message : "No se pudo cambiar la visibilidad del sorteo.")
+      fetchList()
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const toggleStatus = async (item: SorteoItem, checked: boolean) => {
     setData((prev) => {
@@ -109,11 +149,28 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
 
   return (
     <PageSection
-      title="Lista de Sorteos"
-      description="Mantén un registro de todos los sorteos programados."
-      size="large"
+      title={showHidden ? "Sorteos ocultos" : "Lista de Sorteos"}
+      description={
+        showHidden
+          ? "Conservan todos sus datos: participantes, ganadores, entregas y auditoría."
+          : "Mantén un registro de todos los sorteos programados."
+      }
+      size="xl"
     >
       <div className="space-y-4">
+        {(showHidden || hiddenCount > 0) && (
+          <div className="flex justify-end">
+            <Button variant="outline" size="sm" onClick={() => switchView(!showHidden)}>
+              {showHidden ? <ArrowLeft className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              {showHidden ? "Volver a la lista" : `Ver ocultos (${hiddenCount})`}
+            </Button>
+          </div>
+        )}
+        {visibilityError && (
+          <Alert variant="destructive">
+            <AlertDescription>{visibilityError}</AlertDescription>
+          </Alert>
+        )}
         <Table>
           <TableHeader>
             <TableRow>
@@ -150,7 +207,7 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
             )}
             {!loading && !error && items.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6}>No hay sorteos disponibles.</TableCell>
+                <TableCell colSpan={6}>{showHidden ? "No hay sorteos ocultos." : "No hay sorteos disponibles."}</TableCell>
               </TableRow>
             )}
             {items.map((item) => (
@@ -168,6 +225,7 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
                     <div className="flex items-center gap-2">
                       <Switch
                          checked={item.is_active}
+                         disabled={item.is_hidden}
                          onCheckedChange={(v) => toggleStatus(item, v)}
                        />
                       <Badge variant={item.is_active ? 'default' : 'secondary'}>
@@ -185,6 +243,15 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
                       }}
                     >
                       Ver Inscriptos
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={item.is_active || saving}
+                      title={item.is_active ? "Desactívalo antes de ocultarlo" : undefined}
+                      onClick={() => toggleVisibility(item)}
+                    >
+                      {item.is_hidden ? "Mostrar" : "Ocultar"}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -216,7 +283,7 @@ export default function SorteoList({ listSorteos }: SorteoListProps & { premios?
                   }}
                 />
               </PaginationItem>
-              {meta.links.map((l, idx) => (
+              {meta.links.slice(1, -1).map((l, idx) => (
                 <PaginationItem key={`${l.label}-${idx}`}>
                   {l.url ? (
                     <PaginationLink

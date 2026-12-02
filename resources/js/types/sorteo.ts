@@ -24,6 +24,7 @@ export interface SorteoItem {
   descripcion: string | null
   instancias_por_sorteo: number
   is_active: boolean
+  is_hidden: boolean
   created_at: string | null
   instancias?: InstanciaSorteoItem[]
 }
@@ -70,6 +71,7 @@ export interface SorteoListResponse {
   data: SorteoItem[]
   links?: PaginationLinks
   meta?: PaginationMeta
+  total_ocultos?: number
   status?: 'ok' | 'error'
   error?: { message: string }
 }

@@ -31,6 +31,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('sorteo/resetear-ganadores', [SorteoController::class, 'resetearGanadores'])->name('sorteo.resetear');
     Route::get('sorteo/{sorteo}', [SorteoController::class, 'show'])->name('sorteo.show');
     Route::post('sorteo/{sorteo}/toggle-status', [SorteoController::class, 'toggleStatus'])->name('sorteo.toggleStatus');
+    Route::post('sorteo/{sorteo}/toggle-visibility', [SorteoController::class, 'toggleVisibility'])->name('sorteo.toggleVisibility');
 
     // Premios
     Route::get('premios', [PremioController::class, 'index'])->name('premios');

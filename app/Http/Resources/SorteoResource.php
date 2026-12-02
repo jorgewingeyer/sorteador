@@ -24,6 +24,7 @@ class SorteoResource extends JsonResource
             'descripcion' => $this->descripcion,
             'instancias_por_sorteo' => $this->instancias_por_sorteo,
             'is_active' => (bool) $this->is_active,
+            'is_hidden' => $this->hidden_at !== null,
             'created_at' => optional($this->created_at)->toISOString(),
             // Remove 'premios' if prizes are now on instances, or keep it if we want to show all prizes across all instances?
             // The plan says prizes are on instances. But maybe we want to show them?

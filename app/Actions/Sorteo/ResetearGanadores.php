@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 class ResetearGanadores
 {
     /**
-     * Resetea los ganadores de un sorteo específico o de todos los sorteos.
+     * Resetea los ganadores de un sorteo específico o de todos los sorteos visibles.
      *
      * Reabre las instancias y vacía sus listas de participantes, que deben volver a limpiarse
      * antes de sortear. Se rechaza si hay premios ya entregados.
@@ -23,7 +23,7 @@ class ResetearGanadores
      * ADVERTENCIA: Esta acción elimina el registro de los ganadores.
      * Úsala con precaución.
      *
-     * @param  int|null  $sorteoId  ID del sorteo (null = resetear todos)
+     * @param  int|null  $sorteoId  ID del sorteo (null = resetear todos los visibles)
      * @return array<string, mixed>
      *
      * @throws Exception Si algún premio ya fue entregado.
@@ -32,7 +32,11 @@ class ResetearGanadores
     {
         return DB::transaction(function () use ($sorteoId): array {
             $instancias = InstanciaSorteo::query()
-                ->when($sorteoId !== null, fn ($query) => $query->where('sorteo_id', $sorteoId))
+                ->when(
+                    $sorteoId !== null,
+                    fn ($query) => $query->where('sorteo_id', $sorteoId),
+                    fn ($query) => $query->whereHas('sorteo', fn ($query) => $query->whereNull('hidden_at'))
+                )
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->pluck('id');

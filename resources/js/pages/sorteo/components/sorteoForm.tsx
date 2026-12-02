@@ -21,7 +21,7 @@ export default function SorteoForm() {
     <PageSection
       title="Crea un Nuevo Sorteo"
       description="Crea y programa tu sorteo de forma rápida y profesional."
-      size="large"
+      size="xl"
     >
       <Form
         method={storeDef.method}

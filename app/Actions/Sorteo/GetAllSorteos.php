@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
  * GetAllSorteos Action
  *
  * Returns paginated sorteos as JSON, with optional sorting.
+ * Hidden sorteos are listed apart, with the 'ocultos' option.
  */
 abstract class GetAllSorteos extends Action
 {
@@ -31,7 +32,7 @@ abstract class GetAllSorteos extends Action
                 $direction = 'desc';
             }
 
-            $query = Sorteo::query();
+            $query = Sorteo::query()->whereNull('hidden_at', not: (bool) ($options['ocultos'] ?? false));
 
             if (! empty($options['nombre'])) {
                 $query->where('nombre', 'like', '%'.$options['nombre'].'%');
@@ -42,7 +43,10 @@ abstract class GetAllSorteos extends Action
             $paginator = $query->with(['instancias'])->paginate($perPage, ['*'], 'page', $page);
 
             return SorteoResource::collection($paginator)
-                ->additional(['status' => 'ok'])
+                ->additional([
+                    'status' => 'ok',
+                    'total_ocultos' => Sorteo::whereNotNull('hidden_at')->count(),
+                ])
                 ->response();
         } catch (\Throwable $e) {
             Log::error('Error fetching sorteos', [

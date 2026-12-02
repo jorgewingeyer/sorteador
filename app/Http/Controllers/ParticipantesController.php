@@ -26,7 +26,11 @@ class ParticipantesController extends Controller
             $sorteo = \App\Models\Sorteo::find($sorteoId);
         }
 
-        $sorteos = \App\Models\Sorteo::orderBy('created_at', 'desc')->get();
+        $sorteos = \App\Models\Sorteo::query()
+            ->whereNull('hidden_at')
+            ->when($sorteo, fn ($query) => $query->orWhere('id', $sorteo->id))
+            ->orderBy('created_at', 'desc')
+            ->get();
 
         $participantes = null;
         if ($sorteoId) {

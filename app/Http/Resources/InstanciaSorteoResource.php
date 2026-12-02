@@ -19,6 +19,7 @@ class InstanciaSorteoResource extends JsonResource
             'id' => $this->id,
             'nombre' => $this->nombre,
             'fecha_ejecucion' => $this->fecha_ejecucion ? $this->fecha_ejecucion->format('d/m/Y H:i') : null,
+            'fecha_ejecucion_input' => $this->fecha_ejecucion?->format('Y-m-d\TH:i'),
             'estado' => $this->estado,
             'sorteo_id' => $this->sorteo_id,
             'created_at' => $this->created_at->format('d/m/Y H:i'),

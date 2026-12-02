@@ -8,6 +8,9 @@ use App\Actions\Sorteo\GetAllSorteos;
 use App\Actions\Sorteo\ResetearGanadores;
 use App\Actions\Sorteo\StoreSorteo;
 use App\Actions\Sorteo\ToggleSorteoStatus;
+use App\Actions\Sorteo\TurnoDeSorteo;
+use App\Http\Requests\Sorteo\IniciarSorteoRequest;
+use App\Http\Requests\Sorteo\RealizarSorteoRequest;
 use App\Http\Requests\Sorteo\ResetearGanadoresRequest;
 use App\Http\Requests\Sorteo\StoreRequest;
 use App\Http\Requests\Sorteo\ToggleStatusRequest;
@@ -78,24 +81,46 @@ class SorteoController extends Controller
     }
 
     /**
+     * Toma el turno para sortear una instancia, antes de la cuenta regresiva.
+     */
+    public function iniciar(IniciarSorteoRequest $request): JsonResponse
+    {
+        $turno = TurnoDeSorteo::tomar($request->integer('instancia_sorteo_id'));
+
+        if ($turno === null) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hay un sorteo en curso. Espere a que se muestre el resultado.',
+            ], 409);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'turno' => $turno,
+            'segundos' => TurnoDeSorteo::SEGUNDOS,
+        ]);
+    }
+
+    /**
      * Realiza un sorteo aleatorio para una instancia específica.
      */
-    public function realizar(Request $request): JsonResponse
+    public function realizar(RealizarSorteoRequest $request): JsonResponse
     {
+        $instanciaId = $request->integer('instancia_sorteo_id');
+        $turno = $request->validated('turno');
+
+        if (! TurnoDeSorteo::usar($instanciaId, $turno)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'El turno venció o ya se usó. Vuelva a iniciar el sorteo.',
+            ], 409);
+        }
+
         try {
-            $instanciaId = $request->input('instancia_sorteo_id');
-
-            if (! $instanciaId || ! is_numeric($instanciaId)) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Debe especificar una instancia de sorteo válida.',
-                ], 400);
-            }
-
-            $resultado = app(ExecuteSorteoAction::class)->execute((int) $instanciaId);
-
-            return response()->json($resultado);
+            return response()->json(app(ExecuteSorteoAction::class)->execute($instanciaId));
         } catch (\Exception $e) {
+            TurnoDeSorteo::liberar($instanciaId, $turno);
+
             return response()->json([
                 'status' => 'error',
                 'message' => $e->getMessage(),

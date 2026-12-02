@@ -12,6 +12,7 @@ export interface InstanciaSorteoItem {
   id: number
   nombre: string
   fecha_ejecucion: string | null
+  fecha_ejecucion_input: string | null
   estado: string
   sorteo_id: number
   created_at: string

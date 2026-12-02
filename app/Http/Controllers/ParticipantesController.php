@@ -117,12 +117,18 @@ class ParticipantesController extends Controller
             ->with('user:id,name')
             ->latest()
             ->paginate(10)
-            ->through(fn (ImportLog $log): array => [
-                ...$log->toArray(),
-                'error_log' => array_slice($log->error_log ?? [], 0, self::ERROR_PREVIEW_LIMIT),
-                'error_count' => count($log->error_log ?? []),
-                'duplicate_count' => collect($log->error_log)->where('type', 'duplicate')->count(),
-            ]);
+            ->through(function (ImportLog $log): array {
+                $errors = collect($log->error_log);
+                $discarded = $errors->where('line', '>', 0)->count();
+
+                return [
+                    ...$log->toArray(),
+                    'error_log' => $errors->take(self::ERROR_PREVIEW_LIMIT)->values()->all(),
+                    'error_count' => $errors->count(),
+                    'duplicate_count' => $errors->where('type', 'duplicate')->count(),
+                    'existing_rows' => max($log->skipped_rows - $discarded, 0),
+                ];
+            });
 
         return response()->json($logs);
     }

@@ -12,8 +12,7 @@ use Illuminate\Validation\ValidationException;
 class StoreInstanciaSorteo extends Action
 {
     /**
-     * @param array{sorteo_id: int, nombre: string, fecha_ejecucion: string} $data
-     * @return InstanciaSorteo
+     * @param  array{sorteo_id: int, nombre: string, fecha_ejecucion: string}  $data
      */
     public static function execute(array $data): InstanciaSorteo
     {
@@ -21,7 +20,7 @@ class StoreInstanciaSorteo extends Action
 
         if ($sorteo->instancias()->count() >= $sorteo->instancias_por_sorteo) {
             throw ValidationException::withMessages([
-                'error' => 'No se pueden crear más instancias para este sorteo. El límite es ' . $sorteo->instancias_por_sorteo . '.'
+                'error' => 'No se pueden crear más instancias para este sorteo. El límite es '.$sorteo->instancias_por_sorteo.'.',
             ]);
         }
 

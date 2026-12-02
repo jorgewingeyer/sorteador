@@ -45,6 +45,8 @@ interface ImportLog {
   created_at: string
   user?: { name: string }
   error_log?: ImportLogDebugEntry[]
+  error_count: number
+  duplicate_count: number
 }
 
 interface ImportLogsResponse {
@@ -54,10 +56,13 @@ interface ImportLogsResponse {
   total: number
 }
 
+export const IMPORT_STARTED_EVENT = "participantes:import-started"
+
 export default function ImportLogsList({ sorteoId }: { sorteoId?: string | number | null }) {
   const [logs, setLogs] = useState<ImportLog[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const hasImportInProcess = logs.some((log) => log.status === "procesando")
 
   useEffect(() => {
     if (!sorteoId) return
@@ -68,6 +73,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
         const res = await fetch(`/participantes/logs?sorteo_id=${sorteoId}`)
         const json = await res.json() as ImportLogsResponse
         setLogs(json.data)
+        setError(null)
       } catch {
         setError("No se pudieron cargar los logs.")
       } finally {
@@ -76,10 +82,16 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
     }
 
     fetchLogs()
-    
-    const interval = setInterval(fetchLogs, 10000) // Poll every 10s
-    return () => clearInterval(interval)
-  }, [sorteoId])
+
+    // Solo hace falta consultar mientras haya una importación en curso
+    window.addEventListener(IMPORT_STARTED_EVENT, fetchLogs)
+    const interval = hasImportInProcess ? setInterval(fetchLogs, 10000) : undefined
+
+    return () => {
+      window.removeEventListener(IMPORT_STARTED_EVENT, fetchLogs)
+      clearInterval(interval)
+    }
+  }, [sorteoId, hasImportInProcess])
 
   if (!sorteoId) return null
 
@@ -123,7 +135,6 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
             )}
             {logs.map((log) => {
               const debugEntries = log.error_log ?? []
-              const duplicateEntries = debugEntries.filter((entry) => entry.type === "duplicate")
 
               return (
                 <Fragment key={log.id}>
@@ -147,10 +158,10 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                       {log.skipped_rows.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right">
-                        {debugEntries.length > 0 ? (
+                        {log.error_count > 0 ? (
                             <div className="flex items-center justify-end text-red-600 gap-1">
                                 <AlertCircle className="w-4 h-4" />
-                                <span>{debugEntries.length}</span>
+                                <span>{log.error_count}</span>
                             </div>
                         ) : (
                             <span className="text-green-600">0</span>
@@ -162,7 +173,8 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                       <TableCell colSpan={8} className="bg-muted/30">
                         <details>
                           <summary className="cursor-pointer text-sm font-medium">
-                            Ver debug completo de descartes ({debugEntries.length}) · Duplicados detectados: {duplicateEntries.length}
+                            Ver descartes ({log.error_count}) · Duplicados detectados: {log.duplicate_count}
+                            {log.error_count > debugEntries.length ? ` · Se muestran los primeros ${debugEntries.length}` : null}
                           </summary>
                           <div className="mt-3 max-h-64 overflow-auto space-y-2 pr-2">
                             {debugEntries.map((entry, index) => (

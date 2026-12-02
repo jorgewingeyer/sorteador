@@ -15,15 +15,10 @@ class PremioResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $data = parent::toArray($request);
-
-        $posicion = isset($this->pivot) ? ($this->pivot->posicion ?? null) : null;
-
         return [
-            'id' => $data['id'] ?? $this->id,
-            'nombre' => $data['nombre'] ?? $this->nombre,
-            'descripcion' => $data['descripcion'] ?? ($this->descripcion ?? null),
-            'posicion' => $posicion,
+            'id' => $this->id,
+            'nombre' => $this->nombre,
+            'descripcion' => $this->descripcion,
             'created_at' => $this->created_at instanceof Carbon ? $this->created_at->toIso8601String() : null,
             'updated_at' => $this->updated_at instanceof Carbon ? $this->updated_at->toIso8601String() : null,
         ];

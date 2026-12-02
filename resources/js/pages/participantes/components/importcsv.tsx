@@ -6,8 +6,11 @@ import { useForm } from "@inertiajs/react";
 import { UploadCloud, FileType, CheckCircle2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { importMethod } from "@/routes/participantes";
+import { IMPORT_STARTED_EVENT } from "./ImportLogsList";
 
-export default function ImportCSV({ initialSorteoId }: { initialSorteoId?: string | number | null }) {
+export default function ImportCSV({ initialSorteoId, maxUploadKb }: { initialSorteoId?: string | number | null; maxUploadKb: number }) {
+    const maxUploadMb = Math.floor(maxUploadKb / 1024);
+
     const { data, setData, post, progress, processing, errors, reset, clearErrors } = useForm({
         file: null as File | null,
         sorteo_id: initialSorteoId ? String(initialSorteoId) : "",
@@ -23,11 +26,16 @@ export default function ImportCSV({ initialSorteoId }: { initialSorteoId?: strin
             alert("Por favor sube un archivo CSV válido.");
             return;
         }
-        
+
+        if (file.size > maxUploadKb * 1024) {
+            alert(`El archivo no debe superar los ${maxUploadMb} MB.`);
+            return;
+        }
+
         setData("file", file);
         clearErrors();
         setUploadSuccess(null);
-    }, [setData, clearErrors]);
+    }, [setData, clearErrors, maxUploadKb, maxUploadMb]);
 
     const handleDrag = useCallback((e: React.DragEvent) => {
         e.preventDefault();
@@ -64,6 +72,7 @@ export default function ImportCSV({ initialSorteoId }: { initialSorteoId?: strin
             onSuccess: () => {
                 setUploadSuccess("El archivo se ha subido correctamente. El procesamiento continuará en segundo plano.");
                 reset('file');
+                window.dispatchEvent(new CustomEvent(IMPORT_STARTED_EVENT));
             },
             onError: () => {
                 setUploadSuccess(null);
@@ -115,7 +124,7 @@ export default function ImportCSV({ initialSorteoId }: { initialSorteoId?: strin
                                 <span className="font-semibold">Haz clic para subir</span> o arrastra y suelta
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                CSV (max. 50MB)
+                                CSV (máx. {maxUploadMb} MB)
                             </p>
                         </label>
                     ) : (

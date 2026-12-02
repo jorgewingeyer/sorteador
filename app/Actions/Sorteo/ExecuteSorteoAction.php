@@ -24,26 +24,52 @@ class ExecuteSorteoAction
      * Ejecuta el sorteo para una instancia específica.
      * Selecciona un ganador aleatorio de la tabla participantes_sorteo (ya limpia).
      *
+     * Todo ocurre en una transacción con la instancia bloqueada: dos ejecuciones simultáneas
+     * se atienden de a una y la segunda ve el resultado de la primera.
+     *
      * @return array Resultado del sorteo
      *
      * @throws Exception
      */
     public function execute(int $instanciaSorteoId): array
     {
+        return DB::transaction(fn (): array => $this->draw($instanciaSorteoId));
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws Exception
+     */
+    private function draw(int $instanciaSorteoId): array
+    {
         $startTime = microtime(true);
-        $instancia = InstanciaSorteo::findOrFail($instanciaSorteoId);
+
+        // 1. Bloquear la instancia y verificar que se pueda sortear
+        $instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaSorteoId);
 
         if ($instancia->estado === InstanciaStatus::Finalizada) {
             throw new Exception('Esta instancia de sorteo ya ha finalizado.');
         }
 
-        EnsureLatestImportCompleted::execute($instancia->sorteo_id);
+        if (! $instancia->sorteo->is_active) {
+            throw new Exception('El sorteo no está activo.');
+        }
 
-        // 1. Verificar si hay participantes habilitados
+        if ($instancia->fecha_ejecucion->isAfter(now()->endOfDay())) {
+            throw new Exception("La instancia está programada para el {$instancia->fecha_ejecucion->format('d/m/Y')}. No se puede sortear antes de ese día.");
+        }
+
+        $importLogId = EnsureLatestImportCompleted::execute($instancia->sorteo_id)?->id;
+
         $totalParticipantes = ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)->count();
 
         if ($totalParticipantes === 0) {
             throw new Exception('No hay participantes habilitados para este sorteo. Ejecute la limpieza primero.');
+        }
+
+        if ($instancia->import_log_id !== $importLogId) {
+            throw new Exception('La lista de participantes se armó con un padrón anterior. Vuelva a limpiar y cargar participantes.');
         }
 
         // 2. Determinar qué premio se sortea (siguiente disponible según cantidad)
@@ -52,140 +78,137 @@ class ExecuteSorteoAction
             ->orderBy('posicion', 'desc') // Orden descendente (5, 4, 3, 2, 1)
             ->get();
 
-        // Obtener conteo de ganadores por premio para saber cuáles están llenos
-        $ganadoresPorPremio = Ganador::where('instancia_sorteo_id', $instanciaSorteoId)
-            ->select('premio_instancia_id', DB::raw('count(*) as total'))
+        // Un cartón compartido por varias personas gasta un solo premio: se cuentan cartones, no personas.
+        $cartonesPorPremio = Ganador::where('instancia_sorteo_id', $instanciaSorteoId)
+            ->select('premio_instancia_id', DB::raw('count(distinct carton_number) as total'))
             ->groupBy('premio_instancia_id')
             ->pluck('total', 'premio_instancia_id')
             ->toArray();
 
-        $premioInstancia = null;
-
-        foreach ($premiosConfigurados as $premio) {
-            $cantidadAsignada = $ganadoresPorPremio[$premio->id] ?? 0;
-            $cantidadTotal = $premio->cantidad ?? 1;
-
-            if ($cantidadAsignada < $cantidadTotal) {
-                $premioInstancia = $premio;
-                break;
-            }
-        }
+        $premioInstancia = $premiosConfigurados->first(
+            fn (PremioInstancia $premio): bool => $this->tieneCupo($premio, $cartonesPorPremio)
+        );
 
         if (! $premioInstancia) {
             throw new Exception('No hay más premios configurados para sortear.');
         }
 
         $siguientePosicion = $premioInstancia->posicion;
+        $poolHash = $this->hashPool($instanciaSorteoId);
 
-        DB::beginTransaction();
+        // 3. Selección Aleatoria Segura
+        // random_int es criptográficamente seguro.
+        $randomIndex = $this->randomizer->randomInt(0, $totalParticipantes - 1);
 
-        try {
-            // 3. Selección Aleatoria Segura (O(1) con random offset)
-            // random_int es criptográficamente seguro.
-            $randomIndex = $this->randomizer->randomInt(0, $totalParticipantes - 1);
+        $ganadorSorteo = ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)
+            ->orderBy('id') // Orden estable para skip
+            ->skip($randomIndex)
+            ->take(1)
+            ->first();
 
-            $ganadorSorteo = ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)
-                ->orderBy('id') // Orden estable para skip
-                ->skip($randomIndex)
-                ->take(1)
-                ->first();
+        if (! $ganadorSorteo) {
+            throw new Exception('Error al seleccionar ganador aleatorio.');
+        }
 
-            if (! $ganadorSorteo) {
-                throw new Exception('Error al seleccionar ganador aleatorio.');
-            }
+        $cartonGanador = $ganadorSorteo->carton_number;
 
-            $cartonGanador = $ganadorSorteo->carton_number;
+        // 4. Registrar Ganadores (todos los titulares de ese cartón en el padrón vigente)
+        $inscriptosGanadores = Inscripto::where('sorteo_id', $instancia->sorteo_id)
+            ->where('carton_number', $cartonGanador)
+            ->where('import_log_id', $importLogId)
+            ->get();
 
-            // 4. Registrar Ganadores (Todos los inscriptos con ese cartón)
-            // Buscamos en la tabla Inscriptos (raw)
-            $inscriptosGanadores = Inscripto::where('sorteo_id', $instancia->sorteo_id)
-                ->where('carton_number', $cartonGanador)
-                ->get();
+        if ($inscriptosGanadores->isEmpty()) {
+            Log::error("Sorteo Error: El cartón {$cartonGanador} salió sorteado pero no se encontró en la tabla de inscriptos (Sorteo ID: {$instancia->sorteo_id}).");
+            throw new Exception("Inconsistencia: El cartón ganador ({$cartonGanador}) no tiene datos de inscripto asociados.");
+        }
 
-            if ($inscriptosGanadores->isEmpty()) {
-                Log::error("Sorteo Error: El cartón {$cartonGanador} salió sorteado pero no se encontró en la tabla de inscriptos (Sorteo ID: {$instancia->sorteo_id}).");
-                throw new Exception("Inconsistencia: El cartón ganador ({$cartonGanador}) no tiene datos de inscripto asociados.");
-            }
+        $ganadoresRegistrados = [];
 
-            $ganadoresRegistrados = [];
-
-            foreach ($inscriptosGanadores as $inscripto) {
-                $ganador = Ganador::create([
-                    'instancia_sorteo_id' => $instanciaSorteoId,
-                    'carton_number' => $cartonGanador,
-                    'premio_instancia_id' => $premioInstancia->id,
-                    'winning_position' => $siguientePosicion,
-                    'inscripto_id' => $inscripto->id,
-                    'user_id' => Auth::id(),
-                ]);
-
-                $ganadoresRegistrados[] = $ganador;
-            }
-
-            if (empty($ganadoresRegistrados)) {
-                throw new Exception("No se pudieron registrar ganadores para el cartón {$cartonGanador}.");
-            }
-
-            // 5. Eliminar al ganador de la tabla de participantes_sorteo para que no vuelva a ganar en esta misma instancia
-            // (Si hay más premios en la misma fecha)
-            ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)
-                ->where('carton_number', $cartonGanador)
-                ->delete();
-
-            // 6. Verificar si se completaron todos los premios de la instancia
-            // Actualizamos el conteo local para el premio actual
-            $ganadoresPorPremio[$premioInstancia->id] = ($ganadoresPorPremio[$premioInstancia->id] ?? 0) + count($ganadoresRegistrados);
-
-            $todosPremiosCompletados = true;
-            foreach ($premiosConfigurados as $premio) {
-                $cantidadAsignada = $ganadoresPorPremio[$premio->id] ?? 0;
-                $cantidadTotal = $premio->cantidad ?? 1;
-
-                if ($cantidadAsignada < $cantidadTotal) {
-                    $todosPremiosCompletados = false;
-                    break;
-                }
-            }
-
-            if ($todosPremiosCompletados) {
-                $instancia->estado = InstanciaStatus::Finalizada;
-                $instancia->save();
-                Log::info("Instancia de Sorteo {$instanciaSorteoId} finalizada automáticamente.");
-            }
-
-            // 7. Auditoría
-            $executionTimeMs = (int) ((microtime(true) - $startTime) * 1000);
-
-            SorteoAudit::create([
+        foreach ($inscriptosGanadores as $inscripto) {
+            $ganadoresRegistrados[] = Ganador::create([
                 'instancia_sorteo_id' => $instanciaSorteoId,
-                'winning_carton_number' => $cartonGanador,
-                'participants_pool_size' => $totalParticipantes,
-                'execution_time_ms' => $executionTimeMs,
-                'user_id' => Auth::id(),
-                'snapshot_data' => [
-                    'premio' => $premioInstancia->premio->nombre,
-                    'posicion_sorteo' => $siguientePosicion,
-                    'total_ganadores_registrados' => count($ganadoresRegistrados),
-                    'random_index_selected' => $randomIndex,
-                    'ganadores_ids' => collect($ganadoresRegistrados)->pluck('id')->toArray(),
-                ],
-            ]);
-
-            DB::commit();
-
-            return [
-                'status' => 'success',
                 'carton_number' => $cartonGanador,
+                'premio_instancia_id' => $premioInstancia->id,
+                'winning_position' => $siguientePosicion,
+                'inscripto_id' => $inscripto->id,
+                'user_id' => Auth::id(),
+            ]);
+        }
+
+        // 5. Eliminar al ganador de la tabla de participantes_sorteo para que no vuelva a ganar en esta misma instancia
+        // (Si hay más premios en la misma fecha)
+        ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)
+            ->where('carton_number', $cartonGanador)
+            ->delete();
+
+        // 6. Verificar si se completaron todos los premios de la instancia
+        $cartonesPorPremio[$premioInstancia->id] = ($cartonesPorPremio[$premioInstancia->id] ?? 0) + 1;
+
+        $quedanPremios = $premiosConfigurados->contains(
+            fn (PremioInstancia $premio): bool => $this->tieneCupo($premio, $cartonesPorPremio)
+        );
+
+        if (! $quedanPremios) {
+            $instancia->estado = InstanciaStatus::Finalizada;
+            $instancia->save();
+            Log::info("Instancia de Sorteo {$instanciaSorteoId} finalizada automáticamente.");
+        }
+
+        // 7. Auditoría
+        $executionTimeMs = (int) ((microtime(true) - $startTime) * 1000);
+
+        SorteoAudit::create([
+            'instancia_sorteo_id' => $instanciaSorteoId,
+            'winning_carton_number' => $cartonGanador,
+            'participants_pool_size' => $totalParticipantes,
+            'execution_time_ms' => $executionTimeMs,
+            'user_id' => Auth::id(),
+            'snapshot_data' => [
                 'premio' => $premioInstancia->premio->nombre,
                 'posicion_sorteo' => $siguientePosicion,
-                'total_ganadores' => count($ganadoresRegistrados),
-                'timestamp' => now()->toIso8601String(),
-                'ganadores' => $ganadoresRegistrados,
-            ];
+                'total_ganadores_registrados' => count($ganadoresRegistrados),
+                'random_index_selected' => $randomIndex,
+                'ganadores_ids' => collect($ganadoresRegistrados)->pluck('id')->toArray(),
+                'import_log_id' => $importLogId,
+                'pool_sha256' => $poolHash,
+            ],
+        ]);
 
-        } catch (Exception $e) {
-            DB::rollBack();
-            throw $e;
-        }
+        return [
+            'status' => 'success',
+            'carton_number' => $cartonGanador,
+            'premio' => $premioInstancia->premio->nombre,
+            'posicion_sorteo' => $siguientePosicion,
+            'total_ganadores' => count($ganadoresRegistrados),
+            'timestamp' => now()->toIso8601String(),
+            'ganadores' => $ganadoresRegistrados,
+        ];
+    }
+
+    /**
+     * @param  array<int, int>  $cartonesPorPremio
+     */
+    private function tieneCupo(PremioInstancia $premio, array $cartonesPorPremio): bool
+    {
+        return ($cartonesPorPremio[$premio->id] ?? 0) < ($premio->cantidad ?? 1);
+    }
+
+    /**
+     * SHA-256 de la lista tal como se sortea: un cartón por línea, en el mismo orden que usa la selección.
+     */
+    private function hashPool(int $instanciaSorteoId): string
+    {
+        $hash = hash_init('sha256');
+
+        ParticipanteSorteo::query()
+            ->where('instancia_sorteo_id', $instanciaSorteoId)
+            ->orderBy('id')
+            ->toBase()
+            ->select('carton_number')
+            ->cursor()
+            ->each(fn (object $participante) => hash_update($hash, $participante->carton_number."\n"));
+
+        return hash_final($hash);
     }
 }

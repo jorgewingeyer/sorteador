@@ -18,12 +18,12 @@ return new class extends Migration
             $table->string('carton_number', 128);
             $table->foreignId('premio_instancia_id')->constrained('premio_instancia')->cascadeOnDelete();
             $table->integer('winning_position');
-            
+
             // Referencia al inscripto específico (uno de los posibles dueños del cartón)
             $table->foreignId('inscripto_id')->constrained('inscriptos')->cascadeOnDelete();
-            
+
             $table->timestamps();
-            
+
             // Índice para verificar rápidamente si un cartón ya ganó
             $table->index('carton_number');
         });
@@ -32,13 +32,13 @@ return new class extends Migration
         Schema::create('entregas_premios', function (Blueprint $table) {
             $table->id();
             $table->foreignId('ganador_id')->unique()->constrained('ganadores')->cascadeOnDelete();
-            
+
             $table->dateTime('fecha_entrega')->useCurrent();
             $table->string('dni_receptor', 64)->nullable();
             $table->string('nombre_receptor')->nullable();
             $table->text('observaciones')->nullable();
             $table->string('foto_evidencia_path')->nullable();
-            
+
             $table->timestamps();
         });
     }

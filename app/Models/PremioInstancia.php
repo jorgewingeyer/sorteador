@@ -14,7 +14,7 @@ class PremioInstancia extends Model
         'instancia_sorteo_id',
         'premio_id',
         'posicion',
-        'cantidad'
+        'cantidad',
     ];
 
     public function instanciaSorteo(): BelongsTo

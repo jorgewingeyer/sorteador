@@ -9,7 +9,7 @@ enum InstanciaStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pendiente => 'Pendiente',
             self::Finalizada => 'Finalizada',
         };

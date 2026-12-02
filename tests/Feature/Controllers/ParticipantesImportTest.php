@@ -9,6 +9,7 @@ use App\Models\Sorteo;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
@@ -54,4 +55,32 @@ it('tells the user why participants cannot be cleaned while the import is unfini
     $this->post(route('instancias.clean', $instancia))->assertSessionHasErrors('error');
 
     expect(session('errors')->first('error'))->toContain('todavía se está procesando');
+});
+
+it('numbers the chunks of an import', function () {
+    Queue::fake();
+    $filas = implode('', array_map(fn (int $n): string => "Juan,111,{$n}\n", range(1, 1001)));
+    $file = UploadedFile::fake()->createWithContent('padron.csv', "Nombre,DNI,Nro. Carton\n{$filas}");
+
+    $this->post(route('participantes.import'), ['file' => $file, 'sorteo_id' => $this->sorteo->id])->assertSessionHasNoErrors();
+
+    $numeros = Queue::pushed(ProcessCsvChunk::class)->map(fn (ProcessCsvChunk $job): int => $job->chunkNumber);
+    expect($numeros->all())->toBe([1, 2]);
+});
+
+it('rejects a file larger than what the server accepts', function () {
+    Queue::fake();
+    $maximoKb = (int) min(51200, intdiv(UploadedFile::getMaxFilesize(), 1024));
+    $file = UploadedFile::fake()->create('padron.csv', $maximoKb + 1, 'text/csv');
+
+    $this->post(route('participantes.import'), ['file' => $file, 'sorteo_id' => $this->sorteo->id])
+        ->assertSessionHasErrors('file');
+
+    expect(session('errors')->get('file'))->toContain('El archivo no debe superar los '.intdiv($maximoKb, 1024).' MB.');
+    Queue::assertNothingPushed();
+});
+
+it('tells the page the real upload limit', function () {
+    $this->get(route('participantes', ['sorteo_id' => $this->sorteo->id]))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('maxUploadKb', min(51200, intdiv(UploadedFile::getMaxFilesize(), 1024))));
 });

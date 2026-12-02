@@ -20,9 +20,6 @@ abstract class ImportParticipantesFromCSV extends Action
     /** @var int */
     private const CHUNK_SIZE = 1000;
 
-    /** @var int */
-    private const ERROR_LIMIT = 200;
-
     /**
      * @return array{status:string,imported:int,failed:int,processed:int,chunks:int,errors:array<int,array<string,mixed>>}
      */
@@ -145,15 +142,13 @@ abstract class ImportParticipantesFromCSV extends Action
                 $imported++;
 
                 if (count($batch) >= self::CHUNK_SIZE) {
-                    ProcessCsvChunk::dispatch($batch, $sorteoId, $importLog->id);
-                    $chunks++;
+                    ProcessCsvChunk::dispatch($batch, $sorteoId, $importLog->id, ++$chunks);
                     $batch = [];
                 }
             }
 
             if (! empty($batch)) {
-                ProcessCsvChunk::dispatch($batch, $sorteoId, $importLog->id);
-                $chunks++;
+                ProcessCsvChunk::dispatch($batch, $sorteoId, $importLog->id, ++$chunks);
             }
         } catch (\Throwable $e) {
             // Ensure error message is UTF-8 encoded

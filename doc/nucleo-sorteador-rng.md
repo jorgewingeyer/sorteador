@@ -11,7 +11,7 @@ El sistema de sorteo selecciona un **cartón ganador** de forma aleatoria dentro
 La única línea que genera aleatoriedad en todo el sistema es:
 
 ```php
-// app/Actions/Sorteo/ExecuteSorteoAction.php — línea 82
+// app/Actions/Sorteo/ExecuteSorteoAction.php — línea 101
 $randomIndex = $this->randomizer->randomInt(0, $totalParticipantes - 1);
 ```
 
@@ -89,11 +89,13 @@ $result = app(ExecuteSorteoAction::class)->execute($instancia->id);
 
 Antes de ejecutar un sorteo, es **obligatorio** ejecutar la limpieza. Esta acción:
 
-1. Elimina todos los registros de `participantes_sorteo` para la instancia.
-2. Consulta los cartones que ya ganaron en **cualquier instancia** del mismo sorteo padre (tabla `ganadores` → join `instancias_sorteo`).
-3. Toma todos los cartones únicos (`DISTINCT carton_number`) de `inscriptos` para ese sorteo.
-4. Excluye los cartones ganadores previos.
-5. Inserta el resultado en `participantes_sorteo` en batches de 1000 filas.
+1. Bloquea la instancia (`SELECT ... FOR UPDATE`) y la rechaza si ya finalizó o si el último import no está completo.
+2. Elimina todos los registros de `participantes_sorteo` para la instancia.
+3. Consulta los cartones que ya ganaron en **cualquier instancia** del mismo sorteo padre (tabla `ganadores` → join `instancias_sorteo`).
+4. Toma todos los cartones únicos (`DISTINCT carton_number`) de `inscriptos` del **último import** de ese sorteo.
+5. Excluye los cartones ganadores previos.
+6. Inserta el resultado en `participantes_sorteo` en batches de 1000 filas.
+7. Guarda en `instancias_sorteo.import_log_id` con qué import se armó la lista.
 
 El resultado es una tabla `participantes_sorteo` con cartones elegibles, sin repetidos y sin ganadores previos.
 
@@ -103,24 +105,25 @@ El resultado es una tabla `participantes_sorteo` con cartones elegibles, sin rep
 
 **Archivo:** `app/Actions/Sorteo/ExecuteSorteoAction.php`
 
-#### Paso 1 — Validaciones previas
+#### Paso 1 — Bloqueo y validaciones previas
 
 ```php
-$instancia = InstanciaSorteo::findOrFail($instanciaSorteoId);
+return DB::transaction(fn (): array => $this->draw($instanciaSorteoId));
 
-if ($instancia->estado === InstanciaStatus::Finalizada) {
-    throw new Exception('Esta instancia de sorteo ya ha finalizado.');
-}
-
-$totalParticipantes = ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)->count();
-
-if ($totalParticipantes === 0) {
-    throw new Exception('No hay participantes habilitados para este sorteo. Ejecute la limpieza primero.');
-}
+// dentro de draw():
+$instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaSorteoId);
 ```
 
-- La instancia no debe estar en estado `Finalizada`.
-- Debe haber al menos un participante en `participantes_sorteo`.
+Todo el sorteo ocurre en una única transacción que empieza bloqueando la instancia. Dos ejecuciones simultáneas se atienden de a una: la segunda espera y lee el estado que dejó la primera. La transacción no se reintenta, por lo que el RNG nunca se consulta dos veces por ejecución.
+
+Con la instancia bloqueada se rechaza el sorteo si:
+
+- La instancia está en estado `Finalizada`.
+- El sorteo no está activo.
+- El día programado todavía no llegó.
+- El último import del sorteo está en proceso o incompleto.
+- No hay participantes en `participantes_sorteo`.
+- La lista se armó con un import anterior al vigente (`instancias_sorteo.import_log_id`).
 
 ---
 
@@ -132,32 +135,24 @@ $premiosConfigurados = PremioInstancia::where('instancia_sorteo_id', $instanciaS
     ->orderBy('posicion', 'desc') // orden descendente: 5, 4, 3, 2, 1
     ->get();
 
-$ganadoresPorPremio = Ganador::where('instancia_sorteo_id', $instanciaSorteoId)
-    ->select('premio_instancia_id', DB::raw('count(*) as total'))
+$cartonesPorPremio = Ganador::where('instancia_sorteo_id', $instanciaSorteoId)
+    ->select('premio_instancia_id', DB::raw('count(distinct carton_number) as total'))
     ->groupBy('premio_instancia_id')
     ->pluck('total', 'premio_instancia_id')
     ->toArray();
 
-foreach ($premiosConfigurados as $premio) {
-    $cantidadAsignada = $ganadoresPorPremio[$premio->id] ?? 0;
-    $cantidadTotal = $premio->cantidad ?? 1;
-
-    if ($cantidadAsignada < $cantidadTotal) {
-        $premioInstancia = $premio;
-        break;
-    }
-}
+$premioInstancia = $premiosConfigurados->first(
+    fn (PremioInstancia $premio): bool => $this->tieneCupo($premio, $cartonesPorPremio)
+);
 ```
 
-Recorre los premios de mayor a menor posición. El primer premio que tenga cupos disponibles (ganadores asignados < cantidad configurada) es el que se sortea en esta ejecución. Si todos los premios tienen sus cupos completos, lanza excepción.
+Recorre los premios de mayor a menor posición. El primer premio que tenga cupos disponibles (cartones sorteados < cantidad configurada) es el que se sortea en esta ejecución. Se cuentan cartones y no personas: un cartón compartido gasta un solo premio. Si todos los premios tienen sus cupos completos, lanza excepción.
 
 ---
 
 #### Paso 3 — Selección aleatoria del ganador (el núcleo RNG)
 
 ```php
-DB::beginTransaction();
-
 $randomIndex = $this->randomizer->randomInt(0, $totalParticipantes - 1);
 
 $ganadorSorteo = ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)
@@ -171,7 +166,7 @@ $cartonGanador = $ganadorSorteo->carton_number;
 
 - Se genera un índice entero aleatorio en el rango `[0, totalParticipantes - 1]`.
 - Los participantes se ordenan por `id` (orden estable).
-- Se usa `skip($randomIndex)` para saltar directamente al registro ganador sin cargar todos en memoria — complejidad O(1) en memoria, O(log N) en base de datos gracias al índice.
+- Se usa `skip($randomIndex)` para saltar directamente al registro ganador sin cargar todos en memoria (memoria constante; la base recorre hasta la posición sorteada).
 - El resultado es el `carton_number` del ganador.
 
 **El acceso al RNG ocurre exactamente una vez por ejecución del sorteo.**
@@ -183,6 +178,7 @@ $cartonGanador = $ganadorSorteo->carton_number;
 ```php
 $inscriptosGanadores = Inscripto::where('sorteo_id', $instancia->sorteo_id)
     ->where('carton_number', $cartonGanador)
+    ->where('import_log_id', $importLogId)
     ->get();
 
 foreach ($inscriptosGanadores as $inscripto) {
@@ -197,7 +193,7 @@ foreach ($inscriptosGanadores as $inscripto) {
 }
 ```
 
-Un cartón puede estar asociado a más de una persona en `inscriptos` (múltiples inscriptos con el mismo `carton_number`). Por cada inscripto con ese cartón se crea un registro en `ganadores`. Si el cartón `1001` pertenece a dos personas, ambas ganan.
+Un cartón puede estar asociado a más de una persona en `inscriptos` (múltiples inscriptos con el mismo `carton_number`). Por cada titular de ese cartón en el padrón vigente se crea un registro en `ganadores`. Si el cartón `1001` pertenece a dos personas, ambas figuran como ganadoras de **un solo premio**, que se entrega una única vez.
 
 ---
 
@@ -216,17 +212,13 @@ El cartón ganador se elimina de `participantes_sorteo` para que **no pueda volv
 #### Paso 6 — Finalización automática de la instancia
 
 ```php
-$ganadoresPorPremio[$premioInstancia->id] = ($ganadoresPorPremio[$premioInstancia->id] ?? 0) + count($ganadoresRegistrados);
+$cartonesPorPremio[$premioInstancia->id] = ($cartonesPorPremio[$premioInstancia->id] ?? 0) + 1;
 
-$todosPremiosCompletados = true;
-foreach ($premiosConfigurados as $premio) {
-    if (($ganadoresPorPremio[$premio->id] ?? 0) < ($premio->cantidad ?? 1)) {
-        $todosPremiosCompletados = false;
-        break;
-    }
-}
+$quedanPremios = $premiosConfigurados->contains(
+    fn (PremioInstancia $premio): bool => $this->tieneCupo($premio, $cartonesPorPremio)
+);
 
-if ($todosPremiosCompletados) {
+if (! $quedanPremios) {
     $instancia->estado = InstanciaStatus::Finalizada;
     $instancia->save();
 }
@@ -251,6 +243,8 @@ SorteoAudit::create([
         'total_ganadores_registrados' => count($ganadoresRegistrados),
         'random_index_selected' => $randomIndex,
         'ganadores_ids' => collect($ganadoresRegistrados)->pluck('id')->toArray(),
+        'import_log_id' => $importLogId,
+        'pool_sha256' => $poolHash,
     ],
 ]);
 ```
@@ -264,6 +258,8 @@ Cada ejecución queda registrada en `sorteo_audits` con:
 | `execution_time_ms` | Tiempo total de ejecución en milisegundos |
 | `random_index_selected` | El índice exacto generado por el RNG |
 | `ganadores_ids` | IDs de los registros en `ganadores` creados |
+| `import_log_id` | Import (padrón) con el que se armó la lista |
+| `pool_sha256` | SHA-256 de la lista sorteada: un cartón por línea, ordenada por `id`, tomado antes de consultar el RNG |
 | `user_id` | Usuario que ejecutó el sorteo |
 
 El índice aleatorio queda registrado, lo que permite **verificar a posteriori** que el ganador corresponde al registro en posición `random_index_selected` del pool ordenado por `id`.
@@ -272,7 +268,7 @@ El índice aleatorio queda registrado, lo que permite **verificar a posteriori**
 
 #### Paso 8 — Transacción y retorno
 
-Todo el bloque desde el `DB::beginTransaction()` hasta `DB::commit()` es atómico. Si cualquier paso falla (selección, registro de ganadores, eliminación, auditoría), se ejecuta `DB::rollBack()` y la excepción se propaga. El estado de la base de datos queda intacto.
+Todo el sorteo corre dentro de `DB::transaction()` y es atómico. Si cualquier paso falla (validación, selección, registro de ganadores, eliminación, auditoría), se revierte y la excepción se propaga. El estado de la base de datos queda intacto.
 
 El método retorna:
 

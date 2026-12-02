@@ -11,22 +11,20 @@ import type { PremioItem } from "@/types/premios"
 import type { InstanciaSorteoItem } from "@/types/sorteo"
 import instancias from "@/routes/instancias"
 
-interface PremioWithPivot extends PremioItem {
-  pivot?: {
-    cantidad?: number
-    posicion?: number
-  }
-}
-
 interface Props {
-  instancia: InstanciaSorteoItem & { premios?: PremioWithPivot[] }
+  instancia: InstanciaSorteoItem & { premios?: PremioItem[] }
   availablePremios: PremioItem[]
 }
 
 export default function InstanciaPremiosForm({ instancia, availablePremios }: Props) {
   const [selectedPremio, setSelectedPremio] = useState<string>("")
   
-  const { data, setData, post, processing, errors, reset } = useForm({
+  const { data, setData, post, processing, errors, reset } = useForm<{
+    premio_id: string
+    posicion: string
+    cantidad: number
+    error?: string
+  }>({
     premio_id: "",
     posicion: "",
     cantidad: 1,
@@ -48,13 +46,14 @@ export default function InstanciaPremiosForm({ instancia, availablePremios }: Pr
     router.delete(instancias.premios.remove.url({ instancia: instancia.id }), {
       data: { premio_id: premioId, posicion },
       preserveScroll: true,
+      onError: (errors) => alert(errors.error ?? errors.posicion ?? "No se pudo quitar el premio."),
     })
   }
 
   // Check if it's an array, otherwise default to empty
-  const premiosList: PremioWithPivot[] = Array.isArray(instancia.premios) 
-    ? (instancia.premios as PremioWithPivot[]) 
-    : (instancia.premios as unknown as { data: PremioWithPivot[] })?.data || [];
+  const premiosList: PremioItem[] = Array.isArray(instancia.premios)
+    ? instancia.premios
+    : (instancia.premios as unknown as { data: PremioItem[] })?.data || [];
    
   const assignedPremios = [...premiosList];
   // Sort by position
@@ -123,6 +122,8 @@ export default function InstanciaPremiosForm({ instancia, availablePremios }: Pr
               </div>
             </div>
 
+            {errors.error && <p className="text-sm text-destructive">{errors.error}</p>}
+
             <Button type="submit" className="w-full" disabled={processing}>
               <Plus className="w-4 h-4 mr-2" /> Asignar
             </Button>
@@ -160,7 +161,7 @@ export default function InstanciaPremiosForm({ instancia, availablePremios }: Pr
                       {p.descripcion && <div className="text-xs text-muted-foreground">{p.descripcion}</div>}
                     </TableCell>
                     <TableCell>
-                        {p.pivot?.cantidad || 1}
+                        {p.cantidad ?? 1}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button 

@@ -11,6 +11,7 @@ import { AlertTriangle, CheckCircle, RefreshCcw, Play, Trophy, Gift, Eye } from 
 import { useState } from "react";
 import InstanciaPremiosForm from "./components/InstanciaPremiosForm";
 import type { PremioItem } from "@/types/premios";
+import { postJson } from "@/lib/http";
 import instancias from "@/routes/instancias";
 import apiSorteo from "@/routes/api/sorteo";
 import EntregaPremioModal from "./components/EntregaPremioModal";
@@ -71,24 +72,15 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
         setLoading(true);
 
         try {
-            const response = await fetch(apiSorteo.realizar.url(), {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRF-TOKEN": document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "",
-                },
-                body: JSON.stringify({ instancia_sorteo_id: instancia.id }),
-            });
-
-            const payload = await response.json();
-
-            if (!response.ok) {
-                throw new Error(payload.error ?? payload.message ?? "No se pudo ejecutar el sorteo.");
-            }
+            const winner = await postJson<WinnerResult>(
+                apiSorteo.realizar.url(),
+                { instancia_sorteo_id: instancia.id },
+                "No se pudo ejecutar el sorteo.",
+            );
 
             broadcastDrawExecuted({
                 instanciaSorteoId: instancia.id,
-                winner: payload as WinnerResult,
+                winner,
                 triggeredAt: new Date().toISOString(),
             });
 
@@ -121,7 +113,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Estado</CardTitle>
-                            {instancia.estado === 'completado' ? <CheckCircle className="h-4 w-4 text-green-500" /> : <AlertTriangle className="h-4 w-4 text-yellow-500" />}
+                            {instancia.estado === 'finalizada' ? <CheckCircle className="h-4 w-4 text-green-500" /> : <AlertTriangle className="h-4 w-4 text-yellow-500" />}
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold capitalize">{instancia.estado}</div>
@@ -149,7 +141,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
                 </div>
 
                 <div className="flex gap-4 my-6">
-                    <Button onClick={handleClean} disabled={loading} variant="outline">
+                    <Button onClick={handleClean} disabled={loading || instancia.estado === 'finalizada'} variant="outline">
                         <RefreshCcw className="mr-2 h-4 w-4" />
                         Limpiar y Cargar Participantes
                     </Button>
@@ -238,16 +230,14 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
                     </div>
                 </PageSection>
 
-                <EntregaPremioModal 
-                    open={showEntregaModal} 
-                    onOpenChange={setShowEntregaModal} 
-                    ganador={selectedGanador}
-                    onSuccess={() => {
-                        // Opcional: refrescar datos si Inertia no lo hace automáticamente
-                        // window.location.reload(); 
-                        // Inertia debería manejar esto si el backend devuelve los datos actualizados
-                    }}
-                />
+                {selectedGanador && (
+                    <EntregaPremioModal
+                        key={selectedGanador.id}
+                        open={showEntregaModal}
+                        onOpenChange={setShowEntregaModal}
+                        ganador={selectedGanador}
+                    />
+                )}
 
                 <VerEntregaModal
                     open={showVerEntregaModal}

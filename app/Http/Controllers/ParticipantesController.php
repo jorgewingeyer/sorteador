@@ -15,6 +15,9 @@ use Inertia\Inertia;
 
 class ParticipantesController extends Controller
 {
+    /** Errores por importación que se envían al listado; el registro completo queda en la base. */
+    private const ERROR_PREVIEW_LIMIT = 100;
+
     public function index(Request $request)
     {
         $sorteoId = $request->query('sorteo_id');
@@ -35,6 +38,7 @@ class ParticipantesController extends Controller
             'sorteo' => $sorteo ? (new \App\Http\Resources\SorteoResource($sorteo))->resolve() : null,
             'sorteos' => $sorteos,
             'participantes' => $participantes,
+            'maxUploadKb' => ImportRequest::maxUploadKb(),
         ]);
     }
 
@@ -112,7 +116,13 @@ class ParticipantesController extends Controller
         $logs = ImportLog::where('sorteo_id', $sorteoId)
             ->with('user:id,name')
             ->latest()
-            ->paginate(10);
+            ->paginate(10)
+            ->through(fn (ImportLog $log): array => [
+                ...$log->toArray(),
+                'error_log' => array_slice($log->error_log ?? [], 0, self::ERROR_PREVIEW_LIMIT),
+                'error_count' => count($log->error_log ?? []),
+                'duplicate_count' => collect($log->error_log)->where('type', 'duplicate')->count(),
+            ]);
 
         return response()->json($logs);
     }

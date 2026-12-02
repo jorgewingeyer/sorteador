@@ -6,7 +6,6 @@ use App\Enums\InstanciaStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class InstanciaSorteo extends Model
 {
@@ -16,7 +15,8 @@ class InstanciaSorteo extends Model
         'sorteo_id',
         'nombre',
         'fecha_ejecucion',
-        'estado'
+        'estado',
+        'import_log_id',
     ];
 
     protected $casts = [

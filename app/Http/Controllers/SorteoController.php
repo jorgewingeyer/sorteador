@@ -3,20 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Premios\GetAllPremios;
-use App\Actions\Sorteo\AddPremioToSorteo;
 use App\Actions\Sorteo\ExecuteSorteoAction;
 use App\Actions\Sorteo\GetAllSorteos;
-use App\Actions\Sorteo\RemovePremioFromSorteo;
 use App\Actions\Sorteo\ResetearGanadores;
 use App\Actions\Sorteo\StoreSorteo;
 use App\Actions\Sorteo\ToggleSorteoStatus;
-use App\Actions\Sorteo\UpdateSorteoPremios;
-use App\Http\Requests\Sorteo\AddPremioRequest;
-use App\Http\Requests\Sorteo\RemovePremioRequest;
-use App\Http\Requests\Sorteo\ReorderPremiosRequest;
+use App\Http\Requests\Sorteo\ResetearGanadoresRequest;
 use App\Http\Requests\Sorteo\StoreRequest;
 use App\Http\Requests\Sorteo\ToggleStatusRequest;
-use App\Http\Requests\Sorteo\UpdatePremiosRequest;
 use App\Http\Resources\Premios\PremioResource;
 use App\Http\Resources\SorteoResource;
 use App\Models\Sorteo;
@@ -112,95 +106,15 @@ class SorteoController extends Controller
     /**
      * Resetea los ganadores de un sorteo específico o de todos (solo para administradores).
      */
-    public function resetearGanadores(Request $request): JsonResponse
+    public function resetearGanadores(ResetearGanadoresRequest $request): JsonResponse
     {
         try {
-            $sorteoId = $request->input('sorteo_id');
-
-            // Validar sorteo_id si se proporciona
-            if ($sorteoId !== null && ! is_numeric($sorteoId)) {
-                return response()->json([
-                    'error' => 'El ID del sorteo debe ser un número válido.',
-                ], 400);
-            }
-
-            $resultado = ResetearGanadores::execute($sorteoId ? (int) $sorteoId : null);
-
-            return response()->json($resultado);
+            return response()->json(ResetearGanadores::execute($request->validated('sorteo_id')));
         } catch (\Exception $e) {
             return response()->json([
                 'error' => $e->getMessage(),
             ], 400);
         }
-    }
-
-    public function updatePremios(UpdatePremiosRequest $request, Sorteo $sorteo): RedirectResponse|JsonResponse
-    {
-        $data = $request->validated();
-        $premiosConfig = array_map(function ($item) {
-            return [
-                'premio_id' => (int) $item['premio_id'],
-                'posicion' => (int) $item['posicion'],
-            ];
-        }, $data['premios']);
-
-        UpdateSorteoPremios::execute($sorteo, $premiosConfig);
-
-        if ($request->expectsJson()) {
-            return (new SorteoResource($sorteo->fresh('premios')))
-                ->additional(['status' => 'ok'])
-                ->response();
-        }
-
-        return redirect()->route('sorteo')
-            ->with('status', 'Premios asignados correctamente');
-    }
-
-    public function addPremio(AddPremioRequest $request, Sorteo $sorteo): RedirectResponse|JsonResponse
-    {
-        if (! $request->user()) {
-            return response()->json(['status' => 'error', 'message' => 'No autorizado'], 403);
-        }
-
-        $data = $request->validated();
-
-        try {
-            AddPremioToSorteo::execute($sorteo, (int) $data['premio_id'], (int) $data['posicion']);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $e->getMessage(),
-            ], 422);
-        }
-
-        if ($request->expectsJson()) {
-            return (new SorteoResource($sorteo->fresh('premios')))
-                ->additional(['status' => 'ok', 'message' => 'Premio agregado'])
-                ->response();
-        }
-
-        return redirect()->route('sorteo')
-            ->with('status', 'Premio agregado');
-    }
-
-    public function removePremio(RemovePremioRequest $request, Sorteo $sorteo): RedirectResponse|JsonResponse
-    {
-        if (! $request->user()) {
-            return response()->json(['status' => 'error', 'message' => 'No autorizado'], 403);
-        }
-
-        $data = $request->validated();
-
-        RemovePremioFromSorteo::execute($sorteo, (int) $data['premio_id'], (int) $data['posicion']);
-
-        if ($request->expectsJson()) {
-            return (new SorteoResource($sorteo->fresh('premios')))
-                ->additional(['status' => 'ok', 'message' => 'Premio eliminado'])
-                ->response();
-        }
-
-        return redirect()->route('sorteo')
-            ->with('status', 'Premio eliminado');
     }
 
     public function toggleStatus(ToggleStatusRequest $request, Sorteo $sorteo): RedirectResponse|JsonResponse
@@ -227,31 +141,5 @@ class SorteoController extends Controller
         }
 
         return back()->with('status', 'Estado actualizado');
-    }
-
-    public function reorderPremios(ReorderPremiosRequest $request, Sorteo $sorteo): RedirectResponse|JsonResponse
-    {
-        if (! $request->user()) {
-            return response()->json(['status' => 'error', 'message' => 'No autorizado'], 403);
-        }
-
-        $data = $request->validated();
-        $premiosConfig = array_map(function ($item) {
-            return [
-                'premio_id' => (int) $item['premio_id'],
-                'posicion' => (int) $item['posicion'],
-            ];
-        }, $data['premios']);
-
-        UpdateSorteoPremios::execute($sorteo, $premiosConfig);
-
-        if ($request->expectsJson()) {
-            return (new SorteoResource($sorteo->fresh('premios')))
-                ->additional(['status' => 'ok', 'message' => 'Premios reordenados'])
-                ->response();
-        }
-
-        return redirect()->route('sorteo')
-            ->with('status', 'Premios reordenados');
     }
 }

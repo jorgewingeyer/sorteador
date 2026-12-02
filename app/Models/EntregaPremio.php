@@ -15,7 +15,7 @@ class EntregaPremio extends Model
         'dni_receptor',
         'nombre_receptor',
         'observaciones',
-        'foto_evidencia_path'
+        'foto_evidencia_path',
     ];
 
     protected $casts = [

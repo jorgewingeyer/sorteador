@@ -6,15 +6,9 @@ Sistema web para realizar sorteos aleatorios completamente justos y verificables
 
 ## 🚀 Inicio Rápido
 
-### 1. Poblar Base de Datos con Participantes de Prueba
+### 1. Cargar Participantes
 
-```bash
-php artisan db:seed --class=ParticipantesSeeder
-```
-
-Esto creará:
-- 1 sorteo de ejemplo
-- 20 participantes con datos realistas
+Crea un sorteo e importa el padrón CSV desde **Participantes**. La cola debe estar corriendo (`php artisan queue:listen`).
 
 ### 2. Acceder al Sistema
 
@@ -161,10 +155,7 @@ Cada vez que se realiza un sorteo, se devuelve:
 
 ### Error: "No hay participantes registrados"
 
-**Solución**: Ejecuta el seeder
-```bash
-php artisan db:seed --class=ParticipantesSeeder
-```
+**Solución**: Importa el padrón CSV desde **Participantes** y luego usa *Limpiar y Cargar Participantes* en la instancia.
 
 ### El botón no responde
 

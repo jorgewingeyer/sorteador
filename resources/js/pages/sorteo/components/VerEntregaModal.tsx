@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { Download, FileText } from "lucide-react"
-import { downloadReceipt } from "@/routes/entregas"
+import { downloadReceipt, evidencia } from "@/routes/entregas"
 
 interface EntregaPremio {
   id: number
@@ -82,13 +82,13 @@ export default function VerEntregaModal({ open, onOpenChange, entrega, ganadorNo
               <Label className="text-muted-foreground">Evidencia Fotográfica</Label>
               <div className="relative aspect-video w-full overflow-hidden rounded-md border bg-muted">
                 <img 
-                  src={`/storage/${entrega.foto_evidencia_path}`} 
+                  src={evidencia.url({ entrega: entrega.id })} 
                   alt="Evidencia de entrega" 
                   className="object-contain w-full h-full"
                 />
               </div>
               <Button variant="outline" size="sm" asChild className="w-full mt-2">
-                <a href={`/storage/${entrega.foto_evidencia_path}`} target="_blank" rel="noopener noreferrer" download>
+                <a href={evidencia.url({ entrega: entrega.id })} target="_blank" rel="noopener noreferrer" download>
                   <Download className="w-4 h-4 mr-2" />
                   Descargar Evidencia
                 </a>

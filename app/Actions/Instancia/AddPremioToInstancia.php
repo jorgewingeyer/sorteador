@@ -14,7 +14,9 @@ abstract class AddPremioToInstancia extends Action
     public static function execute(InstanciaSorteo $instancia, int $premioId, int $posicion, int $cantidad = 1): void
     {
         DB::transaction(function () use ($instancia, $premioId, $posicion, $cantidad) {
-            if (!Premio::query()->whereKey($premioId)->exists()) {
+            EnsureInstanciaEditable::execute($instancia);
+
+            if (! Premio::query()->whereKey($premioId)->exists()) {
                 throw ValidationException::withMessages([
                     'premio_id' => ['El premio seleccionado no existe.'],
                 ]);

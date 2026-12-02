@@ -15,7 +15,7 @@ class SorteoAudit extends Model
         'participants_pool_size',
         'execution_time_ms',
         'user_id',
-        'snapshot_data'
+        'snapshot_data',
     ];
 
     protected $casts = [

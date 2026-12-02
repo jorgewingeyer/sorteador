@@ -16,7 +16,7 @@ class Ganador extends Model
         'premio_instancia_id',
         'winning_position',
         'inscripto_id',
-        'user_id'
+        'user_id',
     ];
 
     public function user(): BelongsTo

@@ -2,7 +2,7 @@
 
 namespace App\Http\Resources;
 
-use App\Http\Resources\Premios\PremioResource;
+use App\Http\Resources\Premios\PremioInstanciaResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,14 +22,7 @@ class InstanciaSorteoResource extends JsonResource
             'estado' => $this->estado,
             'sorteo_id' => $this->sorteo_id,
             'created_at' => $this->created_at->format('d/m/Y H:i'),
-            'premios' => PremioResource::collection($this->whenLoaded('premiosInstancia', function () {
-                // Map PremioInstancia pivot to Premio with pivot data
-                return $this->premiosInstancia->map(function ($pivot) {
-                    $premio = $pivot->premio;
-                    $premio->pivot = $pivot; // Manually set pivot to match PremioResource expectation
-                    return $premio;
-                });
-            })),
+            'premios' => PremioInstanciaResource::collection($this->whenLoaded('premiosInstancia')),
         ];
     }
 }

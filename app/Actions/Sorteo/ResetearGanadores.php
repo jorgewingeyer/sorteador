@@ -2,76 +2,84 @@
 
 namespace App\Actions\Sorteo;
 
+use App\Enums\InstanciaStatus;
 use App\Models\Ganador;
-use App\Models\InstanciaSorteo;
 use App\Models\Inscripto;
+use App\Models\InstanciaSorteo;
+use App\Models\ParticipanteSorteo;
+use Exception;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ResetearGanadores
 {
     /**
      * Resetea los ganadores de un sorteo específico o de todos los sorteos.
-     * 
+     *
+     * Reabre las instancias y vacía sus listas de participantes, que deben volver a limpiarse
+     * antes de sortear. Se rechaza si hay premios ya entregados.
+     *
      * ADVERTENCIA: Esta acción elimina el registro de los ganadores.
      * Úsala con precaución.
-     * 
-     * @param int|null $sorteoId ID del sorteo (null = resetear todos)
-     * @return array
+     *
+     * @param  int|null  $sorteoId  ID del sorteo (null = resetear todos)
+     * @return array<string, mixed>
+     *
+     * @throws Exception Si algún premio ya fue entregado.
      */
     public static function execute(?int $sorteoId = null): array
     {
-        // Construir query base
-        $query = Ganador::query();
+        return DB::transaction(function () use ($sorteoId): array {
+            $instancias = InstanciaSorteo::query()
+                ->when($sorteoId !== null, fn ($query) => $query->where('sorteo_id', $sorteoId))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id');
 
-        // Filtrar por sorteo si se especifica
-        if ($sorteoId !== null) {
-            // Ganador está vinculado a InstanciaSorteo, que está vinculada a Sorteo
-            $instancias = InstanciaSorteo::where('sorteo_id', $sorteoId)->pluck('id');
-            $query->whereIn('instancia_sorteo_id', $instancias);
-        }
+            $ganadores = Ganador::whereIn('instancia_sorteo_id', $instancias);
 
-        // Contar ganadores antes de resetear
-        $totalGanadores = $query->count();
+            if ((clone $ganadores)->has('entregaPremio')->exists()) {
+                throw new Exception('No se pueden resetear los ganadores: hay premios ya entregados.');
+            }
 
-        if ($totalGanadores === 0) {
-            $message = $sorteoId
-                ? "No hay ganadores para resetear en el sorteo seleccionado."
-                : "No hay ganadores para resetear.";
+            $totalGanadores = $ganadores->delete();
+
+            ParticipanteSorteo::whereIn('instancia_sorteo_id', $instancias)->delete();
+            InstanciaSorteo::whereIn('id', $instancias)->update([
+                'estado' => InstanciaStatus::Pendiente,
+                'import_log_id' => null,
+            ]);
+
+            if ($totalGanadores === 0) {
+                return [
+                    'message' => $sorteoId
+                        ? 'No hay ganadores para resetear en el sorteo seleccionado.'
+                        : 'No hay ganadores para resetear.',
+                    'ganadores_reseteados' => 0,
+                    'sorteo_id' => $sorteoId,
+                ];
+            }
+
+            // Registrar en logs para auditoría
+            Log::warning($sorteoId ? "Ganadores reseteados para sorteo ID: {$sorteoId}" : 'Todos los ganadores reseteados', [
+                'sorteo_id' => $sorteoId,
+                'user_id' => Auth::id(),
+                'total_ganadores_reseteados' => $totalGanadores,
+                'timestamp' => now()->toIso8601String(),
+            ]);
 
             return [
-                'message' => $message,
-                'ganadores_reseteados' => 0,
+                'message' => $sorteoId
+                    ? 'Los ganadores del sorteo han sido reseteados exitosamente.'
+                    : 'Todos los ganadores han sido reseteados exitosamente.',
+                'ganadores_reseteados' => $totalGanadores,
                 'sorteo_id' => $sorteoId,
+                'participantes_disponibles' => Inscripto::when(
+                    $sorteoId,
+                    fn ($query) => $query->where('sorteo_id', $sorteoId)
+                )->count(),
             ];
-        }
-
-        // Resetear ganadores (Eliminar registros)
-        $query->delete();
-
-        // Mensaje de log
-        $logMessage = $sorteoId
-            ? "Ganadores reseteados para sorteo ID: {$sorteoId}"
-            : "Todos los ganadores reseteados";
-
-        // Registrar en logs para auditoría
-        Log::warning($logMessage, [
-            'sorteo_id' => $sorteoId,
-            'total_ganadores_reseteados' => $totalGanadores,
-            'timestamp' => now()->toIso8601String(),
-        ]);
-
-        $message = $sorteoId
-            ? "Los ganadores del sorteo han sido reseteados exitosamente."
-            : "Todos los ganadores han sido reseteados exitosamente.";
-
-        return [
-            'message' => $message,
-            'ganadores_reseteados' => $totalGanadores,
-            'sorteo_id' => $sorteoId,
-            'participantes_disponibles' => Inscripto::when(
-                $sorteoId,
-                fn($q) => $q->where('sorteo_id', $sorteoId)
-            )->count(),
-        ];
+        });
     }
 }

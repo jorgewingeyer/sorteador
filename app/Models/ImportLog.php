@@ -18,11 +18,17 @@ class ImportLog extends Model
         'total_rows',
         'imported_rows',
         'skipped_rows',
+        'processed_chunks',
         'error_log',
         'user_id',
     ];
 
+    protected $hidden = [
+        'processed_chunks',
+    ];
+
     protected $casts = [
+        'processed_chunks' => 'array',
         'error_log' => 'array',
         'status' => ImportStatus::class,
     ];

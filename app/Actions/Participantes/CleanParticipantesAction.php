@@ -3,39 +3,41 @@
 namespace App\Actions\Participantes;
 
 use App\Actions\Action;
+use App\Enums\InstanciaStatus;
 use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class CleanParticipantesAction extends Action
 {
     /**
      * Limpia y recarga la tabla de participantes_sorteo para una instancia específica.
      *
-     * Rechaza la carga si el último import del sorteo no está completo.
+     * Rechaza la carga si la instancia ya finalizó o si el último import del sorteo no está completo.
      *
      * 1. Elimina registros previos de esa instancia.
      * 2. Obtiene inscriptos únicos del sorteo padre filtrados por el último import.
      * 3. Filtra cartones que ya ganaron en CUALQUIER instancia del mismo sorteo padre.
      * 4. Inserta masivamente en participantes_sorteo.
+     * 5. Registra en la instancia el import con el que se armó la lista.
      */
     public static function execute(int $instanciaSorteoId): array
     {
-        $instancia = InstanciaSorteo::findOrFail($instanciaSorteoId);
-        $sorteoId = $instancia->sorteo_id;
+        return DB::transaction(function () use ($instanciaSorteoId): array {
+            $instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaSorteoId);
 
-        // Determinar el import más reciente ANTES de la transacción.
-        // Se hace aquí para evitar problemas de visibilidad de datos en SQLite
-        // con SAVEPOINTs anidados (ej: tests con RefreshDatabase).
-        $latestImportLogId = EnsureLatestImportCompleted::execute($sorteoId)?->id;
+            if ($instancia->estado === InstanciaStatus::Finalizada) {
+                throw new RuntimeException('La instancia ya finalizó: no se puede volver a armar su lista de participantes.');
+            }
 
-        Log::info("Iniciando limpieza de participantes para instancia {$instanciaSorteoId} (Sorteo {$sorteoId})", [
-            'latest_import_log_id' => $latestImportLogId,
-        ]);
+            $sorteoId = $instancia->sorteo_id;
+            $latestImportLogId = EnsureLatestImportCompleted::execute($sorteoId)?->id;
 
-        try {
-            DB::beginTransaction();
+            Log::info("Iniciando limpieza de participantes para instancia {$instanciaSorteoId} (Sorteo {$sorteoId})", [
+                'latest_import_log_id' => $latestImportLogId,
+            ]);
 
             // 1. Limpiar tabla de participantes para esta instancia (Truncado lógico)
             DB::table('participantes_sorteo')->where('instancia_sorteo_id', $instanciaSorteoId)->delete();
@@ -52,12 +54,9 @@ class CleanParticipantesAction extends Action
             // Filtramos por import_log_id más reciente para excluir participantes de importaciones
             // antiguas que ya no aparecen en el padrón oficial actual.
             $query = Inscripto::where('sorteo_id', $sorteoId)
+                ->where('import_log_id', $latestImportLogId)
                 ->select('carton_number')
                 ->distinct();
-
-            if ($latestImportLogId) {
-                $query->where('import_log_id', $latestImportLogId);
-            }
 
             if (! empty($cartonesGanadores)) {
                 $query->whereNotIn('carton_number', $cartonesGanadores);
@@ -87,7 +86,8 @@ class CleanParticipantesAction extends Action
                 $count += count($batch);
             }
 
-            DB::commit();
+            // 5. Recordar con qué padrón se armó la lista: el sorteo se rechaza si después hay uno más nuevo.
+            $instancia->update(['import_log_id' => $latestImportLogId]);
 
             Log::info("Finalizada limpieza. Total participantes habilitados: {$count}");
 
@@ -96,11 +96,6 @@ class CleanParticipantesAction extends Action
                 'count' => $count,
                 'message' => "Se han habilitado {$count} cartones únicos para el sorteo.",
             ];
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error en CleanParticipantesAction: '.$e->getMessage());
-            throw $e;
-        }
+        });
     }
 }

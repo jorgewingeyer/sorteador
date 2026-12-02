@@ -6,9 +6,11 @@ use App\Actions\Premios\GetAllPremios;
 use App\Actions\Sorteo\ExecuteSorteoAction;
 use App\Actions\Sorteo\GetAllSorteos;
 use App\Actions\Sorteo\ResetearGanadores;
+use App\Actions\Sorteo\SorteoEnVivo;
 use App\Actions\Sorteo\StoreSorteo;
 use App\Actions\Sorteo\ToggleSorteoStatus;
 use App\Actions\Sorteo\TurnoDeSorteo;
+use App\Actions\Sorteo\VerificarSorteoPosible;
 use App\Http\Requests\Sorteo\IniciarSorteoRequest;
 use App\Http\Requests\Sorteo\RealizarSorteoRequest;
 use App\Http\Requests\Sorteo\ResetearGanadoresRequest;
@@ -16,6 +18,7 @@ use App\Http\Requests\Sorteo\StoreRequest;
 use App\Http\Requests\Sorteo\ToggleStatusRequest;
 use App\Http\Resources\Premios\PremioResource;
 use App\Http\Resources\SorteoResource;
+use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -81,11 +84,19 @@ class SorteoController extends Controller
     }
 
     /**
-     * Toma el turno para sortear una instancia, antes de la cuenta regresiva.
+     * Toma el turno para sortear una instancia y anuncia el inicio a las pantallas.
      */
     public function iniciar(IniciarSorteoRequest $request): JsonResponse
     {
-        $turno = TurnoDeSorteo::tomar($request->integer('instancia_sorteo_id'));
+        $instancia = InstanciaSorteo::findOrFail($request->integer('instancia_sorteo_id'));
+
+        try {
+            VerificarSorteoPosible::execute($instancia);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 422);
+        }
+
+        $turno = TurnoDeSorteo::tomar($instancia);
 
         if ($turno === null) {
             return response()->json([
@@ -94,9 +105,12 @@ class SorteoController extends Controller
             ], 409);
         }
 
+        SorteoEnVivo::iniciar($instancia, $turno);
+
         return response()->json([
             'status' => 'ok',
             'turno' => $turno,
+            'id' => SorteoEnVivo::id($turno),
             'segundos' => TurnoDeSorteo::SEGUNDOS,
         ]);
     }
@@ -106,10 +120,10 @@ class SorteoController extends Controller
      */
     public function realizar(RealizarSorteoRequest $request): JsonResponse
     {
-        $instanciaId = $request->integer('instancia_sorteo_id');
+        $instancia = InstanciaSorteo::findOrFail($request->integer('instancia_sorteo_id'));
         $turno = $request->validated('turno');
 
-        if (! TurnoDeSorteo::usar($instanciaId, $turno)) {
+        if (! TurnoDeSorteo::usar($instancia, $turno)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'El turno venció o ya se usó. Vuelva a iniciar el sorteo.',
@@ -117,15 +131,20 @@ class SorteoController extends Controller
         }
 
         try {
-            return response()->json(app(ExecuteSorteoAction::class)->execute($instanciaId));
+            $resultado = app(ExecuteSorteoAction::class)->execute($instancia->id);
         } catch (\Exception $e) {
-            TurnoDeSorteo::liberar($instanciaId, $turno);
+            TurnoDeSorteo::liberar($instancia, $turno);
+            SorteoEnVivo::cancelar($instancia, $turno);
 
             return response()->json([
                 'status' => 'error',
                 'message' => $e->getMessage(),
             ], 500);
         }
+
+        SorteoEnVivo::mostrar($instancia, $turno, $resultado);
+
+        return response()->json($resultado);
     }
 
     /**

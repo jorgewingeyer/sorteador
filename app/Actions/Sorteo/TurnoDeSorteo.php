@@ -3,48 +3,56 @@
 namespace App\Actions\Sorteo;
 
 use App\Actions\Action;
+use App\Models\InstanciaSorteo;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * Turno para sortear una instancia: mientras está vigente nadie más puede sortearla, desde
- * ninguna pestaña ni computadora. Cubre la cuenta regresiva y el tiempo de mostrar el resultado.
+ * Turno para sortear: mientras está vigente nadie más puede sortear ese sorteo, desde ninguna
+ * pestaña ni computadora. Cubre la cuenta regresiva y el tiempo de mostrar el resultado.
+ * Es uno por sorteo, y no por instancia, porque todas sus instancias comparten la pantalla.
  */
 abstract class TurnoDeSorteo extends Action
 {
     public const SEGUNDOS = 10;
 
     /**
-     * Toma el turno de la instancia, o devuelve null si hay un sorteo en curso.
+     * Toma el turno para sortear la instancia, o devuelve null si hay un sorteo en curso.
      */
-    public static function tomar(int $instanciaSorteoId): ?string
+    public static function tomar(InstanciaSorteo $instancia): ?string
     {
-        $turno = Str::random(40);
+        $turno = self::prefijo($instancia).Str::random(40);
 
-        return Cache::add(self::clave($instanciaSorteoId), $turno, self::SEGUNDOS) ? $turno : null;
+        return Cache::add(self::clave($instancia), $turno, self::SEGUNDOS) ? $turno : null;
     }
 
     /**
-     * Gasta el turno. Devuelve false si venció, es de otro sorteo o ya se usó: cada turno sirve para un solo sorteo.
+     * Gasta el turno. Devuelve false si venció, es de otra instancia o ya se usó: cada turno sirve para un solo sorteo.
      */
-    public static function usar(int $instanciaSorteoId, string $turno): bool
+    public static function usar(InstanciaSorteo $instancia, string $turno): bool
     {
-        return Cache::get(self::clave($instanciaSorteoId)) === $turno
+        return str_starts_with($turno, self::prefijo($instancia))
+            && Cache::get(self::clave($instancia)) === $turno
             && Cache::add("sorteo:turno-usado:{$turno}", true, self::SEGUNDOS * 2);
     }
 
     /**
      * Libera el turno antes de que venza, cuando el sorteo no llegó a realizarse.
      */
-    public static function liberar(int $instanciaSorteoId, string $turno): void
+    public static function liberar(InstanciaSorteo $instancia, string $turno): void
     {
-        if (Cache::get(self::clave($instanciaSorteoId)) === $turno) {
-            Cache::forget(self::clave($instanciaSorteoId));
+        if (Cache::get(self::clave($instancia)) === $turno) {
+            Cache::forget(self::clave($instancia));
         }
     }
 
-    private static function clave(int $instanciaSorteoId): string
+    private static function prefijo(InstanciaSorteo $instancia): string
     {
-        return "sorteo:turno:{$instanciaSorteoId}";
+        return "{$instancia->id}.";
+    }
+
+    private static function clave(InstanciaSorteo $instancia): string
+    {
+        return "sorteo:turno:{$instancia->sorteo_id}";
     }
 }

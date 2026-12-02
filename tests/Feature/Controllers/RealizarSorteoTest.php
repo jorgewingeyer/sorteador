@@ -100,17 +100,19 @@ it('does not draw with an expired turn', function () {
 
 it('releases the turn when the draw is rejected', function () {
     $this->actingAs($this->user);
-    $this->caso->sorteo->update(['is_active' => false]);
     $turno = pedirTurno($this->caso->instancia->id)->json('turno');
+    $this->caso->sorteo->update(['is_active' => false]);
 
     realizarSorteo($this->caso->instancia->id, $turno)->assertServerError();
 
+    $this->caso->sorteo->update(['is_active' => true]);
     pedirTurno($this->caso->instancia->id)->assertOk();
 });
 
-it('does not block other instances', function () {
+it('does not block other sorteos', function () {
     $this->actingAs($this->user);
     $otro = crearSorteo();
+    CleanParticipantesAction::execute($otro->instancia->id);
 
     pedirTurno($this->caso->instancia->id)->assertOk();
     pedirTurno($otro->instancia->id)->assertOk();

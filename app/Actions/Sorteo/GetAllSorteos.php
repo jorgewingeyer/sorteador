@@ -40,7 +40,10 @@ abstract class GetAllSorteos extends Action
 
             $query->orderBy($sort, $direction);
 
-            $paginator = $query->with(['instancias'])->paginate($perPage, ['*'], 'page', $page);
+            $paginator = $query
+                ->with(['ultimoImport', 'instancias' => fn ($query) => $query->withExists(['premiosInstancia', 'participantesSorteo'])])
+                ->withCount('ganadores')
+                ->paginate($perPage, ['*'], 'page', $page);
 
             return SorteoResource::collection($paginator)
                 ->additional([

@@ -75,7 +75,7 @@ class ParticipantesController extends Controller
             ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_IGNORE);
         }
 
-        return redirect()->route('participantes', ['sorteo_id' => $validated['sorteo_id']])
+        return redirect()->back(fallback: route('participantes', ['sorteo_id' => $validated['sorteo_id']]))
             ->with('status', 'Importación iniciada en segundo plano: '.$stats['processed'].' filas en proceso.');
     }
 

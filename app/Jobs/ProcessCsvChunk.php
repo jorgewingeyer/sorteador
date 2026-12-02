@@ -71,6 +71,7 @@ class ProcessCsvChunk implements ShouldQueue
 
             if ($log->imported_rows + $log->skipped_rows >= $log->total_rows) {
                 $log->status = ImportStatus::Completada;
+                PrepararListasDeSorteo::dispatch($this->sorteoId)->afterCommit();
             }
 
             $log->save();

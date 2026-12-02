@@ -16,7 +16,9 @@ abstract class ToggleSorteoStatus extends Action
     {
         return DB::transaction(function () use ($sorteo, $status) {
             if ($status) {
-                // If activating this sorteo, deactivate all others
+                // Las activaciones se atienden de a una: solo puede quedar un sorteo activo
+                Sorteo::query()->orderBy('id')->lockForUpdate()->pluck('id');
+
                 Sorteo::where('id', '!=', $sorteo->id)
                     ->where('is_active', true)
                     ->update(['is_active' => false]);

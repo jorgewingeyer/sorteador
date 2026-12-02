@@ -88,7 +88,7 @@ El inicio y el resultado se anuncian a las pantallas con `app/Actions/Sorteo/Sor
 
 ### Paso previo — Limpieza del pool (`CleanParticipantesAction`)
 
-Antes de ejecutar un sorteo, es **obligatorio** ejecutar la limpieza. Esta acción:
+Antes de ejecutar un sorteo, es **obligatorio** ejecutar la limpieza. Se ejecuta sola (`PrepararListas`, en la cola) al completarse una importación y al crear una instancia, para las instancias pendientes sin ganadores, y también a mano. Esta acción:
 
 1. Bloquea la instancia (`SELECT ... FOR UPDATE`) y la rechaza si ya finalizó o si el último import no está completo.
 2. Elimina todos los registros de `participantes_sorteo` para la instancia.

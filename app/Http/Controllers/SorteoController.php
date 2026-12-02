@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Premios\GetAllPremios;
+use App\Actions\Sorteo\DetalleSorteo;
 use App\Actions\Sorteo\ExecuteSorteoAction;
 use App\Actions\Sorteo\GetAllSorteos;
 use App\Actions\Sorteo\ResetearGanadores;
@@ -11,14 +11,16 @@ use App\Actions\Sorteo\StoreSorteo;
 use App\Actions\Sorteo\ToggleSorteoStatus;
 use App\Actions\Sorteo\ToggleSorteoVisibility;
 use App\Actions\Sorteo\TurnoDeSorteo;
+use App\Actions\Sorteo\UpdateSorteo;
 use App\Actions\Sorteo\VerificarSorteoPosible;
+use App\Http\Requests\Participantes\ImportRequest;
 use App\Http\Requests\Sorteo\IniciarSorteoRequest;
 use App\Http\Requests\Sorteo\RealizarSorteoRequest;
 use App\Http\Requests\Sorteo\ResetearGanadoresRequest;
 use App\Http\Requests\Sorteo\StoreRequest;
 use App\Http\Requests\Sorteo\ToggleStatusRequest;
 use App\Http\Requests\Sorteo\ToggleVisibilityRequest;
-use App\Http\Resources\Premios\PremioResource;
+use App\Http\Requests\Sorteo\UpdateRequest;
 use App\Http\Resources\SorteoResource;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
@@ -38,16 +40,9 @@ class SorteoController extends Controller
             'sort' => 'created_at',
             'direction' => 'desc',
         ]);
-        $premios = GetAllPremios::execute([
-            'page' => 1,
-            'per_page' => 100,
-            'sort' => 'nombre',
-            'direction' => 'asc',
-        ]);
 
         return Inertia::render('sorteo/sorteo', [
             'listSorteos' => $response->getData(true),
-            'premios' => PremioResource::collection($premios)->response()->getData(true),
         ]);
     }
 
@@ -63,11 +58,26 @@ class SorteoController extends Controller
         ]);
     }
 
-    public function show(Sorteo $sorteo): JsonResponse
+    public function create(): Response
     {
-        return (new SorteoResource($sorteo->load('instancias')))
-            ->additional(['status' => 'ok'])
-            ->response();
+        return Inertia::render('sorteo/nuevo');
+    }
+
+    public function show(Sorteo $sorteo): Response
+    {
+        return Inertia::render('sorteo/detalle', [
+            'sorteo' => (new SorteoResource($sorteo))->resolve(),
+            'otroActivo' => Sorteo::where('is_active', true)->whereKeyNot($sorteo->id)->latest('id')->value('nombre'),
+            ...DetalleSorteo::execute($sorteo),
+            'maxUploadKb' => ImportRequest::maxUploadKb(),
+        ]);
+    }
+
+    public function update(UpdateRequest $request, Sorteo $sorteo): RedirectResponse
+    {
+        UpdateSorteo::execute($sorteo, $request->validated());
+
+        return back()->with('status', 'Sorteo actualizado.');
     }
 
     public function store(StoreRequest $request): RedirectResponse|JsonResponse
@@ -81,9 +91,7 @@ class SorteoController extends Controller
                 ->response();
         }
 
-        return redirect()->route('sorteo')
-            ->with('status', 'Sorteo creado correctamente')
-            ->with('created_sorteo_id', $sorteo->id);
+        return redirect()->route('sorteo.show', $sorteo)->with('status', 'Sorteo creado correctamente');
     }
 
     /**

@@ -78,7 +78,9 @@ El sorteo se dispara desde un único lugar, que resuelve la acción con DI autom
 app(ExecuteSorteoAction::class)->execute($instanciaId);
 ```
 
-Antes hay que tomar un **turno** (`POST /api/sorteo/iniciar`, `app/Actions/Sorteo/TurnoDeSorteo.php`). Mientras el turno está vigente (10 segundos, que cubren la cuenta regresiva y la presentación del resultado) nadie más puede sortear esa instancia, desde ninguna pestaña ni computadora. Cada turno sirve para un solo sorteo y se libera si el sorteo es rechazado. El turno no interviene en la selección: solo decide quién puede ejecutarla.
+Antes hay que tomar un **turno** (`POST /api/sorteo/iniciar`, `app/Actions/Sorteo/TurnoDeSorteo.php`). Mientras está vigente (10 segundos, que cubren la cuenta regresiva y la presentación del resultado) nadie más puede sortear ese sorteo, desde ninguna pestaña ni computadora. Cada turno sirve para un solo sorteo y se libera si el sorteo es rechazado. El turno no interviene en la selección: solo decide quién puede ejecutarla.
+
+El inicio y el resultado se anuncian a las pantallas con `app/Actions/Sorteo/SorteoEnVivo.php`, que ellas consultan en `GET /api/pantalla`. El resumen de los cambios del flujo está en `CAMBIOS_FLUJO_SORTEO.md`.
 
 ---
 

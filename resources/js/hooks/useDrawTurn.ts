@@ -1,19 +1,28 @@
 import { useEffect, useState } from 'react';
+import type { LiveDraw } from '@/hooks/useScreenState';
 import { postJson } from '@/lib/http';
 import type { WinnerResult } from '@/pages/welcome/types';
-import { broadcastDrawLock, readDrawLock, subscribeToDrawLock, type DrawLock } from '@/pages/welcome/utils/draw-sync';
+import { nudgeScreens } from '@/pages/welcome/utils/draw-sync';
 import apiSorteo from '@/routes/api/sorteo';
 
-interface TurnResponse {
+interface Turn {
     turno: string;
+    id: string;
     segundos: number;
 }
 
+interface DrawLock {
+    id: string;
+    until: number;
+}
+
 interface UseDrawTurnReturn {
-    /** Hay un sorteo en curso de esta instancia, en esta u otra pestaña. */
+    /** Hay un sorteo en curso, iniciado en esta u otra computadora. */
     isLocked: boolean;
-    /** Toma el turno en el servidor. Falla si hay otro sorteo en curso, aunque sea en otra computadora. */
-    takeTurn: () => Promise<string>;
+    /** Actualiza el bloqueo con lo que informa el servidor. */
+    applyLive: (live: LiveDraw | null) => void;
+    /** Toma el turno en el servidor, que avisa a las pantallas. Falla si no se puede sortear ahora. */
+    takeTurn: () => Promise<Turn>;
     /** Realiza el sorteo con el turno tomado. Si falla, el turno queda libre. */
     draw: (turno: string) => Promise<WinnerResult>;
 }
@@ -23,9 +32,7 @@ interface UseDrawTurnReturn {
  * El servidor es quien lo garantiza; el estado local solo apaga los botones.
  */
 export function useDrawTurn(instanciaSorteoId?: number | null): UseDrawTurnReturn {
-    const [lock, setLock] = useState<DrawLock | null>(readDrawLock);
-
-    useEffect(() => subscribeToDrawLock(setLock), []);
+    const [lock, setLock] = useState<DrawLock | null>(null);
 
     useEffect(() => {
         if (!lock) return;
@@ -34,22 +41,32 @@ export function useDrawTurn(instanciaSorteoId?: number | null): UseDrawTurnRetur
         return () => clearTimeout(timeout);
     }, [lock]);
 
-    const changeLock = (next: DrawLock | null) => {
-        setLock(next);
-        broadcastDrawLock(next);
+    const applyLive = (live: LiveDraw | null) => {
+        if (!live) return;
+
+        if (live.cancelado) {
+            setLock((current) => (current?.id === live.id ? null : current));
+            return;
+        }
+
+        const remaining = live.segundos * 1000 - live.transcurrido_ms;
+        if (remaining > 0) {
+            setLock((current) => (current?.id === live.id ? current : { id: live.id, until: Date.now() + remaining }));
+        }
     };
 
-    const takeTurn = async (): Promise<string> => {
+    const takeTurn = async (): Promise<Turn> => {
         if (!instanciaSorteoId) throw new Error('No hay sorteo activo disponible.');
 
-        const { turno, segundos } = await postJson<TurnResponse>(
+        const turn = await postJson<Turn>(
             apiSorteo.iniciar.url(),
             { instancia_sorteo_id: instanciaSorteoId },
             'No se pudo iniciar el sorteo.',
         );
-        changeLock({ instanciaSorteoId, until: Date.now() + segundos * 1000 });
+        setLock({ id: turn.id, until: Date.now() + turn.segundos * 1000 });
+        nudgeScreens();
 
-        return turno;
+        return turn;
     };
 
     const draw = async (turno: string): Promise<WinnerResult> => {
@@ -60,10 +77,12 @@ export function useDrawTurn(instanciaSorteoId?: number | null): UseDrawTurnRetur
                 'Error al realizar el sorteo.',
             );
         } catch (error) {
-            changeLock(null);
+            setLock(null);
             throw error;
+        } finally {
+            nudgeScreens();
         }
     };
 
-    return { isLocked: lock !== null && lock.instanciaSorteoId === instanciaSorteoId, takeTurn, draw };
+    return { isLocked: lock !== null, applyLive, takeTurn, draw };
 }

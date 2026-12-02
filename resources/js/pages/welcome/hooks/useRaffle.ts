@@ -1,8 +1,16 @@
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import type { WinnerResult } from '../types';
-import { playCountdownSound, stopCountdownAudio } from '../utils/sounds';
 import { useDrawTurn } from '@/hooks/useDrawTurn';
+import { useScreenState, type LiveDraw, type ScreenState } from '@/hooks/useScreenState';
+import type { WinnerResult } from '../types';
+import { COUNTDOWN_STEPS, sleep } from '../utils/countdown';
+import { playCountdownSound, stopCountdownAudio } from '../utils/sounds';
+
+interface UseRaffleProps {
+    instanciaSorteoId?: number | null;
+    sorteoNombre?: string | null;
+    instanciaNombre?: string | null;
+}
 
 interface UseRaffleReturn {
     isDrawing: boolean;
@@ -11,24 +19,33 @@ interface UseRaffleReturn {
     showConfetti: boolean;
     countdown: number | null;
     handleDraw: () => Promise<void>;
-    handleDrawWithResult: (result: WinnerResult) => Promise<void>;
     resetRaffle: () => void;
 }
 
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+/** Cuánto se espera el resultado de un sorteo iniciado en otro lado antes de volver al inicio. */
+const RESULT_TIMEOUT_MS = 15000;
+
+/** El turno venció: quien inició el sorteo ya no puede realizarlo. */
+const isTurnOver = (draw: LiveDraw) => draw.transcurrido_ms >= draw.segundos * 1000;
 
 /**
- * Custom hook para manejar la lógica del sorteo.
- * El turno se toma antes de la cuenta regresiva: si hay otro sorteo en curso no se cuenta en falso.
- * El ganador se sortea al terminar el conteo.
+ * Pantalla principal del sorteo. Muestra los sorteos iniciados acá y también los que se inician
+ * desde la administración, en cualquier computadora.
+ *
+ * El turno se toma antes de la cuenta regresiva y el ganador se sortea al terminarla.
  */
-export function useRaffle(instanciaSorteoId?: number | null): UseRaffleReturn {
+export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre }: UseRaffleProps): UseRaffleReturn {
     const [isDrawing, setIsDrawing] = useState(false);
     const [winner, setWinner] = useState<WinnerResult | null>(null);
     const [showConfetti, setShowConfetti] = useState(false);
     const [countdown, setCountdown] = useState<number | null>(null);
+    const { isLocked, applyLive, takeTurn, draw } = useDrawTurn(instanciaSorteoId);
+
     const isBusy = useRef(false);
-    const { isLocked, takeTurn, draw } = useDrawTurn(instanciaSorteoId);
+    const live = useRef<LiveDraw | null>(null);
+    const startedDrawId = useRef<string | null>(null);
+    const shownDrawId = useRef<string | null>(null);
+    const isFirstState = useRef(true);
 
     const resetRaffle = () => {
         setWinner(null);
@@ -52,67 +69,102 @@ export function useRaffle(instanciaSorteoId?: number | null): UseRaffleReturn {
         }
     };
 
-    const runDrawAnimation = async (resolveWinner: () => Promise<WinnerResult>) => {
+    /** Lanza el error de `resolveWinner` después de dejar la pantalla en su estado inicial. */
+    const runDrawAnimation = async (id: string, resolveWinner: () => Promise<WinnerResult>) => {
+        startedDrawId.current = id;
         setIsDrawing(true);
         setWinner(null);
         setShowConfetti(false);
 
         try {
-            // Cuenta regresiva: 3 → 2 → 1 → 0 (¡YA!)
-            for (let i = 3; i >= 0; i--) {
-                setCountdown(i);
-                playCountdownSound(i);
-                await sleep(i === 0 ? 700 : 1000);
+            for (const step of COUNTDOWN_STEPS) {
+                setCountdown(step.value);
+                playCountdownSound(step.value);
+                await sleep(step.ms);
             }
-            setCountdown(null);
 
+            // "¡YA!" queda en pantalla hasta tener el resultado: no se ve el inicio en el medio
             const result = await resolveWinner();
-
+            shownDrawId.current = id;
+            setCountdown(null);
             setWinner(result);
             setShowConfetti(true);
-
             setTimeout(() => setShowConfetti(false), 6000);
-
-            // La instancia pudo haber terminado: al cerrar el ganador ya se muestra la siguiente
-            router.reload();
         } catch (error) {
             stopCountdownAudio();
-            setCountdown(null);
-            showError(error);
+            throw error;
         } finally {
             setIsDrawing(false);
             setCountdown(null);
         }
     };
 
-    const handleDraw = async () => {
-        if (!instanciaSorteoId) {
-            alert('No hay sorteo activo disponible.');
-            return;
-        }
-
-        await exclusively(async () => {
+    const handleDraw = () =>
+        exclusively(async () => {
             try {
-                const turno = await takeTurn();
-                await runDrawAnimation(() => draw(turno));
+                const turn = await takeTurn();
+                await runDrawAnimation(turn.id, () => draw(turn.turno));
             } catch (error) {
                 showError(error);
             }
         });
+
+    const waitForResult = async (id: string): Promise<WinnerResult> => {
+        const deadline = Date.now() + RESULT_TIMEOUT_MS;
+
+        while (Date.now() < deadline) {
+            if (live.current?.id === id) {
+                if (live.current.ganador) return live.current.ganador;
+                if (live.current.cancelado || isTurnOver(live.current)) break;
+            }
+            await sleep(100);
+        }
+
+        throw new Error('El sorteo no se realizó.');
     };
 
-    const handleDrawWithResult = async (result: WinnerResult) => {
-        await exclusively(() => runDrawAnimation(async () => result));
-    };
+    /** Muestra un sorteo iniciado en otro lado. Si no se realiza, vuelve al inicio sin avisos: puede estar al aire. */
+    const follow = (id: string) =>
+        exclusively(async () => {
+            try {
+                await runDrawAnimation(id, () => waitForResult(id));
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        });
 
-    return {
-        isDrawing,
-        isLocked,
-        winner,
-        showConfetti,
-        countdown,
-        handleDraw,
-        handleDrawWithResult,
-        resetRaffle,
-    };
+    useScreenState((state: ScreenState) => {
+        const draw = state.en_vivo;
+        const isFirst = isFirstState.current;
+
+        isFirstState.current = false;
+        live.current = draw;
+        applyLive(draw);
+
+        if (isBusy.current) return;
+
+        if (draw && !draw.cancelado) {
+            // Al abrir la pantalla no se repite un sorteo que ya se mostró
+            if (isFirst && draw.ganador) shownDrawId.current = draw.id;
+
+            // Un ganador se muestra siempre, aunque el resultado llegue tarde
+            const shouldFollow = draw.ganador
+                ? draw.id !== shownDrawId.current
+                : draw.id !== startedDrawId.current && !isTurnOver(draw);
+
+            if (shouldFollow) {
+                void follow(draw.id);
+                return;
+            }
+        }
+
+        const isOutdated =
+            (state.instancia?.id ?? null) !== (instanciaSorteoId ?? null) ||
+            (state.instancia?.nombre ?? null) !== (instanciaNombre ?? null) ||
+            (state.sorteo?.nombre ?? null) !== (sorteoNombre ?? null);
+
+        if (isOutdated) router.reload();
+    });
+
+    return { isDrawing, isLocked, winner, showConfetti, countdown, handleDraw, resetRaffle };
 }

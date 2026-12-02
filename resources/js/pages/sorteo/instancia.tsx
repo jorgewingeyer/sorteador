@@ -8,16 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertTriangle, CheckCircle, RefreshCcw, Play, Trophy, Gift, Eye, Pencil } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import InstanciaFormDialog from "./components/InstanciaFormDialog";
 import InstanciaPremiosForm from "./components/InstanciaPremiosForm";
 import type { PremioItem } from "@/types/premios";
 import { useDrawTurn } from "@/hooks/useDrawTurn";
+import { useScreenState } from "@/hooks/useScreenState";
 import instancias from "@/routes/instancias";
 import EntregaPremioModal from "./components/EntregaPremioModal";
 import VerEntregaModal from "./components/VerEntregaModal";
 import { Badge } from "@/components/ui/badge";
-import { broadcastDrawExecuted } from "../welcome/utils/draw-sync";
+import { COUNTDOWN_MS, sleep } from "../welcome/utils/countdown";
 
 interface Ganador {
     id: number;
@@ -48,7 +49,8 @@ interface InstanciaPageProps {
 
 export default function InstanciaPage({ instancia, sorteo, participantsCount, ganadores, premios }: InstanciaPageProps) {
     const [loading, setLoading] = useState(false);
-    const { isLocked, takeTurn, draw } = useDrawTurn(instancia.id);
+    const { isLocked, applyLive, takeTurn, draw } = useDrawTurn(instancia.id);
+    const lastShownDrawId = useRef<string | null>(null);
     const isFinalizada = instancia.estado === 'finalizada';
     const [selectedGanador, setSelectedGanador] = useState<Ganador | null>(null);
     const [showEntregaModal, setShowEntregaModal] = useState(false);
@@ -60,6 +62,20 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
         { title: sorteo.nombre, href: '/sorteo' },
         { title: instancia.nombre, href: `/instancias/${instancia.id}` },
     ];
+
+    const reloadWinners = () => router.reload({ only: ["instancia", "participantsCount", "ganadores"] });
+
+    // Sigue los sorteos iniciados desde cualquier pantalla: bloquea el botón y suma al ganador sin refrescar
+    useScreenState((state) => {
+        if (state.sorteo?.id !== sorteo.id) return;
+
+        applyLive(state.en_vivo);
+
+        if (state.en_vivo?.ganador && state.en_vivo.id !== lastShownDrawId.current) {
+            lastShownDrawId.current = state.en_vivo.id;
+            reloadWinners();
+        }
+    });
 
     const handleClean = () => {
         if (!confirm("¿Estás seguro de limpiar y recargar participantes? Esto eliminará la lista actual de participantes habilitados para esta instancia.")) return;
@@ -75,15 +91,11 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
         setLoading(true);
 
         try {
-            const winner = await draw(await takeTurn());
-
-            broadcastDrawExecuted({
-                instanciaSorteoId: instancia.id,
-                winner,
-                triggeredAt: new Date().toISOString(),
-            });
-
-            router.reload({ only: ["instancia", "participantsCount", "ganadores"] });
+            // Las pantallas empiezan la cuenta regresiva; el sorteo se realiza al terminarla
+            const turn = await takeTurn();
+            await sleep(COUNTDOWN_MS);
+            await draw(turn.turno);
+            reloadWinners();
         } catch (error) {
             const message = error instanceof Error ? error.message : "Ocurrió un error al ejecutar el sorteo.";
             alert(message);

@@ -44,7 +44,7 @@ export function ResetWinnersDialog({ sorteos, defaultSorteoId }: ResetWinnersDia
 
     const sorteoName =
         selectedSorteoId === '__all__'
-            ? 'todos los sorteos'
+            ? 'todos los sorteos visibles'
             : (sorteos.find((s) => String(s.id) === selectedSorteoId)?.nombre ?? 'este sorteo');
 
     return (
@@ -71,7 +71,7 @@ export function ResetWinnersDialog({ sorteos, defaultSorteoId }: ResetWinnersDia
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="__all__">
-                                    <span className="font-semibold">Todos los sorteos</span>
+                                    <span className="font-semibold">Todos los sorteos visibles</span>
                                 </SelectItem>
                                 {sorteos.map((sorteo) => (
                                     <SelectItem key={sorteo.id} value={String(sorteo.id)}>

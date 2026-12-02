@@ -5,9 +5,13 @@ namespace App\Actions\Sorteo;
 use App\Actions\Action;
 use App\Models\Sorteo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 abstract class ToggleSorteoStatus extends Action
 {
+    /**
+     * @throws ValidationException Si se intenta activar un sorteo oculto.
+     */
     public static function execute(Sorteo $sorteo, bool $status): Sorteo
     {
         return DB::transaction(function () use ($sorteo, $status) {
@@ -18,10 +22,18 @@ abstract class ToggleSorteoStatus extends Action
                     ->update(['is_active' => false]);
             }
 
-            $sorteo->is_active = $status;
-            $sorteo->save();
+            $actualizados = Sorteo::query()
+                ->whereKey($sorteo->id)
+                ->when($status, fn ($query) => $query->whereNull('hidden_at'))
+                ->update(['is_active' => $status]);
 
-            return $sorteo;
+            if ($actualizados === 0) {
+                throw ValidationException::withMessages([
+                    'error' => ['El sorteo está oculto. Vuelva a mostrarlo antes de activarlo.'],
+                ]);
+            }
+
+            return $sorteo->refresh();
         });
     }
 }

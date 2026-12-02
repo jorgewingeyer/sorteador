@@ -67,7 +67,7 @@ Cada sorteo ahora devuelve información detallada:
 
 ## Resetear Ganadores
 
-Si necesitas empezar un nuevo ciclo de sorteos (por ejemplo, nuevo año), puedes resetear todos los ganadores.
+Si necesitas empezar un nuevo ciclo de sorteos (por ejemplo, nuevo año), puedes resetear todos los ganadores. El reseteo general no alcanza a los sorteos ocultos: conservan sus ganadores.
 
 ### ⚠️ ADVERTENCIA
 

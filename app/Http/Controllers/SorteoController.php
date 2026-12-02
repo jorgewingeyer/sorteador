@@ -9,6 +9,7 @@ use App\Actions\Sorteo\ResetearGanadores;
 use App\Actions\Sorteo\SorteoEnVivo;
 use App\Actions\Sorteo\StoreSorteo;
 use App\Actions\Sorteo\ToggleSorteoStatus;
+use App\Actions\Sorteo\ToggleSorteoVisibility;
 use App\Actions\Sorteo\TurnoDeSorteo;
 use App\Actions\Sorteo\VerificarSorteoPosible;
 use App\Http\Requests\Sorteo\IniciarSorteoRequest;
@@ -16,6 +17,7 @@ use App\Http\Requests\Sorteo\RealizarSorteoRequest;
 use App\Http\Requests\Sorteo\ResetearGanadoresRequest;
 use App\Http\Requests\Sorteo\StoreRequest;
 use App\Http\Requests\Sorteo\ToggleStatusRequest;
+use App\Http\Requests\Sorteo\ToggleVisibilityRequest;
 use App\Http\Resources\Premios\PremioResource;
 use App\Http\Resources\SorteoResource;
 use App\Models\InstanciaSorteo;
@@ -57,6 +59,7 @@ class SorteoController extends Controller
             'sort' => (string) $request->query('sort', 'created_at'),
             'direction' => (string) $request->query('direction', 'desc'),
             'nombre' => (string) $request->query('nombre', ''),
+            'ocultos' => $request->boolean('ocultos'),
         ]);
     }
 
@@ -185,5 +188,15 @@ class SorteoController extends Controller
         }
 
         return back()->with('status', 'Estado actualizado');
+    }
+
+    /**
+     * Oculta un sorteo de los listados o lo vuelve a mostrar.
+     */
+    public function toggleVisibility(ToggleVisibilityRequest $request, Sorteo $sorteo): JsonResponse
+    {
+        return (new SorteoResource(ToggleSorteoVisibility::execute($sorteo, $request->boolean('is_hidden'))))
+            ->additional(['status' => 'ok'])
+            ->response();
     }
 }

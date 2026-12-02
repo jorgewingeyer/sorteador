@@ -10,9 +10,9 @@ Compara el flujo anterior (commit `e1cab08`) con el actual, al 2 de diciembre de
 | `randomInt(0, total - 1)`, una sola vez por sorteo | Igual |
 | Consulta que elige el cartón: ordenar por `id`, saltar `randomIndex`, tomar 1 | Igual |
 | Orden de los premios: de la posición más alta a la más baja | Igual |
-| El cartón que gana sale de la lista y no vuelve a ganar en el mismo sorteo | Igual |
+| El cartón que gana sale de la lista de su instancia y no vuelve a ganar en ella | Igual |
 
-`ExecuteSorteoAction.php` sí se modificó, pero **alrededor** de esa elección: bloqueo, validaciones, conteo de premios, titulares y auditoría (commit `7a61346`).
+`ExecuteSorteoAction.php` sí se modificó, pero **alrededor** de esa elección: bloqueo, validaciones, conteo de premios, titulares, auditoría (commit `7a61346`) y descarte de los cartones que ganaron en otra instancia.
 
 ## 2. El flujo actual, paso a paso
 
@@ -20,7 +20,7 @@ Compara el flujo anterior (commit `e1cab08`) con el actual, al 2 de diciembre de
 2. **Limpiar y cargar participantes.** Arma la lista con los cartones del último padrón, sin los ganadores anteriores, y guarda con qué importación se armó.
 3. **Iniciar el sorteo** desde la administración o desde la pantalla principal. El servidor revisa que se pueda sortear, entrega un **turno** y avisa a las pantallas.
 4. **Cuenta regresiva** (3, 2, 1, ¡YA!) en todas las pantallas principales abiertas, en cualquier computadora.
-5. **Sorteo**, al terminar la cuenta. Ocurre en una única transacción con la instancia bloqueada.
+5. **Sorteo**, al terminar la cuenta. Ocurre en una única transacción, con la instancia y el sorteo bloqueados. Antes de contar la lista, calcular su SHA-256 y llamar al generador, saca los cartones que ya ganaron en otra instancia del mismo sorteo.
 6. **Resultado.** Las pantallas muestran el cartón ganador y la administración suma al ganador a la lista, sin refrescar.
 7. **Cierre.** Si se agotaron los premios, la instancia finaliza y la pantalla pasa a la siguiente instancia pendiente.
 
@@ -31,13 +31,14 @@ Compara el flujo anterior (commit `e1cab08`) con el actual, al 2 de diciembre de
 | Quién puede sortear | Cualquiera, sin iniciar sesión | Solo usuarios con sesión y token CSRF |
 | Registro de usuarios | Abierto | Cerrado |
 | Puertas de entrada | Dos: `api/sorteo/realizar` e `instancias/{id}/execute` | Una: `iniciar` y luego `realizar` |
-| Sorteos simultáneos | Posibles: en la prueba, 8 ganadores para 1 premio | Se atienden de a uno: 1 ganador |
+| Sorteos simultáneos | Posibles: en la prueba, 8 ganadores para 1 premio | Se atienden de a uno por sorteo: 1 ganador |
 | Mientras se sortea | Sin bloqueo | Turno de 10 segundos, de un solo uso, por sorteo |
 | Sorteo desde la administración | Sorteaba al instante; la cuenta regresiva solo aparecía en otra pestaña del mismo navegador y la misma dirección | Dispara la cuenta en todas las pantallas, en cualquier computadora, y sortea al terminarla |
 | Ganador en la administración | Aparecía solo si se sorteaba desde ahí | Aparece siempre, sin refrescar |
 | Sorteo que no se puede realizar | Cuenta regresiva y después un error | Se avisa antes; la pantalla no cambia |
 | Cartón compartido por varias personas | Gastaba un premio por persona | Gasta un solo premio, con una sola entrega |
 | Titulares que ganan | También los de padrones viejos | Solo los del padrón vigente |
+| Cartón que ganó en otra instancia del mismo sorteo | Podía volver a ganar si la lista ya estaba armada | Se descarta al sortear |
 | Lista armada con un padrón anterior | Se aceptaba | Se rechaza hasta volver a limpiar |
 | Sorteo inactivo | Se podía sortear | Se rechaza |
 | Antes de la fecha programada | Se podía sortear | Se rechaza hasta ese día (ese día, a cualquier hora) |
@@ -96,16 +97,17 @@ Con la lista ordenada se recalcula el SHA-256 y se comprueba que en la posición
 
 | Prueba | Resultado |
 |---|---|
-| 8 procesos sorteando a la vez en PostgreSQL | 1 ganador (antes, 8) |
+| 8 procesos sorteando a la vez la misma instancia en PostgreSQL | 1 ganador (antes, 8) |
+| 8 procesos sorteando a la vez 8 instancias del mismo sorteo, con las listas ya armadas y el índice fijado en 0 | 8 cartones distintos (antes, el mismo cartón en las 8) |
 | 8 pedidos de turno a la vez en PostgreSQL | 1 turno, 7 rechazos, en 3 rondas |
-| Uniformidad, 10.000 sorteos sobre 10 cartones | chi² 8,67 (límite al 5 %: 16,92) |
-| Sorteo con 88.700 cartones | Hash recalculado: coincide |
+| Uniformidad, 10.000 sorteos sobre 10 cartones, descartando al ganador de otra instancia | chi² 9,79 (límite al 5 %: 16,92); el descartado, 0 veces |
+| Sorteo con 88.700 cartones y un descarte | Hash de los 88.699 restantes e índice recalculados: coinciden |
 | Sorteo iniciado en la administración, sin aviso local entre pestañas | La pantalla arrancó la cuenta y mostró al ganador; la administración lo sumó sin refrescar |
 | Sorteo iniciado desde otra sesión, fuera del navegador | Pantalla y administración lo siguieron |
 | Sorteo abandonado a mitad | La pantalla volvió al inicio sin avisos |
-| Suite automática | 181 pruebas en SQLite y en PostgreSQL |
+| Suite automática | 200 pruebas en SQLite y en PostgreSQL |
 
-Las pruebas de uniformidad y de 8 procesos se hicieron sobre el `ExecuteSorteoAction` actual, que no cambió desde entonces.
+Las pruebas de uniformidad, de 8 procesos y de 88.700 cartones se repitieron sobre el `ExecuteSorteoAction` actual, con el descarte incluido.
 
 Pendiente de probar en el lugar: el sonido y la pantalla física.
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Sorteo extends Model
 {
@@ -28,5 +29,10 @@ class Sorteo extends Model
     public function inscriptos(): HasMany
     {
         return $this->hasMany(Inscripto::class);
+    }
+
+    public function ganadores(): HasManyThrough
+    {
+        return $this->hasManyThrough(Ganador::class, InstanciaSorteo::class);
     }
 }

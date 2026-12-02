@@ -11,7 +11,7 @@ El sistema de sorteo selecciona un **cartón ganador** de forma aleatoria dentro
 La única línea que genera aleatoriedad en todo el sistema es:
 
 ```php
-// app/Actions/Sorteo/ExecuteSorteoAction.php — línea 101
+// app/Actions/Sorteo/ExecuteSorteoAction.php — línea 107
 $randomIndex = $this->randomizer->randomInt(0, $totalParticipantes - 1);
 ```
 
@@ -113,17 +113,26 @@ return DB::transaction(fn (): array => $this->draw($instanciaSorteoId));
 
 // dentro de draw():
 $instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaSorteoId);
+$sorteo = $instancia->sorteo()->lockForUpdate()->firstOrFail();
 ```
 
-Todo el sorteo ocurre en una única transacción que empieza bloqueando la instancia. Dos ejecuciones simultáneas se atienden de a una: la segunda espera y lee el estado que dejó la primera. La transacción no se reintenta, por lo que el RNG nunca se consulta dos veces por ejecución.
+Todo el sorteo ocurre en una única transacción que empieza bloqueando la instancia y su sorteo. Dos ejecuciones simultáneas del mismo sorteo, aunque sean de instancias distintas, se atienden de a una: la segunda espera y lee el estado que dejó la primera. La transacción no se reintenta, por lo que el RNG nunca se consulta dos veces por ejecución.
 
-Con la instancia bloqueada se rechaza el sorteo si:
+Con la instancia y el sorteo bloqueados, y antes de contar la lista, calcular su SHA-256 y consultar el RNG, se sacan de ella los cartones que **ganaron en otra instancia del mismo sorteo** después de que se armó:
+
+```php
+ParticipanteSorteo::where('instancia_sorteo_id', $instancia->id)
+    ->whereIn('carton_number', $sorteo->ganadores()->pluck('carton_number'))
+    ->delete();
+```
+
+Si el sorteo se rechaza, la transacción deshace el descarte. Se rechaza si:
 
 - La instancia está en estado `Finalizada`.
 - El sorteo no está activo.
 - El día programado todavía no llegó.
 - El último import del sorteo está en proceso o incompleto.
-- No hay participantes en `participantes_sorteo`.
+- No quedan participantes en `participantes_sorteo`, después del descarte.
 - La lista se armó con un import anterior al vigente (`instancias_sorteo.import_log_id`).
 
 ---
@@ -206,7 +215,7 @@ ParticipanteSorteo::where('instancia_sorteo_id', $instanciaSorteoId)
     ->delete();
 ```
 
-El cartón ganador se elimina de `participantes_sorteo` para que **no pueda volver a ganar en los sorteos subsiguientes de la misma instancia** (cuando hay múltiples premios en una misma instancia).
+El cartón ganador se elimina de `participantes_sorteo` para que **no pueda volver a ganar en los sorteos subsiguientes de la misma instancia** (cuando hay múltiples premios en una misma instancia). En las demás instancias del sorteo se descarta al sortearlas (Paso 1).
 
 ---
 

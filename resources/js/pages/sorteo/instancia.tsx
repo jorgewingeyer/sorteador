@@ -7,21 +7,21 @@ import PageSection from "@/components/PageSection";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AlertTriangle, CheckCircle, RefreshCcw, Play, Trophy, Gift, Eye } from "lucide-react";
+import { AlertTriangle, CheckCircle, RefreshCcw, Play, Trophy, Gift, Eye, Pencil } from "lucide-react";
 import { useState } from "react";
+import InstanciaFormDialog from "./components/InstanciaFormDialog";
 import InstanciaPremiosForm from "./components/InstanciaPremiosForm";
 import type { PremioItem } from "@/types/premios";
-import { postJson } from "@/lib/http";
+import { useDrawTurn } from "@/hooks/useDrawTurn";
 import instancias from "@/routes/instancias";
-import apiSorteo from "@/routes/api/sorteo";
 import EntregaPremioModal from "./components/EntregaPremioModal";
 import VerEntregaModal from "./components/VerEntregaModal";
 import { Badge } from "@/components/ui/badge";
-import type { WinnerResult } from "../welcome/types";
 import { broadcastDrawExecuted } from "../welcome/utils/draw-sync";
 
 interface Ganador {
     id: number;
+    premio_instancia_id: number;
     carton_number: string;
     premio: { nombre: string; posicion: number };
     participante?: { full_name: string; dni: string };
@@ -48,8 +48,11 @@ interface InstanciaPageProps {
 
 export default function InstanciaPage({ instancia, sorteo, participantsCount, ganadores, premios }: InstanciaPageProps) {
     const [loading, setLoading] = useState(false);
+    const { isLocked, takeTurn, draw } = useDrawTurn(instancia.id);
+    const isFinalizada = instancia.estado === 'finalizada';
     const [selectedGanador, setSelectedGanador] = useState<Ganador | null>(null);
     const [showEntregaModal, setShowEntregaModal] = useState(false);
+    const [showEditModal, setShowEditModal] = useState(false);
     const [showVerEntregaModal, setShowVerEntregaModal] = useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -72,11 +75,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
         setLoading(true);
 
         try {
-            const winner = await postJson<WinnerResult>(
-                apiSorteo.realizar.url(),
-                { instancia_sorteo_id: instancia.id },
-                "No se pudo ejecutar el sorteo.",
-            );
+            const winner = await draw(await takeTurn());
 
             broadcastDrawExecuted({
                 instanciaSorteoId: instancia.id,
@@ -93,6 +92,16 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
         }
     };
 
+    // Un cartón compartido gasta un solo premio, así que se entrega a uno solo de sus titulares
+    const entregadoAOtroTitular = (ganador: Ganador) =>
+        !ganador.entrega_premio &&
+        ganadores.some(
+            (otro) =>
+                otro.entrega_premio &&
+                otro.premio_instancia_id === ganador.premio_instancia_id &&
+                otro.carton_number === ganador.carton_number,
+        );
+
     const handleEntregar = (ganador: Ganador) => {
         setSelectedGanador(ganador);
         setShowEntregaModal(true);
@@ -108,6 +117,14 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
             <PageWrapper
                 title={`${sorteo.nombre} - ${instancia.nombre}`}
                 description={`Fecha de ejecución: ${instancia.fecha_ejecucion ?? 'No definida'}`}
+                action={
+                    !isFinalizada && (
+                        <Button variant="outline" className="mt-4 sm:mt-0" onClick={() => setShowEditModal(true)}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Editar instancia
+                        </Button>
+                    )
+                }
             >
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                     <Card>
@@ -140,20 +157,22 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
                     </Card>
                 </div>
 
-                <div className="flex gap-4 my-6">
-                    <Button onClick={handleClean} disabled={loading || instancia.estado === 'finalizada'} variant="outline">
+                <div className="flex flex-wrap gap-4 my-6">
+                    <Button onClick={handleClean} disabled={loading || isLocked || isFinalizada} variant="outline">
                         <RefreshCcw className="mr-2 h-4 w-4" />
                         Limpiar y Cargar Participantes
                     </Button>
-                    <Button onClick={handleExecute} disabled={loading || participantsCount === 0 || instancia.estado === 'finalizada'}>
+                    <Button onClick={handleExecute} disabled={loading || isLocked || participantsCount === 0 || isFinalizada}>
                         <Play className="mr-2 h-4 w-4" />
-                        Ejecutar Sorteo
+                        {isLocked ? 'Sorteo en curso…' : 'Ejecutar Sorteo'}
                     </Button>
                 </div>
 
-                <InstanciaPremiosForm 
-                    instancia={instancia} 
-                    availablePremios={premios} 
+                <InstanciaPremiosForm
+                    instancia={instancia}
+                    availablePremios={premios}
+                    isFinalizada={isFinalizada}
+                    posicionesSorteadas={ganadores.map((ganador) => ganador.winning_position)}
                 />
 
                 <PageSection 
@@ -197,6 +216,8 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
                                                     <Badge variant="secondary" className="bg-green-100 text-green-800 hover:bg-green-100">
                                                         Entregado
                                                     </Badge>
+                                                ) : entregadoAOtroTitular(ganador) ? (
+                                                    <Badge variant="outline">Entregado a otro titular</Badge>
                                                 ) : (
                                                     <Badge variant="outline" className="text-yellow-600 border-yellow-200 bg-yellow-50">
                                                         Pendiente
@@ -204,7 +225,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                {!ganador.entrega_premio ? (
+                                                {entregadoAOtroTitular(ganador) ? null : !ganador.entrega_premio ? (
                                                     <Button 
                                                         size="sm" 
                                                         variant="ghost" 
@@ -229,6 +250,14 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
                         </Table>
                     </div>
                 </PageSection>
+
+                <InstanciaFormDialog
+                    key={`${instancia.nombre}-${instancia.fecha_ejecucion_input}`}
+                    open={showEditModal}
+                    onOpenChange={setShowEditModal}
+                    sorteoId={sorteo.id}
+                    instancia={instancia}
+                />
 
                 {selectedGanador && (
                     <EntregaPremioModal

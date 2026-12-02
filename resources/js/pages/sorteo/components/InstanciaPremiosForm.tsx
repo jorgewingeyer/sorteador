@@ -14,9 +14,11 @@ import instancias from "@/routes/instancias"
 interface Props {
   instancia: InstanciaSorteoItem & { premios?: PremioItem[] }
   availablePremios: PremioItem[]
+  isFinalizada: boolean
+  posicionesSorteadas: Array<number | undefined>
 }
 
-export default function InstanciaPremiosForm({ instancia, availablePremios }: Props) {
+export default function InstanciaPremiosForm({ instancia, availablePremios, isFinalizada, posicionesSorteadas }: Props) {
   const [selectedPremio, setSelectedPremio] = useState<string>("")
   
   const { data, setData, post, processing, errors, reset } = useForm<{
@@ -124,7 +126,7 @@ export default function InstanciaPremiosForm({ instancia, availablePremios }: Pr
 
             {errors.error && <p className="text-sm text-destructive">{errors.error}</p>}
 
-            <Button type="submit" className="w-full" disabled={processing}>
+            <Button type="submit" className="w-full" disabled={processing || isFinalizada}>
               <Plus className="w-4 h-4 mr-2" /> Asignar
             </Button>
           </form>
@@ -169,6 +171,8 @@ export default function InstanciaPremiosForm({ instancia, availablePremios }: Pr
                         size="sm" 
                         className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         onClick={() => handleRemove(p.id, p.posicion!)}
+                        disabled={isFinalizada || posicionesSorteadas.includes(p.posicion ?? undefined)}
+                        title={posicionesSorteadas.includes(p.posicion ?? undefined) ? "Este premio ya fue sorteado" : undefined}
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>

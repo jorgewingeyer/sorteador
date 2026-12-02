@@ -6,7 +6,7 @@ export interface PremioItem {
   cantidad?: number
   created_at: string | null
   updated_at: string | null
-  sorteos?: Array<{ id: number; nombre: string; fecha: string | null; posicion: number | null }>
+  sorteos?: Array<{ id: number; nombre: string; instancia: string; posicion: number | null }>
 }
 
 export interface PaginationLinks {

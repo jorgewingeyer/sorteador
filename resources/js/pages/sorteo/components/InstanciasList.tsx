@@ -1,13 +1,10 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { useForm, Link } from "@inertiajs/react"
+import { Link } from "@inertiajs/react"
 import { InstanciaSorteoItem } from "@/types/sorteo"
-import { Plus } from "lucide-react"
-import sorteo from "@/routes/sorteo"
+import { Pencil, Plus } from "lucide-react"
+import InstanciaFormDialog from "./InstanciaFormDialog"
 
 interface InstanciasListProps {
   sorteoId: number
@@ -16,28 +13,12 @@ interface InstanciasListProps {
 }
 
 export default function InstanciasList({ sorteoId, instancias, limit }: InstanciasListProps) {
-  const [open, setOpen] = useState(false)
-  const { data, setData, post, processing, errors, reset } = useForm<{
-    nombre: string
-    fecha_ejecucion: string
-    error?: string
-  }>({
-    nombre: "",
-    fecha_ejecucion: "",
-  })
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<InstanciaSorteoItem | null>(null)
 
   const canCreate = instancias.length < limit
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    post(sorteo.instancias.store.url(sorteoId), {
-      onSuccess: () => {
-        setOpen(false)
-        reset()
-        window.dispatchEvent(new CustomEvent('sorteo:refresh'))
-      },
-    })
-  }
+  const refreshList = () => window.dispatchEvent(new CustomEvent('sorteo:refresh'))
 
   return (
     <div className="p-4 bg-muted/50 rounded-md">
@@ -48,7 +29,7 @@ export default function InstanciasList({ sorteoId, instancias, limit }: Instanci
         <Button 
             size="sm" 
             variant="outline" 
-            onClick={() => setOpen(true)}
+            onClick={() => setCreating(true)}
             disabled={!canCreate}
             title={!canCreate ? "Se ha alcanzado el límite de instancias para este sorteo" : "Crear nueva instancia"}
         >
@@ -89,6 +70,12 @@ export default function InstanciasList({ sorteoId, instancias, limit }: Instanci
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
+                    {instancia.estado !== 'finalizada' && (
+                      <Button variant="ghost" size="sm" onClick={() => setEditing(instancia)}>
+                        <Pencil className="w-4 h-4 mr-2" />
+                        Editar
+                      </Button>
+                    )}
                     <Link href={`/instancias/${instancia.id}`}>
                         <Button variant="ghost" size="sm">Ver</Button>
                     </Link>
@@ -100,44 +87,18 @@ export default function InstanciasList({ sorteoId, instancias, limit }: Instanci
         </Table>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Crear Nueva Instancia</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {errors.error && (
-              <div className="p-3 text-sm text-red-500 bg-red-50 rounded-md border border-red-200">
-                {errors.error}
-              </div>
-            )}
-            <div className="grid gap-2">
-              <Label htmlFor="nombre">Nombre</Label>
-              <Input
-                id="nombre"
-                value={data.nombre}
-                onChange={(e) => setData("nombre", e.target.value)}
-                placeholder="Ej: Sorteo de Reyes"
-              />
-              {errors.nombre && <p className="text-sm text-red-500">{errors.nombre}</p>}
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="fecha">Fecha de Ejecución</Label>
-              <Input
-                id="fecha"
-                type="datetime-local"
-                value={data.fecha_ejecucion}
-                onChange={(e) => setData("fecha_ejecucion", e.target.value)}
-              />
-              {errors.fecha_ejecucion && <p className="text-sm text-red-500">{errors.fecha_ejecucion}</p>}
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={processing}>Crear</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <InstanciaFormDialog open={creating} onOpenChange={setCreating} sorteoId={sorteoId} onSaved={refreshList} />
+
+      {editing && (
+        <InstanciaFormDialog
+          key={editing.id}
+          open
+          onOpenChange={() => setEditing(null)}
+          sorteoId={sorteoId}
+          instancia={editing}
+          onSaved={refreshList}
+        />
+      )}
     </div>
   )
 }

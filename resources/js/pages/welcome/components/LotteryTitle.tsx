@@ -13,19 +13,19 @@ export function LotteryTitle({ title, subtitle }: LotteryTitleProps) {
     return (
         <div className="text-center mb-6">
             {/* Logos */}
-            <div className="mb-6 flex justify-center items-center gap-10">
+            <div className="mb-6 flex justify-center items-center gap-4 sm:gap-10">
                 <img
                     src="/storage/Gobierno-del-Chaco.png"
                     alt="Gobierno del Chaco"
                     className="object-contain drop-shadow-2xl"
-                    style={{ height: '15vh', maxHeight: '160px' }}
+                    style={{ height: '15vh', maxHeight: '160px', maxWidth: '38vw' }}
                 />
                 <div className="bg-white/30 rounded-full" style={{ width: '2px', height: '12vh', maxHeight: '120px' }} />
                 <img
                     src={LOGO_PATH}
                     alt="Lotería Chaqueña"
                     className="object-contain drop-shadow-2xl"
-                    style={{ height: '18vh', maxHeight: '200px' }}
+                    style={{ height: '18vh', maxHeight: '200px', maxWidth: '38vw' }}
                 />
             </div>
 

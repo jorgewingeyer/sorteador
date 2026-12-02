@@ -71,15 +71,14 @@ Cuando Laravel resuelve `ExecuteSorteoAction` (vía `app(ExecuteSorteoAction::cl
 
 ### 2.4 Uso en producción (controladores)
 
-Ambos controladores que disparan el sorteo usan `app()` para resolver la acción con DI automática:
+El sorteo se dispara desde un único lugar, que resuelve la acción con DI automática:
 
 ```php
 // app/Http/Controllers/SorteoController.php — método realizar()
-$resultado = app(ExecuteSorteoAction::class)->execute((int) $instanciaId);
-
-// app/Http/Controllers/InstanciaSorteoController.php — método execute()
-$result = app(ExecuteSorteoAction::class)->execute($instancia->id);
+app(ExecuteSorteoAction::class)->execute($instanciaId);
 ```
+
+Antes hay que tomar un **turno** (`POST /api/sorteo/iniciar`, `app/Actions/Sorteo/TurnoDeSorteo.php`). Mientras el turno está vigente (10 segundos, que cubren la cuenta regresiva y la presentación del resultado) nadie más puede sortear esa instancia, desde ninguna pestaña ni computadora. Cada turno sirve para un solo sorteo y se libera si el sorteo es rechazado. El turno no interviene en la selección: solo decide quién puede ejecutarla.
 
 ---
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Actions\Sorteo\ResumenSorteo;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
@@ -26,6 +27,10 @@ class SorteoResource extends JsonResource
             'is_active' => (bool) $this->is_active,
             'is_hidden' => $this->hidden_at !== null,
             'created_at' => optional($this->created_at)->toISOString(),
+            'resumen' => $this->when(
+                $this->resource->relationLoaded('instancias') && $this->resource->relationLoaded('ultimoImport'),
+                fn (): array => ResumenSorteo::execute($this->resource)
+            ),
             // Remove 'premios' if prizes are now on instances, or keep it if we want to show all prizes across all instances?
             // The plan says prizes are on instances. But maybe we want to show them?
             // For now, let's remove it to avoid errors if the relation doesn't exist.

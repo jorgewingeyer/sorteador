@@ -19,7 +19,9 @@ class StoreRequest extends FormRequest
         return [
             'nombre' => ['required', 'string', 'min:3', 'max:255'],
             'descripcion' => ['nullable', 'string'],
-            'instancias_por_sorteo' => ['required', 'integer', 'min:1'],
+            'instancias' => ['array'],
+            'instancias.*.nombre' => ['required', 'string', 'max:255'],
+            'instancias.*.fecha_ejecucion' => ['required', 'date_format:Y-m-d\TH:i'],
         ];
     }
 
@@ -29,9 +31,10 @@ class StoreRequest extends FormRequest
             'nombre.required' => 'El nombre es requerido',
             'nombre.min' => 'El nombre debe tener al menos 3 caracteres',
             'nombre.max' => 'El nombre no puede tener más de 255 caracteres',
-            'instancias_por_sorteo.required' => 'La cantidad de instancias es requerida',
-            'instancias_por_sorteo.integer' => 'La cantidad de instancias debe ser un número entero',
-            'instancias_por_sorteo.min' => 'La cantidad de instancias debe ser al menos 1',
+            'instancias.*.nombre.required' => 'El nombre es requerido.',
+            'instancias.*.nombre.max' => 'El nombre no puede tener más de 255 caracteres.',
+            'instancias.*.fecha_ejecucion.required' => 'Elige la fecha y la hora de ejecución.',
+            'instancias.*.fecha_ejecucion.date_format' => 'La fecha y la hora no son válidas.',
         ];
     }
 }

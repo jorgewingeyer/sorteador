@@ -59,7 +59,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, ga
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Sorteos', href: '/sorteo' },
-        { title: sorteo.nombre, href: '/sorteo' },
+        { title: sorteo.nombre, href: `/sorteo/${sorteo.id}` },
         { title: instancia.nombre, href: `/instancias/${instancia.id}` },
     ];
 

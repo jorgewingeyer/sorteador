@@ -18,6 +18,49 @@ export interface InstanciaSorteoItem {
   created_at: string
 }
 
+export type PasoInstancia =
+  | 'sin_padron'
+  | 'padron_procesando'
+  | 'padron_incompleto'
+  | 'sin_premios'
+  | 'sin_lista'
+  | 'lista_vieja'
+  | 'sorteo_inactivo'
+  | 'lista'
+  | 'programada'
+  | 'finalizada'
+
+export interface SorteoResumen {
+  paso: PasoInstancia | null
+  cantidad: number
+  proxima: string | null
+  ganadores: number
+}
+
+export interface PadronDelSorteo {
+  id: number
+  file_name: string
+  status: 'procesando' | 'completada' | 'fallida'
+  total_rows: number
+  processed_rows: number
+  created_at: string | null
+}
+
+export interface PremioAsignado {
+  posicion: number
+  nombre: string
+  cantidad: number
+}
+
+export interface InstanciaDelSorteo extends InstanciaSorteoItem {
+  paso: PasoInstancia
+  participantes: number
+  lista_al_dia: boolean
+  ganadores: number
+  entregas_pendientes: number
+  premios: PremioAsignado[]
+}
+
 export interface SorteoItem {
   id: number
   nombre: string
@@ -27,6 +70,7 @@ export interface SorteoItem {
   is_hidden: boolean
   created_at: string | null
   instancias?: InstanciaSorteoItem[]
+  resumen?: SorteoResumen
 }
 
 export interface SorteoQueryParams {

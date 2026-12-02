@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ParticipantesController;
 use App\Http\Controllers\PremioController;
+use App\Http\Controllers\PremiosDelSorteoController;
 use App\Http\Controllers\SorteoController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +14,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     // Sorteos
     Route::get('sorteo', [SorteoController::class, 'index'])->name('sorteo');
+    Route::get('sorteo/nuevo', [SorteoController::class, 'create'])->name('sorteo.create');
     Route::post('sorteo', [SorteoController::class, 'store'])->name('sorteo.store');
     Route::post('sorteo/{sorteo}/instancias', [\App\Http\Controllers\InstanciaSorteoController::class, 'store'])->name('sorteo.instancias.store');
 
@@ -30,6 +32,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('sorteo/list', [SorteoController::class, 'list'])->name('sorteo.list');
     Route::post('sorteo/resetear-ganadores', [SorteoController::class, 'resetearGanadores'])->name('sorteo.resetear');
     Route::get('sorteo/{sorteo}', [SorteoController::class, 'show'])->name('sorteo.show');
+    Route::patch('sorteo/{sorteo}', [SorteoController::class, 'update'])->name('sorteo.update');
+    Route::get('sorteo/{sorteo}/premios', [PremiosDelSorteoController::class, 'edit'])->name('sorteo.premios.edit');
+    Route::put('sorteo/{sorteo}/premios', [PremiosDelSorteoController::class, 'update'])->name('sorteo.premios.update');
     Route::post('sorteo/{sorteo}/toggle-status', [SorteoController::class, 'toggleStatus'])->name('sorteo.toggleStatus');
     Route::post('sorteo/{sorteo}/toggle-visibility', [SorteoController::class, 'toggleVisibility'])->name('sorteo.toggleVisibility');
 

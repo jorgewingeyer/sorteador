@@ -1,5 +1,7 @@
 # Propuesta de Solución: Algoritmo de Sorteo con Deduplicación Lógica
 
+> **Documento histórico.** Es la propuesta original, anterior a las instancias. La marca `ganador_en` y los varios sorteos activos que menciona ya no existen. El funcionamiento actual está en `nucleo-sorteador-rng.md` y `CAMBIOS_FLUJO_SORTEO.md`.
+
 ## 1. Contexto y Problema Detectado
 
 Actualmente, el algoritmo de sorteo selecciona un ganador basándose en el total de registros (filas) en la tabla `participantes`. Esto genera una inequidad cuando existen registros duplicados:

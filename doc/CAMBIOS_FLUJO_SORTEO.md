@@ -17,7 +17,7 @@ Compara el flujo anterior (commit `e1cab08`) con el actual, al 2 de diciembre de
 ## 2. El flujo actual, paso a paso
 
 1. **Importar el padrón.** La cola lo procesa en bloques. Cada bloque cuenta una sola vez.
-2. **Limpiar y cargar participantes.** Arma la lista con los cartones del último padrón, sin los ganadores anteriores, y guarda con qué importación se armó.
+2. **Limpiar y cargar participantes.** Arma la lista con los cartones del último padrón, sin los ganadores anteriores, y guarda con qué importación se armó. Se ejecuta sola al completarse una importación y al crear una instancia, para las instancias que no empezaron. Si la instancia ya tiene ganadores, un padrón nuevo no la toca: hay que ejecutarla a mano. También se puede ejecutar a mano en cualquier momento.
 3. **Iniciar el sorteo** desde la administración o desde la pantalla principal. El servidor revisa que se pueda sortear, entrega un **turno** y avisa a las pantallas.
 4. **Cuenta regresiva** (3, 2, 1, ¡YA!) en todas las pantallas principales abiertas, en cualquier computadora.
 5. **Sorteo**, al terminar la cuenta. Ocurre en una única transacción, con la instancia y el sorteo bloqueados. Antes de contar la lista, calcular su SHA-256 y llamar al generador, saca los cartones que ya ganaron en otra instancia del mismo sorteo.
@@ -39,8 +39,12 @@ Compara el flujo anterior (commit `e1cab08`) con el actual, al 2 de diciembre de
 | Cartón compartido por varias personas | Gastaba un premio por persona | Gasta un solo premio, con una sola entrega |
 | Titulares que ganan | También los de padrones viejos | Solo los del padrón vigente |
 | Cartón que ganó en otra instancia del mismo sorteo | Podía volver a ganar si la lista ya estaba armada | Se descarta al sortear |
+| Preparación de la lista | A mano, en cada instancia | Automática al completarse la importación y al crear la instancia; misma limpieza (`CleanParticipantesAction`), también a mano |
+| Premios de la instancia | Se cargaban de a uno | Además, se pueden guardar juntos en varias instancias; se rechaza si alguna finalizó o ya tiene ganadores, y queda registro de quién los cambió |
+| Cantidad de instancias | Se fijaba al crear el sorteo | Sin límite |
 | Lista armada con un padrón anterior | Se aceptaba | Se rechaza hasta volver a limpiar |
 | Sorteo inactivo | Se podía sortear | Se rechaza |
+| Sorteos activos | Con activaciones simultáneas podían quedar varios | Queda uno solo |
 | Antes de la fecha programada | Se podía sortear | Se rechaza hasta ese día (ese día, a cualquier hora) |
 | Instancia finalizada | Se podía limpiar y cambiar premios | No se puede modificar |
 | Quitar un premio ya sorteado | Borraba al ganador y su entrega | No se puede |
@@ -105,7 +109,8 @@ Con la lista ordenada se recalcula el SHA-256 y se comprueba que en la posición
 | Sorteo iniciado en la administración, sin aviso local entre pestañas | La pantalla arrancó la cuenta y mostró al ganador; la administración lo sumó sin refrescar |
 | Sorteo iniciado desde otra sesión, fuera del navegador | Pantalla y administración lo siguieron |
 | Sorteo abandonado a mitad | La pantalla volvió al inicio sin avisos |
-| Suite automática | 200 pruebas en SQLite y en PostgreSQL |
+| 5 activaciones simultáneas en PostgreSQL, en 3 rondas | 1 sorteo activo (antes, 5) |
+| Suite automática | 267 pruebas en SQLite y en PostgreSQL |
 
 Las pruebas de uniformidad, de 8 procesos y de 88.700 cartones se repitieron sobre el `ExecuteSorteoAction` actual, con el descarte incluido.
 

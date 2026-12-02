@@ -155,7 +155,7 @@ Cada vez que se realiza un sorteo, se devuelve:
 
 ### Error: "No hay participantes registrados"
 
-**Solución**: Importa el padrón CSV desde **Participantes** y luego usa *Limpiar y Cargar Participantes* en la instancia.
+**Solución**: Importa el padrón CSV desde la página del sorteo. Al terminar, las listas de las instancias que no empezaron se preparan solas; si no, usa *Preparar lista* en esa página o *Limpiar y Cargar Participantes* en la instancia.
 
 ### El botón no responde
 

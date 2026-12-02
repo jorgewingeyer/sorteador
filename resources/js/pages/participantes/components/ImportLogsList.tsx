@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
+import { router } from "@inertiajs/react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
@@ -46,6 +47,7 @@ interface ImportLog {
   user?: { name: string }
   error_log?: ImportLogDebugEntry[]
   error_count: number
+  existing_rows: number
   duplicate_count: number
 }
 
@@ -56,12 +58,13 @@ interface ImportLogsResponse {
   total: number
 }
 
-export const IMPORT_STARTED_EVENT = "participantes:import-started"
+export const IMPORT_EVENT = "participantes:import"
 
 export default function ImportLogsList({ sorteoId }: { sorteoId?: string | number | null }) {
   const [logs, setLogs] = useState<ImportLog[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const lastSignature = useRef<string | null>(null)
   const hasImportInProcess = logs.some((log) => log.status === "procesando")
 
   useEffect(() => {
@@ -73,6 +76,13 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
         const res = await fetch(`/participantes/logs?sorteo_id=${sorteoId}`)
         const json = await res.json() as ImportLogsResponse
         setLogs(json.data)
+
+        // Cambió el estado de una importación: actualizar el listado de inscriptos
+        const signature = json.data.map((log) => `${log.id}:${log.status}`).join()
+        if (lastSignature.current !== null && lastSignature.current !== signature) {
+          router.reload({ only: ["participantes"] })
+        }
+        lastSignature.current = signature
         setError(null)
       } catch {
         setError("No se pudieron cargar los logs.")
@@ -84,11 +94,11 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
     fetchLogs()
 
     // Solo hace falta consultar mientras haya una importación en curso
-    window.addEventListener(IMPORT_STARTED_EVENT, fetchLogs)
+    window.addEventListener(IMPORT_EVENT, fetchLogs)
     const interval = hasImportInProcess ? setInterval(fetchLogs, 10000) : undefined
 
     return () => {
-      window.removeEventListener(IMPORT_STARTED_EVENT, fetchLogs)
+      window.removeEventListener(IMPORT_EVENT, fetchLogs)
       clearInterval(interval)
     }
   }, [sorteoId, hasImportInProcess])
@@ -155,7 +165,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                       {log.imported_rows.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {log.skipped_rows.toLocaleString()}
+                      {log.existing_rows.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right">
                         {log.error_count > 0 ? (

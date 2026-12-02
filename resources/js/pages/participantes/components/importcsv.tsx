@@ -6,7 +6,7 @@ import { useForm } from "@inertiajs/react";
 import { UploadCloud, FileType, CheckCircle2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { importMethod } from "@/routes/participantes";
-import { IMPORT_STARTED_EVENT } from "./ImportLogsList";
+import { IMPORT_EVENT } from "./ImportLogsList";
 
 export default function ImportCSV({ initialSorteoId, maxUploadKb }: { initialSorteoId?: string | number | null; maxUploadKb: number }) {
     const maxUploadMb = Math.floor(maxUploadKb / 1024);
@@ -72,11 +72,12 @@ export default function ImportCSV({ initialSorteoId, maxUploadKb }: { initialSor
             onSuccess: () => {
                 setUploadSuccess("El archivo se ha subido correctamente. El procesamiento continuará en segundo plano.");
                 reset('file');
-                window.dispatchEvent(new CustomEvent(IMPORT_STARTED_EVENT));
             },
             onError: () => {
                 setUploadSuccess(null);
             },
+            // También si falla: el intento queda en el historial
+            onFinish: () => window.dispatchEvent(new CustomEvent(IMPORT_EVENT)),
         });
     };
 

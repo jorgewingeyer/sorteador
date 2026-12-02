@@ -24,7 +24,7 @@ interface WelcomeProps {
 
 export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNombre }: WelcomeProps) {
     const { auth } = usePage<SharedData>().props;
-    const { isDrawing, winner, showConfetti, countdown, handleDraw, handleDrawWithResult, resetRaffle } = useRaffle(instanciaSorteoId);
+    const { isDrawing, isLocked, winner, showConfetti, countdown, handleDraw, handleDrawWithResult, resetRaffle } = useRaffle(instanciaSorteoId);
 
     useEffect(() => {
         if (!instanciaSorteoId) return;
@@ -60,11 +60,14 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
             {!winner && (
                 <main className="flex-1 flex flex-col items-center justify-center px-8 py-4 relative z-0">
                     <LotteryTitle title={sorteoNombre} subtitle={instanciaNombre} />
-                    <DrawButton
-                        onClick={handleDraw}
-                        isDrawing={isDrawing || countdown !== null}
-                        isAuthenticated={!!auth.user}
-                    />
+                    {instanciaSorteoId && (
+                        <DrawButton
+                            onClick={handleDraw}
+                            isDrawing={isDrawing || countdown !== null}
+                            isLocked={isLocked}
+                            isAuthenticated={!!auth.user}
+                        />
+                    )}
                     {!isDrawing && <InfoCard />}
                 </main>
             )}

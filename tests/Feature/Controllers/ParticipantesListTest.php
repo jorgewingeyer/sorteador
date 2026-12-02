@@ -80,3 +80,20 @@ it('returns a preview of the import errors with the total count', function () {
         ->assertJsonPath('data.0.duplicate_count', 130)
         ->assertJsonMissingPath('data.0.processed_chunks');
 });
+
+it('tells the existing rows apart from the discarded ones in the import log', function () {
+    $caso = crearSorteo();
+    $caso->import->update([
+        'total_rows' => 10,
+        'imported_rows' => 4,
+        'skipped_rows' => 6,
+        'error_log' => [
+            ['type' => 'duplicate', 'line' => 3, 'error' => 'x'],
+            ['type' => 'validation', 'line' => 5, 'error' => 'x'],
+            ['type' => 'exception', 'line' => 0, 'error' => 'falla general, no es una fila'],
+        ],
+    ]);
+
+    $this->getJson(route('participantes.logs', ['sorteo_id' => $caso->sorteo->id]))
+        ->assertJsonPath('data.0.existing_rows', 4);
+});

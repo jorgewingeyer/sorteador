@@ -20,7 +20,7 @@ abstract class EnsureInstanciaEditable extends Action
 
         if ($actual->estado === InstanciaStatus::Finalizada) {
             throw ValidationException::withMessages([
-                'posicion' => ['La instancia ya finalizó: sus premios no se pueden modificar.'],
+                'error' => ['La instancia ya finalizó: no se puede modificar.'],
             ]);
         }
     }

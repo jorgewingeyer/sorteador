@@ -4,18 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Actions\Instancia\AddPremioToInstancia;
 use App\Actions\Instancia\RemovePremioFromInstancia;
+use App\Actions\Instancia\UpdateInstancia;
 use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Premios\GetAllPremios;
-use App\Actions\Sorteo\ExecuteSorteoAction;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Http\Requests\Instancia\AddPremioRequest;
 use App\Http\Requests\Instancia\RemovePremioRequest;
+use App\Http\Requests\Instancia\SaveRequest;
 use App\Http\Resources\InstanciaSorteoResource;
 use App\Http\Resources\Premios\PremioResource;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -71,12 +71,9 @@ class InstanciaSorteoController extends Controller
         }
     }
 
-    public function store(Request $request, Sorteo $sorteo): RedirectResponse
+    public function store(SaveRequest $request, Sorteo $sorteo): RedirectResponse
     {
-        $validated = $request->validate([
-            'nombre' => ['required', 'string', 'max:255'],
-            'fecha_ejecucion' => ['required', 'date'],
-        ]);
+        $validated = $request->validated();
 
         StoreInstanciaSorteo::execute([
             'sorteo_id' => $sorteo->id,
@@ -87,6 +84,13 @@ class InstanciaSorteoController extends Controller
         return redirect()->back()->with('status', 'Instancia creada correctamente.');
     }
 
+    public function update(SaveRequest $request, InstanciaSorteo $instancia): RedirectResponse
+    {
+        UpdateInstancia::execute($instancia, $request->validated());
+
+        return redirect()->back()->with('status', 'Instancia actualizada correctamente.');
+    }
+
     public function clean(InstanciaSorteo $instancia): RedirectResponse
     {
         try {
@@ -95,17 +99,6 @@ class InstanciaSorteoController extends Controller
             return redirect()->back()->with('status', $result['message']);
         } catch (\Exception $e) {
             return redirect()->back()->withErrors(['error' => 'Error al limpiar participantes: '.$e->getMessage()]);
-        }
-    }
-
-    public function execute(InstanciaSorteo $instancia): RedirectResponse
-    {
-        try {
-            $result = app(ExecuteSorteoAction::class)->execute($instancia->id);
-
-            return redirect()->back()->with('status', 'Sorteo ejecutado correctamente.');
-        } catch (\Exception $e) {
-            return redirect()->back()->withErrors(['error' => 'Error al ejecutar sorteo: '.$e->getMessage()]);
         }
     }
 }

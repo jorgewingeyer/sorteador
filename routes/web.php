@@ -19,12 +19,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Instancias de Sorteo
     Route::prefix('instancias')->name('instancias.')->group(function () {
         Route::get('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'show'])->name('show');
+        Route::patch('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'update'])->name('update');
         Route::post('{instancia}/clean', [\App\Http\Controllers\InstanciaSorteoController::class, 'clean'])->name('clean');
-        Route::post('{instancia}/execute', [\App\Http\Controllers\InstanciaSorteoController::class, 'execute'])->name('execute');
         Route::post('{instancia}/premios/add', [\App\Http\Controllers\InstanciaSorteoController::class, 'addPremio'])->name('premios.add');
         Route::delete('{instancia}/premios/remove', [\App\Http\Controllers\InstanciaSorteoController::class, 'removePremio'])->name('premios.remove');
     });
 
+    Route::post('api/sorteo/iniciar', [SorteoController::class, 'iniciar'])->name('api.sorteo.iniciar');
     Route::post('api/sorteo/realizar', [SorteoController::class, 'realizar'])->name('api.sorteo.realizar');
     Route::get('sorteo/list', [SorteoController::class, 'list'])->name('sorteo.list');
     Route::post('sorteo/resetear-ganadores', [SorteoController::class, 'resetearGanadores'])->name('sorteo.resetear');

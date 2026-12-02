@@ -110,7 +110,7 @@ Con la lista ordenada se recalcula el SHA-256 y se comprueba que en la posición
 | Sorteo iniciado desde otra sesión, fuera del navegador | Pantalla y administración lo siguieron |
 | Sorteo abandonado a mitad | La pantalla volvió al inicio sin avisos |
 | 5 activaciones simultáneas en PostgreSQL, en 3 rondas | 1 sorteo activo (antes, 5) |
-| Suite automática | 267 pruebas en SQLite y en PostgreSQL |
+| Suite automática | 281 pruebas en SQLite y en PostgreSQL |
 
 Las pruebas de uniformidad, de 8 procesos y de 88.700 cartones se repitieron sobre el `ExecuteSorteoAction` actual, con el descarte incluido.
 

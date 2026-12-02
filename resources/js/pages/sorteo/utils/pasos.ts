@@ -10,18 +10,32 @@ export const TONO_CLASES: Record<Tono, string> = {
     neutro: 'text-muted-foreground',
 };
 
-const PASOS: Record<PasoInstancia, { texto: string; tono: Tono }> = {
-    sin_padron: { texto: 'Falta el padrón', tono: 'falta' },
-    padron_procesando: { texto: 'Cargando el padrón', tono: 'espera' },
-    padron_incompleto: { texto: 'El padrón quedó incompleto', tono: 'falta' },
-    sin_premios: { texto: 'Faltan premios', tono: 'falta' },
-    sin_lista: { texto: 'Falta preparar la lista', tono: 'falta' },
-    lista_vieja: { texto: 'Empezó con el padrón anterior', tono: 'falta' },
-    sorteo_inactivo: { texto: 'Lista, falta activar el sorteo', tono: 'falta' },
-    lista: { texto: 'Lista para sortear', tono: 'listo' },
-    programada: { texto: 'Preparada', tono: 'listo' },
-    finalizada: { texto: 'Finalizada', tono: 'neutro' },
+/** `motivo`: por qué todavía no se puede sortear, o null si se puede o ya terminó. */
+const PASOS: Record<PasoInstancia, { texto: string; tono: Tono; motivo: string | null }> = {
+    sin_padron: { texto: 'Falta el padrón', tono: 'falta', motivo: 'Falta el padrón.' },
+    padron_procesando: { texto: 'Cargando el padrón', tono: 'espera', motivo: 'El padrón se está cargando.' },
+    padron_incompleto: { texto: 'El padrón quedó incompleto', tono: 'falta', motivo: 'El padrón quedó incompleto. Vuelve a importar el CSV completo.' },
+    sin_premios: { texto: 'Faltan premios', tono: 'falta', motivo: 'Faltan premios.' },
+    sin_lista: { texto: 'Falta preparar la lista', tono: 'falta', motivo: 'Falta preparar la lista. Presiona "Limpiar y Cargar Participantes".' },
+    lista_vieja: {
+        texto: 'Empezó con el padrón anterior',
+        tono: 'falta',
+        motivo: 'La lista se armó con un padrón anterior. Presiona "Limpiar y Cargar Participantes".',
+    },
+    sorteo_inactivo: { texto: 'Lista, falta activar el sorteo', tono: 'falta', motivo: 'El sorteo está inactivo: actívalo para poder sortear.' },
+    lista: { texto: 'Lista para sortear', tono: 'listo', motivo: null },
+    programada: { texto: 'Preparada', tono: 'listo', motivo: 'Todavía no es el día programado.' },
+    finalizada: { texto: 'Finalizada', tono: 'neutro', motivo: null },
 };
+
+/** Por qué todavía no se puede sortear, o null si está lista. */
+export function motivoDeEspera(paso: PasoInstancia, fecha: string | null): string | null {
+    if (paso === 'programada' && fecha) {
+        return `Está programada para el ${formatFechaHora(fecha)}. Se puede sortear desde ese día.`;
+    }
+
+    return PASOS[paso].motivo;
+}
 
 /** Una lista vieja sin ganadores se prepara sola: solo hay que esperar. */
 export function estaPreparando(instancia: InstanciaDelSorteo): boolean {

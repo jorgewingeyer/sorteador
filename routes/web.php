@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PantallaAjustesController;
 use App\Http\Controllers\ParticipantesController;
 use App\Http\Controllers\PremioController;
 use App\Http\Controllers\PremiosDelSorteoController;
@@ -48,6 +49,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('participantes/list', [ParticipantesController::class, 'list'])->name('participantes.list');
     Route::get('participantes/stats', [ParticipantesController::class, 'stats'])->name('participantes.stats');
     Route::get('participantes/logs', [ParticipantesController::class, 'logs'])->name('participantes.logs');
+
+    // Pantalla
+    Route::get('pantalla', [PantallaAjustesController::class, 'edit'])->name('pantalla.edit');
+    Route::put('pantalla', [PantallaAjustesController::class, 'update'])->name('pantalla.update');
 
     // Entregas
     Route::post('entregas', [\App\Http\Controllers\EntregaPremioController::class, 'store'])->name('entregas.store');

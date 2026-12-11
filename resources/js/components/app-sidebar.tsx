@@ -13,7 +13,7 @@ import {
 import { sorteo } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Users, Folder, Gift } from 'lucide-react';
+import { Users, Folder, Gift, MonitorPlay } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -31,7 +31,12 @@ const mainNavItems: NavItem[] = [
         title: 'Participantes',
         href: '/participantes',
         icon: Users,
-    }
+    },
+    {
+        title: 'Pantalla',
+        href: '/pantalla',
+        icon: MonitorPlay,
+    },
 ];
 
 const footerNavItems: NavItem[] = [

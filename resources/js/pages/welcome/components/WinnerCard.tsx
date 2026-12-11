@@ -1,4 +1,5 @@
 import type { WinnerResult } from '../types';
+import { numeroClasico } from '../utils/numero-clasico';
 
 interface WinnerCardProps {
     winner: WinnerResult;
@@ -12,6 +13,7 @@ interface WinnerCardProps {
  * correctamente en cualquier resolución de pantalla.
  */
 export function WinnerCard({ winner, onClose }: WinnerCardProps) {
+    const numero = numeroClasico(winner.carton_number);
     const fechaFormateada = new Date(winner.timestamp).toLocaleDateString('es-AR', {
         day: '2-digit',
         month: 'long',
@@ -70,11 +72,12 @@ export function WinnerCard({ winner, onClose }: WinnerCardProps) {
                     <p
                         className="font-black text-white leading-none"
                         style={{
-                            fontSize: 'clamp(4rem, 22vmin, 22rem)',
+                            fontSize: numero.fontSize,
+                            whiteSpace: 'nowrap',
                             textShadow: '0 0 60px rgba(255,215,0,0.4), 0 0 120px rgba(255,215,0,0.2)',
                         }}
                     >
-                        {winner.carton_number}
+                        {numero.texto}
                     </p>
                 </div>
 

@@ -1,0 +1,347 @@
+/* Navidad · Esferas del árbol. Las esferas funcionan como rodillos y frenan de a una. */
+.escenario-festivo .b-bg {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        ellipse 110% 90% at 50% 30%,
+        #7d1428 0%,
+        #4c0a17 42%,
+        #1d030b 80%,
+        #0d0105 100%
+    );
+}
+.escenario-festivo .b-pattern {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+        rgba(255, 214, 120, 0.09) 0.14cqh,
+        transparent 0.22cqh
+    );
+    background-size: 3.2cqh 3.2cqh;
+}
+.escenario-festivo .b-sparkles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.escenario-festivo .b-sparkles i {
+    position: absolute;
+    width: var(--sz);
+    height: var(--sz);
+    border-radius: 50%;
+    background: #ffe6a8;
+    box-shadow: 0 0 calc(var(--sz) * 3) #ffcf6b;
+    opacity: 0.15;
+    animation: esf-tw var(--d) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes esf-tw {
+    to {
+        opacity: 0.9;
+        transform: scale(1.5);
+    }
+}
+.escenario-festivo .b-group {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 44%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    transform-origin: 50% 0;
+    transition:
+        top 0.9s cubic-bezier(0.3, 0.8, 0.2, 1),
+        transform 0.9s cubic-bezier(0.3, 0.8, 0.2, 1);
+}
+.escenario-festivo.drawing .b-group {
+    top: 14%;
+}
+.escenario-festivo .b-line {
+    position: relative;
+    flex: none;
+    height: 50cqh;
+}
+.escenario-festivo .b-group.multi {
+    top: 37%;
+    transform: scale(0.8);
+}
+.escenario-festivo.drawing .b-group.multi {
+    top: 13.5%;
+    transform: none;
+}
+.escenario-festivo .b-group.multi .b-line {
+    height: 23cqh;
+}
+.escenario-festivo .b-group.multi .b-row {
+    gap: 1.2cqw;
+    top: 8cqh;
+}
+.escenario-festivo .b-group.multi .orn.group-start {
+    margin-left: 3.2cqw;
+}
+.escenario-festivo .b-group.multi .b-garland,
+.escenario-festivo .b-group.multi .b-lights {
+    height: 6cqh;
+}
+.escenario-festivo .b-group.multi .orn {
+    transform-origin: 50% -7cqh;
+}
+.escenario-festivo .b-group.multi .orn-string {
+    height: 4cqh;
+    bottom: calc(100% + 2.6cqh);
+}
+.escenario-festivo .b-group.multi .orn-cap {
+    top: -1.8cqh;
+    height: 2.2cqh;
+}
+.escenario-festivo .b-group.multi .orn-cap::before {
+    top: -1.1cqh;
+    width: 1cqh;
+    height: 1.2cqh;
+    margin-left: -0.5cqh;
+    border-width: 0.22cqh;
+}
+.escenario-festivo .b-garland {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 9cqh;
+    z-index: 2;
+}
+.escenario-festivo .b-lights {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 9cqh;
+    z-index: 3;
+    pointer-events: none;
+}
+.escenario-festivo .b-lights i {
+    position: absolute;
+    width: 1cqh;
+    height: 1cqh;
+    margin: -0.5cqh 0 0 -0.5cqh;
+    border-radius: 50%;
+    background: var(--lc);
+    box-shadow: 0 0 1.4cqh 0.3cqh var(--lc);
+    animation: esf-tw2 var(--d) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes esf-tw2 {
+    from {
+        opacity: 0.3;
+    }
+    to {
+        opacity: 1;
+    }
+}
+.escenario-festivo .b-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 14cqh;
+    display: flex;
+    justify-content: center;
+    gap: 2.4cqw;
+    z-index: 1;
+}
+.escenario-festivo .orn {
+    position: relative;
+    width: var(--s);
+    height: var(--s);
+    flex: none;
+    transform-origin: 50% -12.6cqh;
+    transition: opacity 0.4s;
+}
+.escenario-festivo .orn-string {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 3.6cqh);
+    width: 0.28cqh;
+    height: 9cqh;
+    margin-left: -0.14cqh;
+    background: linear-gradient(#c9a24a, #f3d98c);
+}
+.escenario-festivo .orn-cap {
+    position: absolute;
+    left: 50%;
+    top: -2.4cqh;
+    width: calc(var(--s) * 0.24);
+    height: 3cqh;
+    transform: translateX(-50%);
+    border-radius: 0.5cqh 0.5cqh 0.2cqh 0.2cqh;
+    background: linear-gradient(
+        90deg,
+        #7a5a14,
+        #f9e39a 45%,
+        #b58a26 70%,
+        #6e500f
+    );
+    box-shadow: 0 0.3cqh 0.4cqh rgba(0, 0, 0, 0.4);
+    z-index: 1;
+}
+.escenario-festivo .orn-cap::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -1.5cqh;
+    width: 1.4cqh;
+    height: 1.6cqh;
+    margin-left: -0.7cqh;
+    border: 0.3cqh solid #e8c86a;
+    border-radius: 50%;
+}
+.escenario-festivo .orn-ball {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    font-size: var(--s);
+    filter: brightness(1);
+    background: radial-gradient(
+        circle at 34% 30%,
+        var(--c1) 0%,
+        var(--c2) 42%,
+        var(--c3) 100%
+    );
+    box-shadow:
+        inset -1.4cqh -1.8cqh 3.4cqh rgba(0, 0, 0, 0.45),
+        0 1.8cqh 3.4cqh rgba(0, 0, 0, 0.5),
+        0 0 4cqh rgba(255, 200, 90, 0.2);
+}
+.escenario-festivo .orn-strip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    will-change: transform;
+}
+.escenario-festivo .orn-strip span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 1em;
+}
+.escenario-festivo .orn-strip b {
+    font-family: Montserrat, sans-serif;
+    font-weight: 900;
+    font-size: 0.58em;
+    line-height: 1;
+    color: var(--digit);
+    text-shadow:
+        0 0.025em 0 var(--dshadow),
+        0 0 0.08em var(--dshadow);
+}
+.escenario-festivo .orn.spinning .orn-strip b {
+    text-shadow:
+        0 -0.16em 0 color-mix(in srgb, var(--digit) 35%, transparent),
+        0 0.16em 0 color-mix(in srgb, var(--digit) 35%, transparent);
+}
+.escenario-festivo .orn-cover {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--digit);
+    background: radial-gradient(
+        circle at 34% 30%,
+        var(--c1) 0%,
+        var(--c2) 42%,
+        var(--c3) 100%
+    );
+}
+.escenario-festivo .orn-cover svg {
+    width: 46%;
+    height: 46%;
+    opacity: 0.85;
+}
+.escenario-festivo .orn-shine {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            circle at 30% 24%,
+            rgba(255, 255, 255, 0.9) 0 3.5%,
+            rgba(255, 255, 255, 0.3) 7%,
+            transparent 18%
+        ),
+        radial-gradient(
+            circle at 72% 82%,
+            rgba(255, 255, 255, 0.14),
+            transparent 35%
+        );
+}
+.escenario-festivo .b-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+    overflow: hidden;
+}
+.escenario-festivo .spark {
+    position: absolute;
+    width: 2.4cqh;
+    height: 2.4cqh;
+    margin: -1.2cqh 0 0 -1.2cqh;
+    background: radial-gradient(
+        circle,
+        #fff 0 14%,
+        #ffe08a 32%,
+        transparent 64%
+    );
+    clip-path: polygon(
+        50% 0,
+        60% 40%,
+        100% 50%,
+        60% 60%,
+        50% 100%,
+        40% 60%,
+        0 50%,
+        40% 40%
+    );
+}
+.escenario-festivo .conf {
+    position: absolute;
+    width: 1.1cqh;
+    height: 2cqh;
+    border-radius: 0.2cqh;
+}
+
+/* Número que no se puede dibujar cifra por cifra (letras o más de 18 cifras): texto entero. */
+.escenario-festivo .b-group.texto .orn {
+    opacity: 0.3;
+}
+.escenario-festivo .b-texto-pos {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.escenario-festivo .b-texto {
+    max-width: 92cqw;
+    padding: 2cqh 4.5cqh;
+    border-radius: 2.4cqh;
+    border: 0.45cqh solid #e3ab2a;
+    background: linear-gradient(
+        180deg,
+        rgba(93, 10, 24, 0.94),
+        rgba(45, 3, 12, 0.94)
+    );
+    box-shadow:
+        0 0 5cqh rgba(255, 190, 90, 0.35),
+        0 1.6cqh 3.6cqh rgba(0, 0, 0, 0.55);
+    font-family: Montserrat, sans-serif;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+    color: #fff3c4;
+    text-shadow: 0 0.4cqh 1cqh rgba(0, 0, 0, 0.6);
+}

@@ -36,6 +36,6 @@ describe('moduloDeEscena', () => {
 
 describe('cargarEscena', () => {
     it('returns null for a scene that has no loader yet', async () => {
-        expect(await cargarEscena('esferas')).toBeNull();
+        expect(await cargarEscena('regalo')).toBeNull();
     });
 });

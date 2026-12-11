@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import type { RefObject } from 'react';
 import { Header } from '../components';
 import type { WinnerResult } from '../types';
@@ -41,14 +42,12 @@ export function EscenarioFestivo({
     onClose,
 }: EscenarioFestivoProps) {
     const enReposo = !isDrawing && countdown === null && !winner;
-    const clases = [
+    const clases = cn(
         'escenario-festivo',
         largo && 'long',
         !enReposo && 'drawing',
         winner && 'done',
-    ]
-        .filter(Boolean)
-        .join(' ');
+    );
 
     return (
         <div className={clases} data-theme={tema}>
@@ -57,7 +56,7 @@ export function EscenarioFestivo({
 
             {enReposo && <Header isAuthenticated={isAuthenticated} />}
 
-            <div className={`hud${enReposo ? '' : 'compact'}`}>
+            <div className={cn('hud', !enReposo && 'compact')}>
                 <div className="logos">
                     <img
                         src="/storage/Gobierno-del-Chaco.png"
@@ -93,9 +92,7 @@ export function EscenarioFestivo({
             {countdown !== null && (
                 <div className="cd" aria-live="assertive">
                     <div className="cd-in" key={countdown}>
-                        <span
-                            className={`cd-num${countdown === 0 ? 'go' : ''}`}
-                        >
+                        <span className={cn('cd-num', countdown === 0 && 'go')}>
                             {countdown === 0 ? '¡YA!' : countdown}
                         </span>
                         <span className="cd-sub">

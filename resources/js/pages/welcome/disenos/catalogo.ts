@@ -48,7 +48,9 @@ export function esEscena3D(modulo: ModuloDeEscena): boolean {
  */
 const CARGADORES: Partial<
     Record<ModuloDeEscena, () => Promise<{ default: FabricaDeEscena }>>
-> = {};
+> = {
+    esferas: () => import('./esferas/esferas'),
+};
 
 export function tieneEscena(modulo: ModuloDeEscena): boolean {
     return CARGADORES[modulo] !== undefined;

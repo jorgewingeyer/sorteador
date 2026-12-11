@@ -4,22 +4,12 @@ import { Head, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRaffle, type Presentador } from './hooks/useRaffle';
-import {
-    Confetti,
-    CountdownOverlay,
-    DrawButton,
-    WinnerCard,
-    InfoCard,
-    Header,
-    LotteryTitle,
-    Footer,
-} from './components';
+import { PantallaDelSorteo } from './components/PantallaDelSorteo';
 import { puedeCambiarDiseno, type FasePantalla } from './disenos/cambio';
-import { cargarEscena, moduloDeEscena, normalizarDiseno, temaDe, type DisenoId } from './disenos/catalogo';
-import { EscenarioFestivo } from './disenos/EscenarioFestivo';
+import { cargarEscena, moduloDeEscena, normalizarDiseno, type DisenoId } from './disenos/catalogo';
 import { webgl2Disponible } from './disenos/rendimiento';
-import { Sound } from './disenos/sonido';
 import { useEscena } from './disenos/useEscena';
+import { useSonidoDesbloqueado } from './disenos/useSonidoDesbloqueado';
 import './welcome.css';
 
 interface WelcomeProps {
@@ -84,17 +74,7 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
         if (disenoRecibido !== 'clasico') void cargarEscena(moduloDeEscena(disenoRecibido, webgl2Disponible()));
     }, [disenoRecibido]);
 
-    // El navegador solo permite sonido después de un clic o una tecla en la página
-    useEffect(() => {
-        const habilitarSonido = () => Sound.unlock();
-        window.addEventListener('pointerdown', habilitarSonido);
-        window.addEventListener('keydown', habilitarSonido);
-
-        return () => {
-            window.removeEventListener('pointerdown', habilitarSonido);
-            window.removeEventListener('keydown', habilitarSonido);
-        };
-    }, []);
+    useSonidoDesbloqueado();
 
     const cerrarGanador = () => {
         resetRaffle();
@@ -112,56 +92,22 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
                 />
             </Head>
 
-            {escena.modulo ? (
-                <EscenarioFestivo
-                    tema={temaDe(escena.modulo)}
-                    raizRef={escena.raizRef}
-                    largo={cifras > 9}
-                    sorteoNombre={sorteoNombre}
-                    instanciaNombre={instanciaNombre}
-                    countdown={countdown}
-                    winner={winner}
-                    puedeSortear={Boolean(instanciaSorteoId)}
-                    isDrawing={isDrawing}
-                    isLocked={isLocked}
-                    isAuthenticated={!!auth.user}
-                    onDraw={handleDraw}
-                    onClose={cerrarGanador}
-                />
-            ) : (
-                <>
-                    {/* Confetti por encima de todo, incluyendo WinnerCard */}
-                    <Confetti show={showConfetti} />
-
-                    {/* Cuenta regresiva: cubre la pantalla antes del sorteo */}
-                    <CountdownOverlay value={countdown} />
-
-                    {/* Header de navegación */}
-                    <Header isAuthenticated={!!auth.user} />
-
-                    {/* Contenido principal — oculto cuando hay ganador para no filtrarse bajo WinnerCard */}
-                    {!winner && (
-                        <main className="flex-1 flex flex-col items-center justify-center px-8 py-4 relative z-0">
-                            <LotteryTitle title={sorteoNombre} subtitle={instanciaNombre} />
-                            {instanciaSorteoId && (
-                                <DrawButton
-                                    onClick={handleDraw}
-                                    isDrawing={isDrawing || countdown !== null}
-                                    isLocked={isLocked}
-                                    isAuthenticated={!!auth.user}
-                                />
-                            )}
-                            {!isDrawing && <InfoCard />}
-                        </main>
-                    )}
-
-                    {/* Footer */}
-                    <Footer />
-
-                    {/* WinnerCard: pantalla completa sobre todo el contenido */}
-                    {winner && <WinnerCard winner={winner} onClose={cerrarGanador} />}
-                </>
-            )}
+            <PantallaDelSorteo
+                modulo={escena.modulo}
+                raizRef={escena.raizRef}
+                cifras={cifras}
+                sorteoNombre={sorteoNombre}
+                instanciaNombre={instanciaNombre}
+                countdown={countdown}
+                winner={winner}
+                showConfetti={showConfetti}
+                puedeSortear={Boolean(instanciaSorteoId)}
+                isDrawing={isDrawing}
+                isLocked={isLocked}
+                isAuthenticated={!!auth.user}
+                onDraw={handleDraw}
+                onClose={cerrarGanador}
+            />
         </GuestLayout>
     );
 }

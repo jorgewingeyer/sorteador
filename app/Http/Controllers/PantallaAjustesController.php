@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Pantalla\DisenoEnPantalla;
 use App\Actions\Pantalla\GuardarAjustesPantalla;
 use App\Actions\Sorteo\SorteoEnPantalla;
+use App\Enums\DisenoPantalla;
 use App\Http\Requests\Pantalla\UpdateAjustesRequest;
 use App\Models\AjustesPantalla;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,17 @@ class PantallaAjustesController extends Controller
                 'diseno' => DisenoEnPantalla::execute($sorteo)->value,
                 'origen' => $sorteo?->diseno ? 'sorteo' : 'general',
             ],
+        ]);
+    }
+
+    /**
+     * Muestra un diseño con un sorteo de muestra. No toca la pantalla al aire ni los sorteos.
+     */
+    public function vistaPrevia(DisenoPantalla $diseno): Response
+    {
+        return Inertia::render('welcome/vista-previa', [
+            'diseno' => $diseno->value,
+            'sonido' => AjustesPantalla::actuales()->sonido,
         ]);
     }
 

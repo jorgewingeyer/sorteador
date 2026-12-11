@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Sorteo\SorteoEnVivo;
 use App\Enums\DisenoPantalla;
 use App\Models\AjustesPantalla;
 use App\Models\User;
@@ -64,4 +65,19 @@ it('rejects an unknown design', function () {
 
 it('shares the design list only with signed-in users', function () {
     $this->get(route('home'))->assertInertia(fn (AssertableInertia $page) => $page->where('disenosPantalla', []));
+});
+
+it('opens the preview of a design only with a session', function () {
+    $this->get(route('pantalla.vista-previa', 'navidad-esferas'))->assertRedirect(route('login'));
+
+    $this->actingAs(User::factory()->create());
+    $this->get(route('pantalla.vista-previa', 'navidad-esferas'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('welcome/vista-previa')->where('diseno', 'navidad-esferas'));
+    $this->get('/pantalla/vista-previa/carnaval')->assertNotFound();
+});
+
+it('does not touch the live screen when previewing', function () {
+    $caso = crearSorteo();
+    $this->actingAs(User::factory()->create())->get(route('pantalla.vista-previa', 'navidad-regalo'))->assertOk();
+    expect(SorteoEnVivo::estado($caso->sorteo->id))->toBeNull();
 });

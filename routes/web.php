@@ -53,6 +53,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Pantalla
     Route::get('pantalla', [PantallaAjustesController::class, 'edit'])->name('pantalla.edit');
     Route::put('pantalla', [PantallaAjustesController::class, 'update'])->name('pantalla.update');
+    Route::get('pantalla/vista-previa/{diseno}', [PantallaAjustesController::class, 'vistaPrevia'])->name('pantalla.vista-previa');
 
     // Entregas
     Route::post('entregas', [\App\Http\Controllers\EntregaPremioController::class, 'store'])->name('entregas.store');

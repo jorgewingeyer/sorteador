@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import AppLayout from '@/layouts/app-layout';
-import { update } from '@/routes/pantalla';
+import { update, vistaPrevia } from '@/routes/pantalla';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
 
@@ -125,6 +125,35 @@ export default function Ajustes({ ajustes, enPantalla }: AjustesProps) {
                                     </>
                                 )}
                             </p>
+
+                            <div className="grid gap-2">
+                                <Label>Vista previa</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    Abre el diseño en una pestaña nueva con un
+                                    sorteo de muestra. No afecta la pantalla al
+                                    aire.
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    {disenosPantalla.map((diseno) => (
+                                        <Button
+                                            key={diseno.value}
+                                            variant="outline"
+                                            size="sm"
+                                            asChild
+                                        >
+                                            <a
+                                                href={vistaPrevia.url(
+                                                    diseno.value,
+                                                )}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                {diseno.label}
+                                            </a>
+                                        </Button>
+                                    ))}
+                                </div>
+                            </div>
 
                             <div className="flex items-center justify-end gap-4">
                                 {recentlySuccessful && (

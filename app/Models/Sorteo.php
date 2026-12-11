@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DisenoPantalla;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
@@ -15,11 +16,13 @@ class Sorteo extends Model
             'descripcion',
             'is_active',
             'instancias_por_sorteo',
-            'hidden_at'];
+            'hidden_at',
+            'diseno'];
 
     protected $casts = [
         'is_active' => 'boolean',
         'hidden_at' => 'datetime',
+        'diseno' => DisenoPantalla::class,
     ];
 
     public function instancias(): HasMany

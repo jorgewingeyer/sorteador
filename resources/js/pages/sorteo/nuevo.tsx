@@ -9,6 +9,7 @@ import type { BreadcrumbItem } from '@/types';
 import { Link, useForm } from '@inertiajs/react';
 import { addDays, format, parseISO } from 'date-fns';
 import { Plus, X } from 'lucide-react';
+import DisenoSelect from './components/DisenoSelect';
 import FechaPopover from './components/FechaPopover';
 
 interface InstanciaNueva {
@@ -32,9 +33,10 @@ function siguienteInstancia(instancias: InstanciaNueva[]): InstanciaNueva {
 }
 
 export default function NuevoSorteo() {
-    const { data, setData, post, processing, errors } = useForm<{ nombre: string; descripcion: string; instancias: InstanciaNueva[] }>({
+    const { data, setData, post, processing, errors } = useForm<{ nombre: string; descripcion: string; diseno: string | null; instancias: InstanciaNueva[] }>({
         nombre: '',
         descripcion: '',
+        diseno: null,
         instancias: [siguienteInstancia([])],
     });
     const errores = errors as Record<string, string | undefined>;
@@ -72,6 +74,8 @@ export default function NuevoSorteo() {
                         <Input id="descripcion" value={data.descripcion} onChange={(e) => setData('descripcion', e.target.value)} />
                         <InputError message={errors.descripcion} />
                     </div>
+
+                    <DisenoSelect id="diseno" value={data.diseno} onChange={(diseno) => setData('diseno', diseno)} error={errors.diseno} />
 
                     <section className="space-y-3">
                         <div>

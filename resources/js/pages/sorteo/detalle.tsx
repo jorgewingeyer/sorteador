@@ -312,7 +312,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
                 </div>
 
                 <SorteoFormDialog
-                    key={`${sorteo.nombre}|${sorteo.descripcion ?? ''}`}
+                    key={`${sorteo.nombre}|${sorteo.descripcion ?? ''}|${sorteo.diseno ?? ''}`}
                     sorteo={sorteo}
                     open={editando}
                     onOpenChange={setEditando}

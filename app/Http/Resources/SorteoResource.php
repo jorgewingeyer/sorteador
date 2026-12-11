@@ -23,6 +23,7 @@ class SorteoResource extends JsonResource
             'id' => $this->id,
             'nombre' => $this->nombre,
             'descripcion' => $this->descripcion,
+            'diseno' => $this->diseno?->value,
             'instancias_por_sorteo' => $this->instancias_por_sorteo,
             'is_active' => (bool) $this->is_active,
             'is_hidden' => $this->hidden_at !== null,

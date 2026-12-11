@@ -2,6 +2,7 @@
 
 use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
+use App\Enums\DisenoPantalla;
 use App\Enums\ImportStatus;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
@@ -257,3 +258,47 @@ it('requires a session', function (string $metodo, string $ruta) {
     ['get', 'sorteo.premios.edit'],
     ['put', 'sorteo.premios.update'],
 ]);
+
+it('creates a sorteo with its own screen design', function () {
+    $this->post(route('sorteo.store'), ['nombre' => 'Navidad', 'diseno' => 'navidad-esferas'])->assertSessionHasNoErrors();
+
+    expect(Sorteo::sole()->diseno)->toBe(DisenoPantalla::NavidadEsferas);
+});
+
+it('creates a sorteo that uses the general design', function () {
+    $this->post(route('sorteo.store'), ['nombre' => 'Común'])->assertSessionHasNoErrors();
+
+    expect(Sorteo::sole()->diseno)->toBeNull();
+});
+
+it('changes the design of a sorteo, keeps it when not sent and logs it', function () {
+    Log::spy();
+    $sorteo = crearSorteo()->sorteo;
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Sorteo Test', 'diseno' => 'navidad-luces'])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBe(DisenoPantalla::NavidadLuces);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Otro nombre'])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBe(DisenoPantalla::NavidadLuces);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Otro nombre', 'diseno' => null])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBeNull();
+
+    Log::shouldHaveReceived('info')->withArgs(fn (string $mensaje, array $contexto = []) => $mensaje === "Sorteo {$sorteo->id} modificado"
+        && $contexto['antes']['diseno'] === null
+        && $contexto['despues']['diseno'] === 'navidad-luces');
+});
+
+it('rejects an unknown design for a sorteo', function () {
+    $this->post(route('sorteo.store'), ['nombre' => 'Navidad', 'diseno' => 'carnaval'])
+        ->assertSessionHasErrors(['diseno' => 'Elige un diseño de la lista.']);
+    $this->patch(route('sorteo.update', crearSorteo()->sorteo), ['nombre' => 'Sorteo Test', 'diseno' => 'carnaval'])
+        ->assertSessionHasErrors(['diseno' => 'Elige un diseño de la lista.']);
+});
+
+it('sends the design with the sorteo', function () {
+    $sorteo = crearSorteo()->sorteo;
+    $sorteo->update(['diseno' => DisenoPantalla::NavidadRegalo]);
+
+    $this->get(route('sorteo.show', $sorteo))->assertInertia(fn (AssertableInertia $page) => $page->where('sorteo.diseno', 'navidad-regalo'));
+});

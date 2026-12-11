@@ -52,7 +52,6 @@ export function EscenarioFestivo({
     return (
         <div className={clases} data-theme={tema}>
             <div className="scene" ref={raizRef} />
-            <div className="vignette" />
 
             {enReposo && <Header isAuthenticated={isAuthenticated} />}
 

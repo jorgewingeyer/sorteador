@@ -11,7 +11,6 @@ import {
     cargarEscena,
     esEscena3D,
     moduloDeEscena,
-    tieneEscena,
     type DisenoId,
     type ModuloDeEscena,
 } from './catalogo';
@@ -61,10 +60,7 @@ export function useEscena(
 
     const candidato =
         diseno === 'clasico' ? null : moduloDeEscena(diseno, webgl2);
-    const modulo =
-        candidato && tieneEscena(candidato) && candidato !== fallido
-            ? candidato
-            : null;
+    const modulo = candidato !== fallido ? candidato : null;
 
     const escenaRef = useRef<Escena | null>(null);
     const fabricaRef = useRef<FabricaDeEscena | null>(null);

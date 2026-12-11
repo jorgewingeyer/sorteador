@@ -44,28 +44,23 @@ export function esEscena3D(modulo: ModuloDeEscena): boolean {
 
 /**
  * Cada escena se descarga recién cuando se usa: la pantalla no carga three.js si el diseño no lo necesita.
- * Las escenas se agregan acá a medida que existen.
  */
-const CARGADORES: Partial<
-    Record<ModuloDeEscena, () => Promise<{ default: FabricaDeEscena }>>
+const CARGADORES: Record<
+    ModuloDeEscena,
+    () => Promise<{ default: FabricaDeEscena }>
 > = {
     esferas: () => import('./esferas/esferas'),
     regalo: () => import('./regalo/regalo'),
+    'luces-3d': () => import('./luces/luces-3d'),
+    'luces-2d': () => import('./luces/luces-2d'),
 };
 
-export function tieneEscena(modulo: ModuloDeEscena): boolean {
-    return CARGADORES[modulo] !== undefined;
-}
-
-/** Sin cargador, o si la descarga falla, `null`: la pantalla muestra el Clásico. */
+/** Si la descarga falla, `null`: la pantalla muestra el Clásico. */
 export async function cargarEscena(
     modulo: ModuloDeEscena,
 ): Promise<FabricaDeEscena | null> {
-    const cargador = CARGADORES[modulo];
-    if (!cargador) return null;
-
     try {
-        return (await cargador()).default;
+        return (await CARGADORES[modulo]()).default;
     } catch (error) {
         console.error(error);
         return null;

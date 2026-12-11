@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     cargarEscena,
     esEscena3D,
@@ -34,8 +34,16 @@ describe('moduloDeEscena', () => {
     });
 });
 
+vi.mock('./luces/luces-2d', () => {
+    throw new Error('Sin conexión');
+});
+
 describe('cargarEscena', () => {
-    it('returns null for a scene that has no loader yet', async () => {
-        expect(await cargarEscena('luces-3d')).toBeNull();
+    it('returns null when the scene cannot be downloaded', async () => {
+        const consola = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect(await cargarEscena('luces-2d')).toBeNull();
+        expect(consola).toHaveBeenCalled();
+        consola.mockRestore();
     });
 });

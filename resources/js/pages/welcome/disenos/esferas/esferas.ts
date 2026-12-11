@@ -1,4 +1,5 @@
 import { animate, stagger, type JSAnimation } from 'animejs';
+import { Animador } from '../animador';
 import type { Escena, OpcionesEscena } from '../escena';
 import {
     agruparCifras,
@@ -16,9 +17,6 @@ import {
 } from '../sonido';
 import './esferas.css';
 import { duracionDeLaSalida, ritmoDeFrenado, SALIDA } from './ritmo';
-
-type Objetivos = Parameters<typeof animate>[0];
-type Parametros = Parameters<typeof animate>[1];
 
 const azar = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -87,8 +85,7 @@ class Esferas implements Escena {
     private observador: ResizeObserver | null = null;
     private vaiven: JSAnimation | null = null;
     private bus: GainNode | null = null;
-    private readonly animaciones = new Set<JSAnimation>();
-    private readonly esperas = new Set<() => void>();
+    private readonly animador = new Animador();
 
     montar(raiz: HTMLElement, { cifras }: OpcionesEscena): void {
         this.raiz = raiz;
@@ -160,7 +157,7 @@ class Esferas implements Escena {
 
         if (valor > 0) {
             const amplitud = (this.multi ? 3 : 5) + (3 - valor) * 4;
-            this.animar(elementos, {
+            this.animador.animar(elementos, {
                 rotate: [
                     { to: amplitud, duration: 220, ease: 'outQuad' },
                     { to: -amplitud * 0.6, duration: 320, ease: 'inOutQuad' },
@@ -183,11 +180,11 @@ class Esferas implements Escena {
 
         // ¡YA!: los números de adorno empiezan a girar mientras se espera el resultado
         this.esferas.forEach((esfera) => this.girar(esfera));
-        this.animar(
+        this.animador.animar(
             this.esferas.map((esfera) => esfera.tapa),
             { opacity: 0, scale: 1.6, duration: 350, ease: 'outQuad' },
         );
-        this.animar(elementos, {
+        this.animador.animar(elementos, {
             rotate: [
                 { to: 3, duration: 120 },
                 { to: -3, duration: 120 },
@@ -240,17 +237,21 @@ class Esferas implements Escena {
         const ritmo = ritmoDeFrenado(n, grupos, previo);
         await Promise.all(
             activas.map((esfera, i) =>
-                this.esperar(
-                    ritmo.inicio +
-                        i * ritmo.entreEsferas +
-                        esfera.grupo * ritmo.pausaPorGrupo,
-                ).then(() => this.frenar(esfera, cifras[i], i, ritmo.frenado)),
+                this.animador
+                    .esperar(
+                        ritmo.inicio +
+                            i * ritmo.entreEsferas +
+                            esfera.grupo * ritmo.pausaPorGrupo,
+                    )
+                    .then(() =>
+                        this.frenar(esfera, cifras[i], i, ritmo.frenado),
+                    ),
             ),
         );
         if (!this.activa) return;
 
         Sound.fade(this.bus, 150);
-        this.animar(
+        this.animador.animar(
             activas.map((esfera) => esfera.el),
             {
                 translateY: [
@@ -265,7 +266,7 @@ class Esferas implements Escena {
             },
         );
         this.festejar();
-        await this.esperar(700);
+        await this.animador.esperar(700);
     }
 
     desmontar(): void {
@@ -273,10 +274,8 @@ class Esferas implements Escena {
         cancelAnimationFrame(this.cuadro);
         this.observador?.disconnect();
         this.vaiven?.cancel();
-        this.animaciones.forEach((animacion) => animacion.cancel());
-        this.animaciones.clear();
         // Una revelación en curso termina enseguida: el flujo del sorteo nunca queda esperando
-        [...this.esperas].forEach((listo) => listo());
+        this.animador.detener();
         Sound.fade(this.bus, 100);
         this.bus = null;
         this.raiz.replaceChildren();
@@ -295,13 +294,13 @@ class Esferas implements Escena {
         );
 
         lineasVacias.forEach((linea) =>
-            this.animar(linea.el, {
+            this.animador.animar(linea.el, {
                 opacity: 0,
                 duration: salida.vuelo,
                 ease: 'outQuad',
             }),
         );
-        await this.jugar(
+        await this.animador.jugar(
             sobrantes.map((esfera) => esfera.el),
             {
                 translateY: -this.raiz.clientHeight * 0.6,
@@ -327,13 +326,13 @@ class Esferas implements Escena {
         this.acomodar();
         activas.forEach((esfera, i) => {
             const dx = antes[i] - esfera.el.getBoundingClientRect().left;
-            this.animar(esfera.el, {
+            this.animador.animar(esfera.el, {
                 translateX: { from: dx, to: 0 },
                 duration: 550,
                 ease: 'outCubic',
             });
         });
-        await this.esperar(salida.reacomodo);
+        await this.animador.esperar(salida.reacomodo);
     }
 
     /** Letras o más de 18 cifras: las esferas frenan en su copo de nieve y el número sale entero en un recuadro. */
@@ -343,7 +342,7 @@ class Esferas implements Escena {
             esfera.el.classList.remove('spinning');
         });
         Sound.fade(this.bus, 150);
-        this.animar(
+        this.animador.animar(
             this.esferas.map((esfera) => esfera.tapa),
             { opacity: 1, scale: 1, duration: 350, ease: 'outQuad' },
         );
@@ -369,7 +368,7 @@ class Esferas implements Escena {
         posicion.appendChild(caja);
         this.raiz.appendChild(posicion);
 
-        await this.jugar(caja, {
+        await this.animador.jugar(caja, {
             opacity: { from: 0, to: 1 },
             scale: { from: 0.6, to: 1 },
             duration: 600,
@@ -378,7 +377,7 @@ class Esferas implements Escena {
         if (!this.activa) return;
 
         this.festejar();
-        await this.esperar(700);
+        await this.animador.esperar(700);
     }
 
     private agregarLinea(): Linea {
@@ -468,40 +467,44 @@ class Esferas implements Escena {
             frenado * 0.6,
         );
 
-        return this.jugar(esfera, {
-            pos: destino,
-            duration: frenado,
-            ease: 'outBack(1.1)',
-            onUpdate: () => this.dibujar(esfera),
-        }).then(() => {
-            clearTimeout(quitarGiro);
-            if (!this.activa) return;
+        return this.animador
+            .jugar(esfera, {
+                pos: destino,
+                duration: frenado,
+                ease: 'outBack(1.1)',
+                onUpdate: () => this.dibujar(esfera),
+            })
+            .then(() => {
+                clearTimeout(quitarGiro);
+                if (!this.activa) return;
 
-            esfera.pos = destino;
-            esfera.el.classList.remove('spinning');
-            this.dibujar(esfera);
-            this.animar(esfera.bola, {
-                filter: [
-                    { to: 'brightness(1.9)', duration: 110 },
-                    { to: 'brightness(1)', duration: 600 },
-                ],
+                esfera.pos = destino;
+                esfera.el.classList.remove('spinning');
+                this.dibujar(esfera);
+                this.animador.animar(esfera.bola, {
+                    filter: [
+                        { to: 'brightness(1.9)', duration: 110 },
+                        { to: 'brightness(1)', duration: 600 },
+                    ],
+                });
+                this.animador.animar(esfera.el, {
+                    rotate: [
+                        { to: 4, duration: 150 },
+                        { to: 0, duration: 500, ease: 'outElastic(1, .4)' },
+                    ],
+                });
+                this.destello(esfera);
+                sfx((t) =>
+                    bell(
+                        [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093][
+                            indice % 6
+                        ],
+                        t,
+                        0.14,
+                        1.2,
+                    ),
+                );
             });
-            this.animar(esfera.el, {
-                rotate: [
-                    { to: 4, duration: 150 },
-                    { to: 0, duration: 500, ease: 'outElastic(1, .4)' },
-                ],
-            });
-            this.destello(esfera);
-            sfx((t) =>
-                bell(
-                    [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093][indice % 6],
-                    t,
-                    0.14,
-                    1.2,
-                ),
-            );
-        });
     }
 
     private destello(esfera: Esfera): void {
@@ -518,7 +521,7 @@ class Esferas implements Escena {
             this.efectos.appendChild(chispa);
             const angulo = azar(0, Math.PI * 2);
             const distancia = azar(0.45, 0.95) * bola.width;
-            this.animar(chispa, {
+            this.animador.animar(chispa, {
                 translateX: Math.cos(angulo) * distancia,
                 translateY: Math.sin(angulo) * distancia,
                 rotate: azar(-180, 180),
@@ -550,7 +553,7 @@ class Esferas implements Escena {
             papel.style.top = '-4%';
             papel.style.background = colores[k % colores.length];
             this.efectos.appendChild(papel);
-            this.animar(papel, {
+            this.animador.animar(papel, {
                 translateY: alto * 1.12,
                 translateX: azar(-0.08, 0.08) * ancho,
                 rotate: azar(360, 1080),
@@ -640,53 +643,6 @@ class Esferas implements Escena {
 
             return `<i style="left:${x}px;top:${y}px;--lc:${colores[i % 3]};--d:${azar(0.8, 1.8).toFixed(2)}s;--delay:${azar(0, 1.5).toFixed(2)}s"></i>`;
         }).join('');
-    }
-
-    /** Anima y recuerda la animación para cancelarla al desmontar. */
-    private animar(objetivos: Objetivos, parametros: Parametros): JSAnimation {
-        const alTerminar = parametros.onComplete;
-        const animacion: JSAnimation = animate(objetivos, {
-            ...parametros,
-            onComplete: (self: JSAnimation) => {
-                this.animaciones.delete(animacion);
-                alTerminar?.(self);
-            },
-        });
-        this.animaciones.add(animacion);
-
-        return animacion;
-    }
-
-    /** Resuelve al terminar la animación, o enseguida si la escena se desmonta. */
-    private jugar(objetivos: Objetivos, parametros: Parametros): Promise<void> {
-        return new Promise((resolve) => {
-            const listo = () => {
-                this.esperas.delete(listo);
-                resolve();
-            };
-            this.esperas.add(listo);
-            const alTerminar = parametros.onComplete;
-            this.animar(objetivos, {
-                ...parametros,
-                onComplete: (self: JSAnimation) => {
-                    alTerminar?.(self);
-                    listo();
-                },
-            });
-        });
-    }
-
-    /** Espera, o termina enseguida si la escena se desmonta. */
-    private esperar(ms: number): Promise<void> {
-        return new Promise((resolve) => {
-            const temporizador = window.setTimeout(() => listo(), ms);
-            const listo = () => {
-                clearTimeout(temporizador);
-                this.esperas.delete(listo);
-                resolve();
-            };
-            this.esperas.add(listo);
-        });
     }
 }
 

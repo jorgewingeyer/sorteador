@@ -50,6 +50,7 @@ const CARGADORES: Partial<
     Record<ModuloDeEscena, () => Promise<{ default: FabricaDeEscena }>>
 > = {
     esferas: () => import('./esferas/esferas'),
+    regalo: () => import('./regalo/regalo'),
 };
 
 export function tieneEscena(modulo: ModuloDeEscena): boolean {

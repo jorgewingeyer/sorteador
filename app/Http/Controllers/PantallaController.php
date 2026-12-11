@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Pantalla\DisenoEnPantalla;
 use App\Actions\Sorteo\SorteoEnPantalla;
 use App\Actions\Sorteo\SorteoEnVivo;
+use App\Models\AjustesPantalla;
 use Illuminate\Http\JsonResponse;
 
 class PantallaController extends Controller
@@ -19,6 +21,10 @@ class PantallaController extends Controller
             'sorteo' => $sorteo?->only(['id', 'nombre']),
             'instancia' => $instancia?->only(['id', 'nombre']),
             'en_vivo' => $sorteo ? SorteoEnVivo::estado($sorteo->id) : null,
+            'pantalla' => [
+                'diseno' => DisenoEnPantalla::execute($sorteo)->value,
+                'sonido' => AjustesPantalla::actuales()->sonido,
+            ],
         ]);
     }
 }

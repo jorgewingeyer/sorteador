@@ -1,3 +1,5 @@
+import type { FabricaDeEscena } from './escena';
+
 /** Diseños de la pantalla. Deben coincidir con `App\Enums\DisenoPantalla`. */
 export const DISENOS = [
     'clasico',
@@ -38,4 +40,31 @@ export function temaDe(modulo: ModuloDeEscena): Tema {
 
 export function esEscena3D(modulo: ModuloDeEscena): boolean {
     return modulo === 'regalo' || modulo === 'luces-3d';
+}
+
+/**
+ * Cada escena se descarga recién cuando se usa: la pantalla no carga three.js si el diseño no lo necesita.
+ * Las escenas se agregan acá a medida que existen.
+ */
+const CARGADORES: Partial<
+    Record<ModuloDeEscena, () => Promise<{ default: FabricaDeEscena }>>
+> = {};
+
+export function tieneEscena(modulo: ModuloDeEscena): boolean {
+    return CARGADORES[modulo] !== undefined;
+}
+
+/** Sin cargador, o si la descarga falla, `null`: la pantalla muestra el Clásico. */
+export async function cargarEscena(
+    modulo: ModuloDeEscena,
+): Promise<FabricaDeEscena | null> {
+    const cargador = CARGADORES[modulo];
+    if (!cargador) return null;
+
+    try {
+        return (await cargador()).default;
+    } catch (error) {
+        console.error(error);
+        return null;
+    }
 }

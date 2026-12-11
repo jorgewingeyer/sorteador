@@ -19,3 +19,10 @@ export function soportaWebGL2(): boolean {
         return false;
     }
 }
+
+let webgl2Detectado: boolean | null = null;
+
+/** Igual que `soportaWebGL2`, pero se mide una sola vez por página. */
+export function webgl2Disponible(): boolean {
+    return (webgl2Detectado ??= soportaWebGL2());
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    cargarEscena,
     esEscena3D,
     moduloDeEscena,
     normalizarDiseno,
@@ -30,5 +31,11 @@ describe('moduloDeEscena', () => {
         expect(temaDe('luces-2d')).toBe('luces');
         expect(esEscena3D('regalo')).toBe(true);
         expect(esEscena3D('luces-2d')).toBe(false);
+    });
+});
+
+describe('cargarEscena', () => {
+    it('returns null for a scene that has no loader yet', async () => {
+        expect(await cargarEscena('esferas')).toBeNull();
     });
 });

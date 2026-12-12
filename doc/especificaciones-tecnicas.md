@@ -295,7 +295,7 @@ El diseño de la pantalla se elige en el panel: uno general y, en forma optativa
 | Cartones que no se dibujan cifra por cifra | Las animaciones que dibujan cifra por cifra admiten de 1 a 18 cifras. Cualquier otro cartón, por ejemplo uno con letras, se muestra como texto completo, sin reemplazar ningún carácter |
 | Cambio de diseño | Se aplica entre sorteos. Si llega durante un sorteo o con un ganador en pantalla, se aplica al cerrar el ganador o al comenzar el sorteo siguiente. Lo mismo vale cuando cambia la cantidad de cifras de los cartones |
 | Equipo sin WebGL 2 | Los diseños en tres dimensiones se reemplazan por su versión en dos dimensiones o, si no la tienen, por el diseño Clásico |
-| Falla de un diseño | Si un diseño no se puede cargar, falla durante la animación o no muestra el resultado dentro de los 6 segundos de recibido, la pantalla usa el diseño Clásico |
+| Falla de un diseño | Si un diseño no se puede cargar, falla durante la animación o no muestra el resultado dentro de los 6 segundos de recibido, la pantalla usa el diseño Clásico. Lo mismo ocurre si el navegador pierde el acceso a la placa de video, en cualquier momento, también con el ganador en pantalla |
 
 Cada cambio de los ajustes de la pantalla queda en el registro de la aplicación con el usuario y los valores anterior y nuevo. El cambio del diseño de un sorteo queda en el registro de modificaciones del sorteo.
 

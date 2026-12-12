@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Animador } from './animador';
 import type { Escena, OpcionesEscena } from './escena';
 import './escena3d.css';
+import { cuadroSeguro } from './falla';
 import { densidadDeDibujo } from './rendimiento';
 import { Sound, type BucleDeRuido } from './sonido';
 import { esperarTipografia } from './tipografia';
@@ -120,9 +121,13 @@ export abstract class Escena3D implements Escena {
         this.observador.observe(raiz);
         this.redimensionar();
         this.ultimoCuadro = performance.now();
+        // Si un cuadro falla, el número no se vería: la pantalla pasa al Clásico
+        const cuadro = cuadroSeguro(
+            () => this.dibujarCuadro(),
+            (error) => opciones.alFallar?.(error),
+        );
         const avanzar = () => {
-            this.cuadro = requestAnimationFrame(avanzar);
-            this.dibujarCuadro();
+            if (cuadro()) this.cuadro = requestAnimationFrame(avanzar);
         };
         avanzar();
     }

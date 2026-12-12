@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Escena } from './escena';
-import { avisoDeFalla } from './falla';
+import { avisoDeFalla, cuadroSeguro } from './falla';
 
 describe('avisoDeFalla', () => {
     it('hands the screen over when the mounted scene fails', () => {
@@ -34,5 +34,32 @@ describe('avisoDeFalla', () => {
         avisar(new Error('dos'));
 
         expect(fallar).toHaveBeenCalledOnce();
+    });
+});
+
+describe('cuadroSeguro', () => {
+    it('keeps drawing while the frames succeed', () => {
+        const dibujar = vi.fn();
+        const alFallar = vi.fn();
+        const cuadro = cuadroSeguro(dibujar, alFallar);
+
+        expect(cuadro()).toBe(true);
+        expect(cuadro()).toBe(true);
+        expect(dibujar).toHaveBeenCalledTimes(2);
+        expect(alFallar).not.toHaveBeenCalled();
+    });
+
+    it('stops drawing and hands the screen over when a frame throws', () => {
+        const error = new Error('cuadro');
+        const dibujar = vi.fn(() => {
+            throw error;
+        });
+        const alFallar = vi.fn();
+        const cuadro = cuadroSeguro(dibujar, alFallar);
+
+        expect(cuadro()).toBe(false);
+        expect(cuadro()).toBe(false);
+        expect(dibujar).toHaveBeenCalledOnce();
+        expect(alFallar).toHaveBeenCalledExactlyOnceWith(error);
     });
 });

@@ -14,18 +14,46 @@ export interface Ticket {
     glowRest: THREE.Vector3;
 }
 
+const FONT_PX = 230;
+const FRANJA = 200;
+/** Al menos este ancho, para que el número se lea nítido. */
+const ANCHO_MINIMO = 1500;
+/** Topes para un código muy largo; un número de hasta 18 cifras queda por debajo. */
+const ANCHO_MAXIMO = 6000;
+const ALTO_MAXIMO = 1250;
+
 /**
- * Ticket nacarado con franja de color, esquinas redondeadas y muescas en la línea del doblez.
- * El lienzo mide al menos 1500 px de ancho para que el número se lea nítido.
+ * Medidas del lienzo del ticket en píxeles, y cuánto se achica la letra para que un código muy
+ * largo entre sin que el lienzo crezca sin límite.
  */
-export function armarTicket(renglones: string[]): Ticket {
-    const fontPx = 230;
-    const { maxW, lineH } = layoutText(renglones, fontPx);
-    const w = Math.round(Math.max(maxW + 420, 1500));
-    const franja = 200;
+export function medidasDelTicket(
+    anchoDelTexto: number,
+    altoDeRenglon: number,
+    renglones: number,
+): { w: number; h: number; escala: number } {
+    const escala = Math.min(1, (ANCHO_MAXIMO - 420) / anchoDelTexto);
+    const w = Math.ceil(Math.max(anchoDelTexto * escala + 420, ANCHO_MINIMO));
     const h = Math.round(
-        Math.max(franja + 300 + lineH * renglones.length, w * 0.52),
+        Math.max(
+            FRANJA + 300 + altoDeRenglon * escala * renglones,
+            Math.min(w * 0.52, ALTO_MAXIMO),
+        ),
     );
+
+    return { w, h, escala };
+}
+
+/** Ticket nacarado con franja de color, esquinas redondeadas y muescas en la línea del doblez. */
+export function armarTicket(renglones: string[]): Ticket {
+    const texto = layoutText(renglones, FONT_PX);
+    const { w, h, escala } = medidasDelTicket(
+        texto.maxW,
+        texto.lineH,
+        renglones.length,
+    );
+    const fontPx = FONT_PX * escala;
+    const lineH = texto.lineH * escala;
+    const franja = FRANJA;
     const silueta = (ctx: CanvasRenderingContext2D) => {
         ctx.beginPath();
         ctx.roundRect(0, 0, w, h, 70);

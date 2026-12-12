@@ -18,3 +18,29 @@ export function avisoDeFalla(
         fallar(error);
     };
 }
+
+/**
+ * Cuadro de una escena que no se congela en silencio: si el dibujo falla, avisa una sola vez y
+ * deja de dibujar, para que la pantalla pase al Clásico con el número a la vista.
+ */
+export function cuadroSeguro(
+    dibujar: () => void,
+    alFallar: (error: unknown) => void,
+): () => boolean {
+    let fallido = false;
+
+    return () => {
+        if (fallido) return false;
+
+        try {
+            dibujar();
+
+            return true;
+        } catch (error) {
+            fallido = true;
+            alFallar(error);
+
+            return false;
+        }
+    };
+}

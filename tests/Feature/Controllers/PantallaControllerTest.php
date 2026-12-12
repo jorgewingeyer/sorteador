@@ -42,7 +42,7 @@ beforeEach(function () {
 it('tells any screen what is being drawn, without login or session', function () {
     pantalla()
         ->assertJson([
-            'sorteo' => ['id' => $this->caso->sorteo->id, 'nombre' => 'Sorteo Test'],
+            'sorteo' => ['id' => $this->caso->sorteo->id, 'nombre' => 'Sorteo Test', 'modalidad' => 'padron'],
             'instancia' => ['id' => $this->instancia->id, 'nombre' => 'Instancia 1'],
             'en_vivo' => null,
         ])
@@ -218,4 +218,10 @@ it('shows the point of sale and no personal data for a ticket winner', function 
         ->and($ganador['modalidad'])->toBe('poceada')
         ->and($ganador['punto_venta'])->toBe('Zona 1 · Agencia 002 · Subagencia 04')
         ->and(array_keys($ganador))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta']);
+});
+
+it('tells the screens the modalidad of the active sorteo', function () {
+    $sorteo = sorteoPoceada();
+
+    pantalla()->assertJsonPath('sorteo.modalidad', 'poceada')->assertJsonPath('sorteo.id', $sorteo->id);
 });

@@ -108,3 +108,13 @@ it('gives the page the date in the format of the form', function () {
             ->where('instancia.fecha_ejecucion', '24/12/2026 21:30')
             ->where('instancia.fecha_ejecucion_input', '2026-12-24T21:30'));
 });
+
+it('gives the panel the point of sale of a ticket winner and no personal data', function () {
+    $ganador = ganadorPoceada();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('instancias.show', $ganador->instancia_sorteo_id))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('ganadores.0.ticket_poceada.punto_venta', 'Zona 1 · Agencia 002 · Subagencia 04')
+            ->where('ganadores.0.inscripto', null));
+});

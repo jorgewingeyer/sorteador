@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { GanadorDeInstancia } from '@/types/sorteo';
 import { agruparCifras } from '../../welcome/disenos/numeros';
-import { fechaDeVenta, puntoDeVenta } from '../utils/ticket-poceada';
+import { fechaDeVenta } from '../utils/ticket-poceada';
 
 interface GanadoresListProps {
     ganadores: GanadorDeInstancia[];
@@ -53,7 +53,7 @@ export default function GanadoresList({ ganadores, onEntregar, onVerEntrega }: G
                                         Ticket {agruparCifras(ganador.carton_number).join(' ')}
                                     </span>
                                     <div className="order-3 col-span-2 min-w-0 lg:order-none lg:col-span-1">
-                                        <div className="font-semibold break-words">{puntoDeVenta(ganador.ticket_poceada)}</div>
+                                        <div className="font-semibold break-words">{ganador.ticket_poceada.punto_venta}</div>
                                         <div className="text-sm text-muted-foreground">
                                             Vendido el {fechaDeVenta(ganador.ticket_poceada.vendido_en)}
                                         </div>

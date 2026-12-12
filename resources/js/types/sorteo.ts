@@ -86,6 +86,8 @@ export interface TicketPoceada {
   terminal: string
   vendido_en: string
   importe_centavos: number
+  /** Ya formateado por el servidor, igual que en la pantalla. */
+  punto_venta: string
 }
 
 export interface GanadorDeInstancia {

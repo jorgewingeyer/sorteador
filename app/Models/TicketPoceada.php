@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -29,6 +30,13 @@ class TicketPoceada extends Model
         'linea',
     ];
 
+    /**
+     * El punto de venta viaja con el ticket para que la pantalla y el panel lo muestren igual.
+     *
+     * @var list<string>
+     */
+    protected $appends = ['punto_venta'];
+
     protected $casts = [
         'fecha_venta' => 'date',
         'vendido_en' => 'datetime',
@@ -55,6 +63,11 @@ class TicketPoceada extends Model
     public function importLog(): BelongsTo
     {
         return $this->belongsTo(ImportLog::class);
+    }
+
+    protected function puntoVenta(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->puntoDeVenta());
     }
 
     /**

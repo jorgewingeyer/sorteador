@@ -31,3 +31,11 @@ it('prepares 18 digits for a Poceada sorteo without looking at the list', functi
 
     $this->get(route('home'))->assertInertia(fn (AssertableInertia $page) => $page->where('cifras', 18));
 });
+
+it('gives the home page the modalidad of the sorteo', function () {
+    $this->get(route('home'))->assertInertia(fn (AssertableInertia $page) => $page->where('modalidad', 'padron'));
+
+    sorteoPoceada();
+
+    $this->get(route('home'))->assertInertia(fn (AssertableInertia $page) => $page->where('modalidad', 'poceada'));
+});

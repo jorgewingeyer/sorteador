@@ -10,6 +10,7 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import { InfoCard } from './InfoCard';
 import { LotteryTitle } from './LotteryTitle';
+import type { Modalidad } from '../utils/textos-modalidad';
 import { WinnerCard } from './WinnerCard';
 
 interface PantallaDelSorteoProps {
@@ -17,6 +18,7 @@ interface PantallaDelSorteoProps {
     modulo: ModuloDeEscena | null;
     raizRef: RefObject<HTMLDivElement | null>;
     sorteoNombre?: string | null;
+    modalidad?: Modalidad;
     instanciaNombre?: string | null;
     countdown: number | null;
     winner: WinnerResult | null;
@@ -34,6 +36,7 @@ export function PantallaDelSorteo({
     modulo,
     raizRef,
     sorteoNombre,
+    modalidad,
     instanciaNombre,
     countdown,
     winner,
@@ -90,7 +93,7 @@ export function PantallaDelSorteo({
                             isAuthenticated={isAuthenticated}
                         />
                     )}
-                    {!isDrawing && <InfoCard />}
+                    {!isDrawing && <InfoCard modalidad={modalidad} />}
                 </main>
             )}
 

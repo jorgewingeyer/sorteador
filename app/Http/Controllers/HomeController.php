@@ -21,6 +21,7 @@ class HomeController extends Controller
             'instanciaNombre' => $instancia ? $instancia->nombre : null,
             'diseno' => DisenoEnPantalla::execute($sorteo)->value,
             'sonido' => AjustesPantalla::actuales()->sonido,
+            'modalidad' => $sorteo?->modalidad->value ?? 'padron',
             'cifras' => CifrasDelCarton::execute($sorteo, $instancia),
         ]);
     }

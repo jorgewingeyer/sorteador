@@ -104,7 +104,13 @@ export function EscenarioFestivo({
                 <div className="win" aria-live="polite">
                     <div className="win-label">
                         {textosDelGanador(winner.modalidad).titulo}
-                        <span className="sr-only"> {winner.carton_number}</span>
+                        <span className="sr-only">
+                            {' '}
+                            {winner.carton_number}
+                            {winner.punto_venta
+                                ? `, ${winner.punto_venta}`
+                                : ''}
+                        </span>
                     </div>
                     <div className="win-prize">
                         <span>
@@ -114,7 +120,9 @@ export function EscenarioFestivo({
                     </div>
                     <div className="win-date">
                         <span>
-                            {winner.punto_venta ? `${winner.punto_venta} · ` : ''}
+                            {winner.punto_venta
+                                ? `${winner.punto_venta} · `
+                                : ''}
                             {new Date(winner.timestamp).toLocaleDateString(
                                 'es-AR',
                                 {
@@ -125,14 +133,16 @@ export function EscenarioFestivo({
                             )}
                         </span>
                     </div>
-                    {winner.total_ganadores > 1 && winner.modalidad !== 'poceada' && (
-                        <div className="win-shared">
-                            <span>
-                                {winner.total_ganadores} personas comparten este{' '}
-                                {textosDelGanador(winner.modalidad).palabra}
-                            </span>
-                        </div>
-                    )}
+                    {winner.total_ganadores > 1 &&
+                        winner.modalidad !== 'poceada' && (
+                            <div className="win-shared">
+                                <span>
+                                    {winner.total_ganadores} personas comparten
+                                    este{' '}
+                                    {textosDelGanador(winner.modalidad).palabra}
+                                </span>
+                            </div>
+                        )}
                 </div>
             )}
 

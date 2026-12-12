@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useForm } from "@inertiajs/react"
 import { Loader2 } from "lucide-react"
 import entregas from "@/routes/entregas"
+import type { TicketPoceada } from "@/types/sorteo"
 
 interface EntregaPremioModalProps {
   open: boolean
@@ -16,7 +17,7 @@ interface EntregaPremioModalProps {
       full_name: string
       dni: string
     }
-    ticket_poceada?: unknown
+    ticket_poceada?: TicketPoceada | null
   }
 }
 
@@ -74,7 +75,7 @@ export default function EntregaPremioModal({ open, onOpenChange, ganador }: Entr
             </div>
           )}
           <div className="grid gap-2">
-            <Label htmlFor="nombre_receptor">Nombre quien retira</Label>
+            <Label htmlFor="nombre_receptor">Nombre quien retira{esTicket && " *"}</Label>
             <Input
               id="nombre_receptor"
               required={esTicket}
@@ -86,7 +87,7 @@ export default function EntregaPremioModal({ open, onOpenChange, ganador }: Entr
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="dni_receptor">DNI quien retira</Label>
+            <Label htmlFor="dni_receptor">DNI quien retira{esTicket && " *"}</Label>
             <Input
               id="dni_receptor"
               required={esTicket}

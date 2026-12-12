@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     agruparCifras,
     esAnimablePorCifra,
+    renglonesDelNumero,
     repartirEnRenglones,
 } from './numeros';
 
@@ -62,5 +63,42 @@ describe('esAnimablePorCifra', () => {
     it('rejects empty, lettered or longer numbers', () => {
         for (const carton of ['', '12A', '4821309573160284531', 'AB-4821'])
             expect(esAnimablePorCifra(carton)).toBe(false);
+    });
+});
+
+describe('renglonesDelNumero', () => {
+    it('keeps up to 7 digits whole, leading zeros included', () => {
+        expect(renglonesDelNumero('0', 3)).toEqual(['0']);
+        expect(renglonesDelNumero('0048213', 3)).toEqual(['0048213']);
+    });
+
+    it('puts up to three groups on one line', () => {
+        expect(renglonesDelNumero('48213095', 3)).toEqual(['482 130 95']);
+    });
+
+    it('splits 18 digits into two lines of three groups', () => {
+        expect(renglonesDelNumero('000130957316028453', 3)).toEqual([
+            '000 130 957',
+            '316 028 453',
+        ]);
+    });
+
+    it('keeps 18 digits on one line when six groups fit', () => {
+        expect(renglonesDelNumero('482130957316028453', 6)).toEqual([
+            '482 130 957 316 028 453',
+        ]);
+    });
+
+    it('shows letters and symbols whole', () => {
+        expect(renglonesDelNumero('AB-1234567890', 3)).toEqual([
+            'AB-1234567890',
+        ]);
+    });
+
+    it('splits more groups than fit evenly', () => {
+        expect(renglonesDelNumero('1234567890123456789', 6)).toEqual([
+            '123 456 789 012',
+            '345 678 9',
+        ]);
     });
 });

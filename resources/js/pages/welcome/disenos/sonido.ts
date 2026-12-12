@@ -285,9 +285,9 @@ export function pop(t: number): void {
     osc.stop(t + 0.2);
 }
 
-export function thunk(t: number): void {
-    noiseHit(t, { freq: 260, q: 0.7, vol: 0.35, decay: 0.09, type: 'lowpass' });
-    tone(95, t, { vol: 0.25, decay: 0.18 });
+export function thunk(t: number, vol = 0.35): void {
+    noiseHit(t, { freq: 260, q: 0.7, vol, decay: 0.09, type: 'lowpass' });
+    tone(95, t, { vol: (vol / 0.35) * 0.25, decay: 0.18 });
 }
 
 export function sparkles(t: number, count = 14): void {
@@ -326,4 +326,163 @@ export function jingleMelody(t: number, beat = 0.3): void {
     });
     chord([261.63, 329.63, 392], t, 0.04);
     chord([261.63, 329.63, 392, 523.25], t + 12 * beat, 0.05);
+}
+
+/** Un ruido continuo (viento, aire, matraca) que la escena regula y detiene. */
+export interface BucleDeRuido {
+    set(vol: number, freq?: number): void;
+    stop(): void;
+}
+
+interface OpcionesBucle {
+    type?: BiquadFilterType;
+    freq?: number;
+    q?: number;
+}
+
+/** Ruido continuo filtrado. `null` si todavía no hay sonido habilitado en la página. */
+export function noiseLoop(
+    { type = 'bandpass', freq = 800, q = 0.7 }: OpcionesBucle = {},
+    dest?: AudioNode | null,
+): BucleDeRuido | null {
+    if (!Sound.ctx || !Sound.master) return null;
+
+    const src = ctx().createBufferSource();
+    src.buffer = ruido();
+    src.loop = true;
+    const filter = ctx().createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    const gain = ctx().createGain();
+    gain.gain.value = 0;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(destino(dest));
+    src.start();
+    let detenido = false;
+
+    return {
+        set(vol, f) {
+            if (detenido) return;
+            const ahora = ctx().currentTime;
+            gain.gain.setTargetAtTime(vol, ahora, 0.12);
+            if (f) filter.frequency.setTargetAtTime(f, ahora, 0.15);
+        },
+        stop() {
+            if (detenido) return;
+            detenido = true;
+            const ahora = ctx().currentTime;
+            gain.gain.setTargetAtTime(0, ahora, 0.08);
+            src.stop(ahora + 0.6);
+            setTimeout(() => gain.disconnect(), 900);
+        },
+    };
+}
+
+/** Fanfarria corta de cuatro notas y un acorde, para la revelación. */
+export function fanfare(
+    t: number,
+    root = 523.25,
+    vol = 0.12,
+    dest?: AudioNode | null,
+): void {
+    const notas = [1, 1.26, 1.498, 2];
+    notas.forEach((m, i) =>
+        tone(root * m, t + i * 0.085, {
+            vol,
+            decay: 0.45,
+            type: 'triangle',
+            dest,
+        }),
+    );
+    notas.forEach((m) =>
+        tone(root * m, t + 0.36, {
+            vol: vol * 0.7,
+            decay: 1.8,
+            type: 'triangle',
+            dest,
+        }),
+    );
+    sparkles(t + 0.36, 12);
+}
+
+/** Golpe seco de madera contra madera. */
+export function clack(t: number, vol = 0.12, dest?: AudioNode | null): void {
+    noiseHit(t, { freq: azar(1800, 2600), q: 4, vol, decay: 0.04, dest });
+    tone(azar(900, 1300), t, {
+        vol: vol * 0.35,
+        decay: 0.05,
+        type: 'triangle',
+        dest,
+    });
+}
+
+/** Tic de reloj. */
+export function tick(t: number, high = true, dest?: AudioNode | null): void {
+    noiseHit(t, {
+        freq: high ? 3800 : 2600,
+        q: 6,
+        vol: 0.2,
+        decay: 0.035,
+        dest,
+    });
+}
+
+/** Campanada grave de la torre. */
+export function dong(t: number, vol = 0.3, dest?: AudioNode | null): void {
+    bell(196, t, vol, 3.2, dest);
+    bell(392, t, vol * 0.4, 2.2, dest);
+}
+
+/** Estruendo de un fuego artificial. */
+export function boom(t: number, vol = 0.5, dest?: AudioNode | null): void {
+    noiseHit(t, { freq: 180, q: 0.5, vol, decay: 0.9, type: 'lowpass', dest });
+    const osc = ctx().createOscillator();
+    osc.frequency.setValueAtTime(110, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.6);
+    const gain = ctx().createGain();
+    gain.gain.setValueAtTime(vol * 0.7, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+    osc.connect(gain);
+    gain.connect(destino(dest));
+    osc.start(t);
+    osc.stop(t + 0.85);
+}
+
+/** Chisporroteo de las chispas que caen. */
+export function crackle(
+    t: number,
+    count = 18,
+    vol = 0.08,
+    dest?: AudioNode | null,
+): void {
+    for (let i = 0; i < count; i++)
+        noiseHit(t + azar(0, 0.7), {
+            freq: azar(2500, 6000),
+            q: 3,
+            vol: vol * azar(0.5, 1),
+            decay: 0.03,
+            dest,
+        });
+}
+
+/** Silbido de un cohete que sube. */
+export function whistle(
+    t: number,
+    duration = 0.7,
+    vol = 0.06,
+    dest?: AudioNode | null,
+): void {
+    const osc = ctx().createOscillator();
+    osc.frequency.setValueAtTime(900, t);
+    osc.frequency.exponentialRampToValueAtTime(2600, t + duration);
+    const gain = ctx().createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(vol, t + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(destino(dest));
+    osc.start(t);
+    osc.stop(t + duration + 0.05);
 }

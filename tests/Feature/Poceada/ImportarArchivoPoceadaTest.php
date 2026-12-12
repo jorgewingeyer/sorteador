@@ -8,6 +8,7 @@ use App\Models\Sorteo;
 use App\Models\TicketPoceada;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -113,9 +114,10 @@ it('splits large files in blocks of 10,000 lines', function () {
     expect(ImportarArchivoPoceada::LINEAS_POR_BLOQUE)->toBe(10000)
         ->and($bloques->map(fn (ProcesarBloquePoceada $bloque): array => [
             $bloque->importLogId, $bloque->numero, $bloque->offset, $bloque->primeraLinea, $bloque->lineas, $bloque->afterCommit,
+            $bloque->tries, $bloque->backoff,
         ])->all())->toBe([
-            [$import->id, 1, 0, 1, 10000, true],
-            [$import->id, 2, 10000 * 114, 10001, 1, true],
+            [$import->id, 1, 0, 1, 10000, true, 3, [5, 30]],
+            [$import->id, 2, 10000 * 114, 10001, 1, true, 3, [5, 30]],
         ]);
 
     $bloques[1]->handle();
@@ -240,17 +242,83 @@ it('rejects the same file twice unless the first was discarded', function () {
         ->and(ImportLog::query()->where('sorteo_id', $sorteo->id)->count())->toBe(2);
 });
 
-it('accepts again a file whose import failed', function () {
+it('removes the tickets of a failed import so the same file can be loaded again', function () {
+    Queue::fake();
     $sorteo = sorteoPoceada();
-    $lineas = [lineaPoceada()];
+    cargaPoceada($sorteo, ['2026-12-20' => ['999999999999999999']]);
+    $lineas = lineasConTicketsCorrelativos(1, 10001);
     $primera = ImportarArchivoPoceada::execute(archivoPoceada($lineas), $sorteo);
-    $primera->tickets()->delete();
-    $primera->refresh()->update(['status' => ImportStatus::Fallida]);
+    [$bloque1, $bloque2] = Queue::pushed(ProcesarBloquePoceada::class)->all();
+
+    $bloque1->handle();
+
+    expect($primera->tickets()->count())->toBe(10000);
+
+    Storage::disk('local')->delete($primera->archivo);
+
+    try {
+        $bloque2->handle();
+        $falla = null;
+    } catch (RuntimeException $e) {
+        $falla = $e;
+    }
+
+    expect($falla?->getMessage())->toBe('No se pudo abrir el archivo de la carga.');
+
+    $bloque2->failed($falla);
+
+    $primera->refresh();
+    expect($primera->status)->toBe(ImportStatus::Fallida)
+        ->and($primera->tickets()->count())->toBe(0)
+        ->and($primera->error_log)->toBe([['type' => 'exception', 'line' => 0, 'error' => 'No se pudo abrir el archivo de la carga.']])
+        ->and(TicketPoceada::query()->where('id_ticket', '999999999999999999')->exists())->toBeTrue();
 
     $segunda = ImportarArchivoPoceada::execute(archivoPoceada($lineas), $sorteo);
+    Queue::pushed(ProcesarBloquePoceada::class, fn (ProcesarBloquePoceada $bloque): bool => $bloque->importLogId === $segunda->id)
+        ->each->handle();
 
-    expect($segunda->refresh()->status)->toBe(ImportStatus::PorConfirmar)
-        ->and($segunda->imported_rows)->toBe(1);
+    $segunda->refresh();
+    expect($segunda->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($segunda->sha256)->toBe($primera->sha256)
+        ->and($segunda->imported_rows)->toBe(10001)
+        ->and($segunda->skipped_rows)->toBe(0)
+        ->and($segunda->resumen['repetidos'])->toBe(0)
+        ->and($segunda->error_log)->toBe([])
+        ->and($segunda->tickets()->count())->toBe(10001);
+});
+
+it('leaves an import that is no longer processing untouched when a late block fails', function () {
+    $import = ImportarArchivoPoceada::execute(archivoPoceada(lineasConTicketsCorrelativos(1, 3)), sorteoPoceada());
+
+    bloquePoceadaManual($import, 1, 1, 3)->failed(new RuntimeException('Falla tardía.'));
+
+    $import->refresh();
+    expect($import->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($import->error_log)->toBe([])
+        ->and($import->tickets()->count())->toBe(3);
+});
+
+it('locks the sorteo before the import inside the block', function () {
+    Queue::fake();
+    $import = ImportarArchivoPoceada::execute(archivoPoceada(lineasConTicketsCorrelativos(1, 3)), sorteoPoceada());
+
+    DB::enableQueryLog();
+    Queue::pushed(ProcesarBloquePoceada::class)->first()->handle();
+    $consultas = collect(DB::getQueryLog())->pluck('query')->values();
+
+    $sorteo = $consultas->search(fn (string $consulta): bool => str_contains($consulta, 'from "sorteos"'));
+    $carga = $consultas->search(fn (string $consulta, int $indice): bool => $indice > $sorteo && str_contains($consulta, 'from "import_logs"'));
+    $insercion = $consultas->search(fn (string $consulta): bool => str_starts_with($consulta, 'insert into "tickets_poceada"'));
+
+    expect($sorteo)->toBeInt()
+        ->and($carga)->toBeGreaterThan($sorteo)
+        ->and($insercion)->toBeGreaterThan($carga)
+        ->and($import->refresh()->status)->toBe(ImportStatus::PorConfirmar);
+
+    if (DB::getDriverName() === 'pgsql') {
+        expect($consultas[$sorteo])->toEndWith('for share')
+            ->and($consultas[$carga])->toEndWith('for update');
+    }
 });
 
 it('rejects a second upload while another one is processing or waiting', function () {

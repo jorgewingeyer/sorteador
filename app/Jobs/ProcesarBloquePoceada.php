@@ -6,6 +6,7 @@ use App\Actions\Poceada\ImportarArchivoPoceada;
 use App\Actions\Poceada\LeerLineaPoceada;
 use App\Enums\ImportStatus;
 use App\Models\ImportLog;
+use App\Models\Sorteo;
 use App\Models\TicketPoceada;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -20,6 +21,9 @@ use Throwable;
  * Procesa un bloque de líneas del archivo guardado de una carga de Poceada: guarda sus tickets y
  * suma sus contadores. Un bloque entregado dos veces, o que llega a una carga que ya no está en
  * proceso, no hace nada. El último bloque deja la carga esperando confirmación.
+ *
+ * Bloquea primero el sorteo y después la carga, en el mismo orden que la subida y el descarte,
+ * para evitar un interbloqueo con ellos.
  */
 class ProcesarBloquePoceada implements ShouldQueue
 {
@@ -32,6 +36,13 @@ class ProcesarBloquePoceada implements ShouldQueue
     private const CODIGO_REPETIDO = 'repetido';
 
     public int $tries = 3;
+
+    /**
+     * Segundos de espera antes del segundo y del tercer intento.
+     *
+     * @var array<int, int>
+     */
+    public array $backoff = [5, 30];
 
     public function __construct(
         public int $importLogId,
@@ -50,8 +61,10 @@ class ProcesarBloquePoceada implements ShouldQueue
         }
 
         $bloque = $this->clasificar($this->leerLineas($import->archivo), $import);
+        $sorteoId = $import->sorteo_id;
 
-        DB::transaction(function () use ($bloque): void {
+        DB::transaction(function () use ($bloque, $sorteoId): void {
+            Sorteo::query()->whereKey($sorteoId)->sharedLock()->first();
             $import = ImportLog::query()->lockForUpdate()->find($this->importLogId);
 
             if ($import?->status !== ImportStatus::Procesando) {
@@ -86,11 +99,29 @@ class ProcesarBloquePoceada implements ShouldQueue
         });
     }
 
+    /**
+     * Marca la carga como fallida y borra los tickets que ya guardaron sus otros bloques, para que
+     * el mismo archivo se pueda volver a cargar. No toca una carga que ya no está en proceso.
+     */
     public function failed(?Throwable $exception): void
     {
-        ImportLog::query()->find($this->importLogId)?->markAsFailed(
-            $exception?->getMessage() ?? 'Error desconocido al procesar el bloque.'
-        );
+        $sorteoId = ImportLog::query()->whereKey($this->importLogId)->value('sorteo_id');
+
+        if ($sorteoId === null) {
+            return;
+        }
+
+        DB::transaction(function () use ($sorteoId, $exception): void {
+            Sorteo::query()->whereKey($sorteoId)->lockForUpdate()->first();
+            $import = ImportLog::query()->lockForUpdate()->find($this->importLogId);
+
+            if ($import?->status !== ImportStatus::Procesando) {
+                return;
+            }
+
+            $import->tickets()->delete();
+            $import->markAsFailed($exception?->getMessage() ?? 'Error desconocido al procesar el bloque.');
+        });
     }
 
     /**

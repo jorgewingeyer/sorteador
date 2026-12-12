@@ -6,6 +6,8 @@ import { es } from "date-fns/locale"
 import PageSection from "@/components/PageSection"
 import { AlertCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import type { EstadoDeImportacion } from "@/types/sorteo"
+import { badgeDeEstado } from "../utils/estado-importacion"
 
 interface ImportLogMatch {
   sorteo_id: number
@@ -21,14 +23,6 @@ interface ImportLogDebugEntry {
   match?: ImportLogMatch
 }
 
-type ImportStatus = "procesando" | "completada" | "fallida"
-
-const STATUS_BADGES: Record<ImportStatus, { label: string; variant: "default" | "secondary" | "destructive" }> = {
-  procesando: { label: "En proceso", variant: "secondary" },
-  completada: { label: "Completa", variant: "default" },
-  fallida: { label: "Incompleta", variant: "destructive" },
-}
-
 const ENTRY_LABELS: Record<NonNullable<ImportLogDebugEntry["type"]>, string> = {
   duplicate: "Descartado por duplicado",
   validation: "Descartado por validación",
@@ -37,7 +31,7 @@ const ENTRY_LABELS: Record<NonNullable<ImportLogDebugEntry["type"]>, string> = {
 
 interface ImportLog {
   id: number
-  status: ImportStatus
+  status: EstadoDeImportacion
   file_name: string
   file_size: number
   total_rows: number
@@ -144,6 +138,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
             )}
             {logs.map((log) => {
               const debugEntries = log.error_log ?? []
+              const estado = badgeDeEstado(log.status)
 
               return (
                 <Fragment key={log.id}>
@@ -159,7 +154,7 @@ export default function ImportLogsList({ sorteoId }: { sorteoId?: string | numbe
                         </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={STATUS_BADGES[log.status].variant}>{STATUS_BADGES[log.status].label}</Badge>
+                      <Badge variant={estado.variant}>{estado.label}</Badge>
                     </TableCell>
                     <TableCell className="text-right">{log.total_rows.toLocaleString()}</TableCell>
                     <TableCell className="text-right font-medium text-green-700 dark:text-green-400">

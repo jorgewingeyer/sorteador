@@ -61,7 +61,10 @@ export interface PadronDelSorteo {
   created_at: string | null
 }
 
-export type EstadoArchivoPoceada = 'procesando' | 'por_confirmar' | 'completada' | 'descartada' | 'fallida'
+/** Estado de una carga (padrón o archivo de Poceada), como `ImportStatus` en el servidor. */
+export type EstadoDeImportacion = 'procesando' | 'por_confirmar' | 'completada' | 'descartada' | 'fallida'
+
+export type EstadoArchivoPoceada = EstadoDeImportacion
 
 /**
  * Qué pasa con los tickets de una fecha de venta frente a las diarias: `diaria_pendiente` juegan en

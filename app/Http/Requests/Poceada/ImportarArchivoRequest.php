@@ -41,7 +41,7 @@ class ImportarArchivoRequest extends FormRequest
 
         return [
             'file.required' => 'El archivo es requerido.',
-            'file.file' => 'Debe subir un archivo válido.',
+            'file.file' => 'Debes subir un archivo válido.',
             'file.mimetypes' => 'El archivo debe ser de texto (.txt).',
             'file.max' => $limite,
             'file.uploaded' => $limite,

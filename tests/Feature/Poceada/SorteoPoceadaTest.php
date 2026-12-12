@@ -21,6 +21,7 @@ use App\Models\SorteoAudit;
 use App\Models\TicketPoceada;
 use App\Models\User;
 use Illuminate\Contracts\Queue\Queue as ConexionDeCola;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -226,6 +227,36 @@ it('audits the final with its type and without a sale date', function () {
         'fecha_venta' => null,
         'importaciones' => [['id' => $carga->id, 'archivo' => 'AQP.txt', 'sha256' => $carga->sha256]],
     ]);
+});
+
+it('audits only the files that built the list, with the time it was built', function () {
+    $this->travelTo(Carbon::parse('2026-12-21 22:00:00'));
+    $sorteo = sorteoPoceada();
+    $primera = cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1), idTicket(2), idTicket(3)]]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21', [1, 1]);
+    PrepararListas::execute($sorteo->id);
+    fijarIndiceSorteado(0);
+
+    sortear($diaria);
+
+    $this->travelTo(Carbon::parse('2026-12-21 22:30:00'));
+    $segunda = cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(4)]], ImportStatus::PorConfirmar);
+    ConfirmarImportacionPoceada::execute($segunda);
+
+    expect($segunda->refresh()->status)->toBe(ImportStatus::Completada)
+        ->and($diaria->refresh()->lista_armada_en->toDateTimeString())->toBe('2026-12-21 22:00:00')
+        ->and(ticketsEnLista($diaria))->toBe([idTicket(2), idTicket(3)]);
+
+    sortear($diaria);
+
+    [$antes, $despues] = SorteoAudit::query()->orderBy('id')->get()->all();
+    $primeraEnAuditoria = [['id' => $primera->id, 'archivo' => 'AQP.txt', 'sha256' => $primera->sha256]];
+
+    expect($antes->snapshot_data['importaciones'])->toBe($primeraEnAuditoria)
+        ->and($antes->snapshot_data['lista_armada_en'])->toBe('2026-12-21T22:00:00-03:00')
+        ->and($despues->snapshot_data['importaciones'])->toBe($primeraEnAuditoria)
+        ->and($despues->snapshot_data['lista_armada_en'])->toBe('2026-12-21T22:00:00-03:00')
+        ->and($diaria->refresh()->estado)->toBe(InstanciaStatus::Finalizada);
 });
 
 it('tells why the prepare button would not build the list', function (Closure $preparar, string $mensaje) {

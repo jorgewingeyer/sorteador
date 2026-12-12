@@ -26,6 +26,8 @@ export interface InstanciaSorteoItem {
   fecha_venta: string | null
   /** La misma fecha como d/m/Y. */
   fecha_venta_texto: string | null
+  /** Por qué no se pudo preparar la lista de Poceada; `null` si el último armado no falló. */
+  lista_error: string | null
   sorteo_id: number
   created_at: string
 }

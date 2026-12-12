@@ -44,16 +44,13 @@ function lineaPoceada(array $campos = []): string
 }
 
 /**
- * Escribe un archivo temporal con las líneas dadas.
+ * Archivo subido de prueba con las líneas dadas. Vive en un temporal que PHP borra solo al liberarlo.
  *
  * @param  array<int, string>  $lineas
  */
 function archivoPoceada(array $lineas, string $nombre = 'AQP.txt', string $fin = "\r\n"): UploadedFile
 {
-    $ruta = tempnam(sys_get_temp_dir(), 'poceada');
-    file_put_contents($ruta, $lineas === [] ? '' : implode($fin, $lineas).$fin);
-
-    return new UploadedFile($ruta, $nombre, 'text/plain', null, true);
+    return UploadedFile::fake()->createWithContent($nombre, $lineas === [] ? '' : implode($fin, $lineas).$fin);
 }
 
 /**
@@ -70,7 +67,7 @@ function sorteoPoceada(): Sorteo
 }
 
 /**
- * Crea una carga del sorteo con sus tickets, sin pasar por el archivo.
+ * Crea una carga del sorteo con sus tickets, sin pasar por el archivo. Una carga completa queda confirmada ahora.
  *
  * @param  array<string, array<int, string>>  $ticketsPorFecha  Identificadores de ticket por fecha de venta (Y-m-d)
  */
@@ -84,6 +81,7 @@ function cargaPoceada(Sorteo $sorteo, array $ticketsPorFecha, ImportStatus $esta
         'total_rows' => $total,
         'imported_rows' => $total,
         'status' => $estado,
+        'confirmada_en' => $estado === ImportStatus::Completada ? now() : null,
     ]);
 
     $linea = 0;

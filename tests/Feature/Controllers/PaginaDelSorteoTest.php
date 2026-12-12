@@ -335,6 +335,19 @@ it('sends the imports of a Poceada sorteo to its page', function () {
             ->has('maxUploadKbPoceada'));
 });
 
+it('sends why the list of a Poceada instance could not be prepared', function () {
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $diaria->update(['lista_error' => 'No se pudo preparar la lista.']);
+    finalPoceada($sorteo);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('instancias.0.lista_error', 'No se pudo preparar la lista.')
+            ->where('instancias.0.lista_al_dia', false)
+            ->where('instancias.1.lista_error', null));
+});
+
 it('marks a Poceada list as up to date once it was built', function () {
     $sorteo = sorteoPoceada();
     $diaria = diariaPoceada($sorteo, '2026-12-21');

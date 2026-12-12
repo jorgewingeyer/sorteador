@@ -149,6 +149,8 @@ export function contadoresDeArchivo(
 
 const MOTIVOS_DE_ERROR: Record<string, string> = {
     incompleta: 'Línea incompleta',
+    longitud: 'Línea más larga que el registro',
+    fin_de_linea: 'Retorno de carro (\\r) dentro de la línea',
     estado: 'Estado desconocido',
     no_numerico: 'Campo con caracteres que no son dígitos',
     fecha: 'Fecha de venta inválida',
@@ -231,8 +233,8 @@ export function hayArchivoSinTerminar(archivos: ArchivoPoceada[]): boolean {
 
 /**
  * Si el panel tiene que seguir consultando al servidor: mientras se procesa un archivo o mientras una
- * lista se va a armar sola. Con un archivo por confirmar no se arma ninguna, y la final no se arma
- * mientras queden diarias pendientes.
+ * lista se va a armar sola. Con un archivo por confirmar no se arma ninguna, la final no se arma
+ * mientras queden diarias pendientes y una lista cuyo armado falló espera el botón "Preparar lista".
  */
 export function hayQueRefrescar(
     archivos: ArchivoPoceada[],
@@ -253,6 +255,7 @@ export function hayQueRefrescar(
     return pendientes.some(
         (instancia) =>
             !instancia.lista_al_dia &&
+            !instancia.lista_error &&
             !(instancia.tipo === 'final' && quedanDiarias),
     );
 }

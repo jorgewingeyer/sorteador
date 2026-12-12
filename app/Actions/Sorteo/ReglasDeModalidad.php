@@ -31,7 +31,8 @@ use RuntimeException;
  * La elección del ganador no depende de la modalidad.
  *
  * El origen que devuelve verificarOrigen y reciben los demás métodos tiene una forma por modalidad:
- * en padrón, array{import_log_id: int|null}; en Poceada, array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>}.
+ * en padrón, array{import_log_id: int|null}; en Poceada, array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>},
+ * con las cargas que estaban confirmadas cuando se armó la lista de la instancia.
  *
  * En Poceada no se bloquea ninguna carga: el sorteo ya tiene bloqueados la instancia y el sorteo, y la
  * confirmación y el descarte bloquean las instancias pendientes y el sorteo antes que la carga (orden común:
@@ -47,7 +48,9 @@ abstract class ReglasDeModalidad extends Action
      * Revisa que el origen de los participantes esté completo y lo devuelve para el resto del sorteo.
      *
      * En Poceada rechaza mientras haya un archivo en proceso o por confirmar y, en la final, mientras quede
-     * una diaria pendiente. Devuelve las cargas confirmadas del sorteo, por id.
+     * una diaria pendiente. Devuelve, por id, las cargas del sorteo que estaban confirmadas cuando se armó
+     * la lista de la instancia: una confirmada después no entró en la lista (por ejemplo, si la instancia ya
+     * tenía ganadores y su lista no se volvió a armar).
      *
      * @return array{import_log_id: int|null}|array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>}
      *
@@ -112,7 +115,8 @@ abstract class ReglasDeModalidad extends Action
     }
 
     /**
-     * Datos de la modalidad que se suman a la auditoría del sorteo.
+     * Datos de la modalidad que se suman a la auditoría del sorteo. En Poceada incluye cuándo se armó la
+     * lista (ISO-8601 con la zona horaria) y las cargas con que se armó.
      *
      * @param  array<string, mixed>  $origen  El que devolvió verificarOrigen
      * @return array<string, mixed>
@@ -125,6 +129,7 @@ abstract class ReglasDeModalidad extends Action
                 'modalidad' => ModalidadSorteo::Poceada->value,
                 'tipo_instancia' => $instancia->tipo?->value,
                 'fecha_venta' => $instancia->fecha_venta?->format('Y-m-d'),
+                'lista_armada_en' => $instancia->lista_armada_en?->toIso8601String(),
                 'importaciones' => $origen['importaciones'],
             ],
         };
@@ -209,9 +214,16 @@ abstract class ReglasDeModalidad extends Action
             throw new Exception($motivo);
         }
 
+        $listaArmadaEn = $instancia->lista_armada_en;
+
         $importaciones = ImportLog::query()
             ->where('sorteo_id', $instancia->sorteo_id)
             ->where('status', ImportStatus::Completada)
+            ->when(
+                $listaArmadaEn !== null,
+                fn ($query) => $query->where('confirmada_en', '<=', $listaArmadaEn),
+                fn ($query) => $query->whereRaw('1 = 0'),
+            )
             ->orderBy('id')
             ->get(['id', 'file_name', 'sha256'])
             ->map(fn (ImportLog $import): array => ['id' => $import->id, 'archivo' => $import->file_name, 'sha256' => $import->sha256])
@@ -285,6 +297,9 @@ abstract class ReglasDeModalidad extends Action
     }
 
     /**
+     * Borra el error de un armado anterior: mientras el trabajo arma la lista, el panel la muestra
+     * preparándose y vuelve a consultar.
+     *
      * @return array{status: string, count: null, message: string}
      *
      * @throws Exception Con el motivo, si el trabajo no armaría la lista.
@@ -296,6 +311,8 @@ abstract class ReglasDeModalidad extends Action
         if ($motivo !== null) {
             throw new Exception($motivo);
         }
+
+        $instancia->update(['lista_error' => null]);
 
         PrepararListasDeSorteo::dispatch($instancia->sorteo_id, $instancia->id)->afterCommit();
 

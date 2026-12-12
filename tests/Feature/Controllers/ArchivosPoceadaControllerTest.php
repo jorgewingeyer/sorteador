@@ -4,7 +4,13 @@ use App\Enums\ImportStatus;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function () {
+    Storage::fake('local');
+});
 
 function cargaPoceadaPorConfirmar(Sorteo $sorteo): ImportLog
 {
@@ -20,7 +26,9 @@ it('uploads a Poceada file', function () {
         ->assertRedirect()
         ->assertSessionHas('status', 'Archivo recibido: se está procesando.');
 
-    expect(ImportLog::where('sorteo_id', $sorteo->id)->sole()->status)->toBe(ImportStatus::PorConfirmar);
+    $import = ImportLog::where('sorteo_id', $sorteo->id)->sole();
+    expect($import->status)->toBe(ImportStatus::PorConfirmar);
+    Storage::disk('local')->assertExists($import->archivo);
 });
 
 it('requires a file to upload', function () {
@@ -30,11 +38,16 @@ it('requires a file to upload', function () {
         ->assertSessionHasErrors(['file' => 'El archivo es requerido.']);
 });
 
+it('asks for a file when something else is sent', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->post(route('sorteo.poceada.importar', sorteoPoceada()), ['file' => 'no es un archivo'])
+        ->assertSessionHasErrors(['file' => 'Debes subir un archivo válido.']);
+});
+
 it('rejects a file that is not text', function () {
     $this->actingAs(User::factory()->create());
-    $ruta = tempnam(sys_get_temp_dir(), 'img');
-    file_put_contents($ruta, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
-    $archivo = new Illuminate\Http\UploadedFile($ruta, 'x.png', 'image/png', null, true);
+    $archivo = UploadedFile::fake()->createWithContent('x.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
 
     $this->post(route('sorteo.poceada.importar', sorteoPoceada()), ['file' => $archivo])
         ->assertSessionHasErrors('file');

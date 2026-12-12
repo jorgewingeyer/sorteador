@@ -55,7 +55,7 @@ abstract class UpdateInstancia extends Action
                         ]);
                     }
 
-                    $cambios += ['tipo' => $tipo, 'fecha_venta' => $fechaVenta, 'lista_armada_en' => null];
+                    $cambios += ['tipo' => $tipo, 'fecha_venta' => $fechaVenta, 'lista_armada_en' => null, 'lista_error' => null];
                     $listaDesactualizada = true;
                 }
             }

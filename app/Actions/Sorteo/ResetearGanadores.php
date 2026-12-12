@@ -58,6 +58,7 @@ class ResetearGanadores
                 'estado' => InstanciaStatus::Pendiente,
                 'import_log_id' => null,
                 'lista_armada_en' => null,
+                'lista_error' => null,
             ]);
 
             $sorteosPoceada = Sorteo::query()

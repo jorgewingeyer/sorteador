@@ -66,6 +66,7 @@ function instancia(cambios: Partial<InstanciaDelSorteo>): InstanciaDelSorteo {
         tipo: 'diaria',
         fecha_venta: '2026-12-21',
         fecha_venta_texto: '21/12/2026',
+        lista_error: null,
         sorteo_id: 1,
         created_at: '12/12/2026 10:00',
         paso: 'lista',
@@ -163,12 +164,19 @@ describe('datos de una carga', () => {
                     incompleta: 2,
                     repetido: 5,
                     fecha: 1,
+                    longitud: 3,
+                    fin_de_linea: 1,
                     otro: 1,
                 },
             }),
         ).toEqual([
             { motivo: 'Línea incompleta', cantidad: 2 },
             { motivo: 'Fecha de venta inválida', cantidad: 1 },
+            { motivo: 'Línea más larga que el registro', cantidad: 3 },
+            {
+                motivo: 'Retorno de carro (\\r) dentro de la línea',
+                cantidad: 1,
+            },
             { motivo: 'otro', cantidad: 1 },
         ]);
     });
@@ -326,6 +334,31 @@ describe('cargas en curso', () => {
         expect(hayQueRefrescar([archivo({ status: 'completada' })], [])).toBe(
             false,
         );
+    });
+
+    it('stops refreshing for a list whose preparation failed', () => {
+        const fallida = instancia({
+            paso: 'sin_lista',
+            lista_al_dia: false,
+            lista_error: 'No se pudo preparar la lista.',
+        });
+
+        expect(
+            hayQueRefrescar([archivo({ status: 'completada' })], [fallida]),
+        ).toBe(false);
+        expect(
+            hayQueRefrescar(
+                [archivo({ status: 'completada' })],
+                [
+                    fallida,
+                    instancia({
+                        id: 2,
+                        paso: 'sin_lista',
+                        lista_al_dia: false,
+                    }),
+                ],
+            ),
+        ).toBe(true);
     });
 });
 

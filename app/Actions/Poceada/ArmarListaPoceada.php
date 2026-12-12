@@ -33,6 +33,18 @@ abstract class ArmarListaPoceada extends Action
 
     public const INSTANCIA_CON_GANADORES = 'La instancia ya tiene ganadores: su lista no se vuelve a armar.';
 
+    public const NO_ES_POCEADA = 'La instancia no es de un sorteo de modalidad Estímulo Poceada.';
+
+    public const DIARIA_SIN_FECHA_DE_VENTA = 'La diaria no tiene fecha de venta: no se puede armar su lista.';
+
+    public const LISTA_DESORDENADA = 'La lista no quedó ordenada por número de ticket.';
+
+    /** Comienzo del error que queda en la instancia cuando su lista no se pudo armar. */
+    public const LISTA_FALLIDA = 'No se pudo preparar la lista.';
+
+    /** Lo que sigue a LISTA_FALLIDA cuando la causa no es uno de los motivos propios del armado. */
+    public const REINTENTAR = 'Vuelve a intentarlo con "Preparar lista".';
+
     /**
      * Vuelve a armar la lista de la instancia.
      *
@@ -59,7 +71,8 @@ abstract class ArmarListaPoceada extends Action
     /**
      * Arma las listas que faltan en el sorteo: las diarias pendientes y sin ganadores con la lista
      * desactualizada y, cuando ya no quedan diarias pendientes, la final. Mientras haya un archivo en
-     * proceso o por confirmar no arma nada. Si una falla, lo registra y sigue con las demás.
+     * proceso o por confirmar no arma nada. Si una falla, la registra en el log, reporta la excepción,
+     * deja el motivo en lista_error de la instancia y sigue con las demás.
      *
      * Con $instanciaId arma solo esa instancia, aunque su lista esté al día.
      *
@@ -140,9 +153,29 @@ abstract class ArmarListaPoceada extends Action
             });
         } catch (Throwable $e) {
             Log::error("No se pudo preparar la lista de la instancia {$instanciaId}", ['message' => $e->getMessage()]);
+            report($e);
+
+            $mensaje = self::mensajeDeFalla($e);
+
+            rescue(fn () => InstanciaSorteo::query()->whereKey($instanciaId)->update(['lista_error' => $mensaje]), report: true);
 
             return false;
         }
+    }
+
+    /**
+     * Mensaje corto para el panel: con el motivo si es uno de los propios del armado; si no, sin detalles
+     * técnicos (la excepción queda reportada).
+     */
+    private static function mensajeDeFalla(Throwable $e): string
+    {
+        $motivosPropios = [self::NO_ES_POCEADA, self::DIARIA_SIN_FECHA_DE_VENTA, self::LISTA_DESORDENADA];
+
+        if ($e instanceof RuntimeException && in_array($e->getMessage(), $motivosPropios, true)) {
+            return self::LISTA_FALLIDA.' '.$e->getMessage();
+        }
+
+        return self::LISTA_FALLIDA.' '.self::REINTENTAR;
     }
 
     /**
@@ -186,10 +219,10 @@ abstract class ArmarListaPoceada extends Action
         $cantidad = DB::table('participantes_sorteo')->insertUsing(['instancia_sorteo_id', 'carton_number', 'procesado_en'], $tickets);
 
         if (self::ticketsFueraDeOrden($instancia->id) > 0) {
-            throw new RuntimeException('La lista no quedó ordenada por número de ticket.');
+            throw new RuntimeException(self::LISTA_DESORDENADA);
         }
 
-        $instancia->update(['lista_armada_en' => now(), 'import_log_id' => null]);
+        $instancia->update(['lista_armada_en' => now(), 'lista_error' => null, 'import_log_id' => null]);
 
         return $cantidad;
     }
@@ -202,11 +235,11 @@ abstract class ArmarListaPoceada extends Action
     private static function exigirInstanciaFiltrable(InstanciaSorteo $instancia): void
     {
         if (! $instancia->sorteo->esPoceada()) {
-            throw new RuntimeException('La instancia no es de un sorteo de modalidad Estímulo Poceada.');
+            throw new RuntimeException(self::NO_ES_POCEADA);
         }
 
         if (! $instancia->esFinal() && $instancia->fecha_venta === null) {
-            throw new RuntimeException('La diaria no tiene fecha de venta: no se puede armar su lista.');
+            throw new RuntimeException(self::DIARIA_SIN_FECHA_DE_VENTA);
         }
     }
 

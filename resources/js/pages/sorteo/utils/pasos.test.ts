@@ -1,6 +1,7 @@
 import type { InstanciaDelSorteo, PasoInstancia } from '@/types/sorteo';
 import { describe, expect, it } from 'vitest';
 import {
+    errorDeLista,
     estaPreparando,
     motivoDeEspera,
     pasoDeInstancia,
@@ -17,6 +18,7 @@ function instancia(cambios: Partial<InstanciaDelSorteo>): InstanciaDelSorteo {
         tipo: 'diaria',
         fecha_venta: '2026-12-21',
         fecha_venta_texto: '21/12/2026',
+        lista_error: null,
         sorteo_id: 1,
         created_at: '12/12/2026 10:00',
         paso: 'lista',
@@ -111,6 +113,37 @@ describe('pasos de una instancia', () => {
         });
         expect(estaPreparando(sinLista, 'padron')).toBe(false);
         expect(pasoDeInstancia(sinLista).texto).toBe('Falta preparar la lista');
+    });
+
+    it('shows why a Poceada list failed instead of preparing it', () => {
+        const fallida = instancia({
+            paso: 'sin_lista',
+            lista_al_dia: false,
+            lista_error:
+                'No se pudo preparar la lista. Vuelve a intentarlo con "Preparar lista".',
+        });
+
+        expect(errorDeLista(fallida, 'poceada')).toBe(
+            'No se pudo preparar la lista. Vuelve a intentarlo con "Preparar lista".',
+        );
+        expect(estaPreparando(fallida, 'poceada')).toBe(false);
+        expect(pasoDeInstancia(fallida, 'poceada')).toEqual({
+            texto: 'No se pudo preparar la lista. Vuelve a intentarlo con "Preparar lista".',
+            tono: 'falta',
+        });
+    });
+
+    it('lets an earlier step win over a failed list', () => {
+        const porConfirmar = instancia({
+            paso: 'archivo_por_confirmar',
+            lista_al_dia: false,
+            lista_error: 'No se pudo preparar la lista.',
+        });
+
+        expect(errorDeLista(porConfirmar, 'poceada')).toBeNull();
+        expect(pasoDeInstancia(porConfirmar, 'poceada').texto).toBe(
+            'Hay un archivo por confirmar',
+        );
     });
 
     it('keeps the roll behaviour for an old list', () => {

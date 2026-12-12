@@ -13,7 +13,9 @@ use App\Models\ParticipanteSorteo;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 
@@ -66,6 +68,21 @@ function desordenarListaAlInsertar(string $idTicket, string $reemplazo): void
     }
 
     DB::unprepared("CREATE TRIGGER desordenar_lista AFTER INSERT ON participantes_sorteo WHEN NEW.carton_number = '{$idTicket}' BEGIN UPDATE participantes_sorteo SET carton_number = '{$reemplazo}' WHERE id = NEW.id; END");
+}
+
+/**
+ * Hace fallar cualquier inserción en una lista, con un error de la base.
+ */
+function fallarAlInsertarEnLista(): void
+{
+    if (DB::getDriverName() === 'pgsql') {
+        DB::unprepared("CREATE FUNCTION fallar_lista() RETURNS trigger AS \$\$ BEGIN RAISE EXCEPTION 'falla de prueba'; END; \$\$ LANGUAGE plpgsql");
+        DB::unprepared('CREATE TRIGGER fallar_lista BEFORE INSERT ON participantes_sorteo FOR EACH ROW EXECUTE FUNCTION fallar_lista()');
+
+        return;
+    }
+
+    DB::unprepared("CREATE TRIGGER fallar_lista BEFORE INSERT ON participantes_sorteo BEGIN SELECT RAISE(ABORT, 'falla de prueba'); END");
 }
 
 it('builds a daily list with the confirmed tickets of its sale date, ordered by ticket', function () {
@@ -160,7 +177,8 @@ it('rolls back a list that does not come out ordered by ticket', function () {
         ->and($diaria21->refresh()->lista_armada_en)->toBeNull();
 });
 
-it('logs a list that fails and keeps building the others', function () {
+it('records why a list failed, reports it and keeps building the others', function () {
+    Exceptions::fake();
     Log::spy();
     $sorteo = sorteoPoceada();
     cargaPoceada($sorteo, [
@@ -174,12 +192,40 @@ it('logs a list that fails and keeps building the others', function () {
     expect(ArmarListaPoceada::pendientes($sorteo->id))->toBe(1)
         ->and(listaPoceada($diaria21))->toBe([])
         ->and($diaria21->refresh()->lista_armada_en)->toBeNull()
+        ->and($diaria21->lista_error)->toBe('No se pudo preparar la lista. La lista no quedó ordenada por número de ticket.')
         ->and(listaPoceada($diaria22))->toBe(['000000000000000002'])
-        ->and($diaria22->refresh()->lista_armada_en)->not->toBeNull();
+        ->and($diaria22->refresh()->lista_armada_en)->not->toBeNull()
+        ->and($diaria22->lista_error)->toBeNull();
 
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'La lista no quedó ordenada por número de ticket.');
     Log::shouldHaveReceived('error')
         ->once()
         ->with("No se pudo preparar la lista de la instancia {$diaria21->id}", ['message' => 'La lista no quedó ordenada por número de ticket.']);
+});
+
+it('keeps technical details out of the recorded list error', function () {
+    Exceptions::fake();
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']]);
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    fallarAlInsertarEnLista();
+
+    expect(ArmarListaPoceada::pendientes($sorteo->id))->toBe(0)
+        ->and($diaria21->refresh()->lista_armada_en)->toBeNull()
+        ->and($diaria21->lista_error)->toBe('No se pudo preparar la lista. Vuelve a intentarlo con "Preparar lista".');
+
+    Exceptions::assertReported(QueryException::class);
+});
+
+it('clears the list error once the list is built', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']]);
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria21->update(['lista_error' => 'No se pudo preparar la lista.']);
+
+    expect(ArmarListaPoceada::pendientes($sorteo->id))->toBe(1)
+        ->and($diaria21->refresh()->lista_armada_en)->not->toBeNull()
+        ->and($diaria21->lista_error)->toBeNull();
 });
 
 it('builds the final only when no daily is pending', function () {
@@ -305,6 +351,7 @@ it('queues the list of a Poceada instance from the prepare button', function () 
     Queue::fake();
     $sorteo = sorteoPoceada();
     $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria21->update(['lista_error' => 'No se pudo preparar la lista.']);
 
     expect(ReglasDeModalidad::armarLista($diaria21))->toBe([
         'status' => 'success',
@@ -312,6 +359,7 @@ it('queues the list of a Poceada instance from the prepare button', function () 
         'message' => 'Se está preparando la lista de la instancia.',
     ]);
 
+    expect($diaria21->refresh()->lista_error)->toBeNull();
     Queue::assertPushed(PrepararListasDeSorteo::class, fn (PrepararListasDeSorteo $job): bool => $job->sorteoId === $sorteo->id && $job->instanciaId === $diaria21->id);
 });
 

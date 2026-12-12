@@ -68,14 +68,33 @@ export function motivoDeEspera(
 }
 
 /**
+ * En Poceada, por qué no se pudo preparar la lista que falta, o null si no falló. Una lista que falló no
+ * se vuelve a armar sola: espera el botón "Preparar lista".
+ */
+export function errorDeLista(instancia: InstanciaDelSorteo, modalidad?: Modalidad): string | null {
+    return modalidad === 'poceada' && instancia.paso === 'sin_lista' ? (instancia.lista_error ?? null) : null;
+}
+
+/**
  * Una lista desactualizada sin ganadores se prepara sola: solo hay que esperar. En padrón es la
- * armada con un padrón anterior; en Poceada, la que quedó sin armar al confirmar o descartar un archivo.
+ * armada con un padrón anterior; en Poceada, la que quedó sin armar al confirmar o descartar un archivo,
+ * salvo que su armado haya fallado.
  */
 export function estaPreparando(instancia: InstanciaDelSorteo, modalidad?: Modalidad): boolean {
-    return instancia.paso === (modalidad === 'poceada' ? 'sin_lista' : 'lista_vieja') && !instancia.lista_al_dia;
+    return (
+        instancia.paso === (modalidad === 'poceada' ? 'sin_lista' : 'lista_vieja') &&
+        !instancia.lista_al_dia &&
+        errorDeLista(instancia, modalidad) === null
+    );
 }
 
 export function pasoDeInstancia(instancia: InstanciaDelSorteo, modalidad?: Modalidad): { texto: string; tono: Tono } {
+    const error = errorDeLista(instancia, modalidad);
+
+    if (error !== null) {
+        return { texto: error, tono: 'falta' };
+    }
+
     if (estaPreparando(instancia, modalidad)) {
         return { texto: 'Preparando la lista', tono: 'espera' };
     }

@@ -24,6 +24,7 @@ class InstanciaSorteo extends Model
         'tipo',
         'fecha_venta',
         'lista_armada_en',
+        'lista_error',
     ];
 
     protected $casts = [

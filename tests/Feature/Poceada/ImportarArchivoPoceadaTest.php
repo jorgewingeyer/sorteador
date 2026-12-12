@@ -3,6 +3,7 @@
 use App\Actions\Poceada\ImportarArchivoPoceada;
 use App\Enums\ImportStatus;
 use App\Jobs\ProcesarBloquePoceada;
+use App\Models\Ganador;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
@@ -321,12 +322,70 @@ it('locks the sorteo before the import inside the block', function () {
     }
 });
 
+it('rejects a new upload once the final has winners', function () {
+    $sorteo = sorteoPoceada();
+    $final = finalPoceada($sorteo);
+    $ticket = cargaPoceada($sorteo, ['2026-12-20' => ['000000000000000009']])->tickets()->sole();
+    Ganador::create([
+        'instancia_sorteo_id' => $final->id,
+        'carton_number' => $ticket->id_ticket,
+        'premio_instancia_id' => $final->premiosInstancia()->sole()->id,
+        'winning_position' => 1,
+        'ticket_poceada_id' => $ticket->id,
+    ]);
+
+    expect(rechazoDeCargaPoceada(archivoPoceada([lineaPoceada()]), $sorteo))
+        ->toBe(['file' => ['La final ya tiene ganadores: no se pueden sumar tickets.']])
+        ->and(ImportLog::count())->toBe(1)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('reports a file whose lines end only in a carriage return instead of reading its first ticket', function () {
+    $import = ImportarArchivoPoceada::execute(archivoPoceada(lineasConTicketsCorrelativos(1, 100), fin: "\r"), sorteoPoceada());
+
+    $import->refresh();
+    expect($import->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($import->total_rows)->toBe(1)
+        ->and($import->imported_rows)->toBe(0)
+        ->and($import->skipped_rows)->toBe(1)
+        ->and($import->resumen['errores'])->toBe(1)
+        ->and($import->resumen['errores_por_motivo'])->toBe(['fin_de_linea' => 1])
+        ->and($import->error_log)->toBe([
+            ['line' => 1, 'error' => 'Fin de línea inválido: hay un retorno de carro (\\r) dentro de la línea. Cada ticket va en su propia línea, terminada en \\r\\n o \\n.'],
+        ])
+        ->and(TicketPoceada::count())->toBe(0);
+});
+
+it('reports a line longer than the record instead of cutting it', function () {
+    $import = ImportarArchivoPoceada::execute(archivoPoceada([
+        lineaPoceada(['id_ticket' => '000000000000000001']),
+        substr(lineaPoceada(['id_ticket' => '000000000000000002']), 0, 103).'   7',
+        lineaPoceada(['id_ticket' => '000000000000000003']).str_repeat(' ', 9000),
+        lineaPoceada(['id_ticket' => '000000000000000004']),
+    ]), sorteoPoceada());
+
+    $import->refresh();
+    expect($import->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($import->total_rows)->toBe(4)
+        ->and($import->imported_rows)->toBe(2)
+        ->and($import->skipped_rows)->toBe(2)
+        ->and($import->resumen['errores_por_motivo'])->toBe(['longitud' => 2])
+        ->and($import->error_log)->toBe([
+            ['line' => 2, 'error' => 'Línea más larga que el registro: tiene 107 caracteres y después del carácter 103 solo puede haber espacios.'],
+            ['line' => 3, 'error' => 'Línea demasiado larga: tiene más de 1024 caracteres.'],
+        ])
+        ->and($import->tickets()->orderBy('linea')->pluck('linea', 'id_ticket')->all())->toBe([
+            '000000000000000001' => 1,
+            '000000000000000004' => 4,
+        ]);
+});
+
 it('rejects a second upload while another one is processing or waiting', function () {
     Queue::fake();
     $sorteo = sorteoPoceada();
     $primera = ImportarArchivoPoceada::execute(archivoPoceada([lineaPoceada()]), $sorteo);
     $otroArchivo = fn (): UploadedFile => archivoPoceada([lineaPoceada(['id_ticket' => '000000000000000009'])]);
-    $mensaje = ['file' => ['Hay otro archivo en proceso o sin confirmar. Confírmelo o descártelo antes de cargar otro.']];
+    $mensaje = ['file' => ['Hay otro archivo en proceso o sin confirmar. Confírmalo o descártalo antes de cargar otro.']];
 
     expect($primera->refresh()->status)->toBe(ImportStatus::Procesando)
         ->and(rechazoDeCargaPoceada($otroArchivo(), $sorteo))->toBe($mensaje);

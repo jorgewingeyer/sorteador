@@ -11,6 +11,7 @@ use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Confirma una carga de Poceada procesada: sus tickets pasan a valer para los sorteos, se marcan
  * como desactualizadas las listas que ellos afectan (la final y las diarias de las fechas de venta
- * cargadas) y se despacha el armado de listas.
+ * cargadas) y, una vez confirmada la transacción, se despacha el armado de listas.
  *
  * Orden de bloqueo: instancias pendientes, después el sorteo y por último la carga. Es el mismo orden
  * que sigue ExecuteSorteoAction (instancia y luego sorteo), de modo que una confirmación o un
@@ -27,6 +28,9 @@ use Illuminate\Validation\ValidationException;
  */
 abstract class ConfirmarImportacionPoceada extends Action
 {
+    /** Con la final sorteada ya no entran tickets: ni se confirma ni se sube otro archivo (ImportarArchivoPoceada). */
+    public const FINAL_CON_GANADORES = 'La final ya tiene ganadores: no se pueden sumar tickets.';
+
     public static function motivoParaNoConfirmar(ImportLog $import): ?string
     {
         return self::motivo($import, $import->status === ImportStatus::PorConfirmar && self::finalConGanadores($import->sorteo_id));
@@ -42,7 +46,7 @@ abstract class ConfirmarImportacionPoceada extends Action
         }
 
         if ($finalConGanadores) {
-            return 'La final ya tiene ganadores: no se pueden sumar tickets.';
+            return self::FINAL_CON_GANADORES;
         }
 
         return null;
@@ -87,8 +91,18 @@ abstract class ConfirmarImportacionPoceada extends Action
 
             self::invalidarListasAfectadas($import->sorteo_id, $import);
 
-            PrepararListasDeSorteo::dispatch($import->sorteo_id)->afterCommit();
+            self::despacharArmadoDeListas($import->sorteo_id);
         });
+    }
+
+    /**
+     * Despacha el armado de listas después de confirmarse la transacción. Si no se puede encolar, el error
+     * se reporta sin propagarse: la confirmación o el descarte ya quedaron grabados y no deben parecer
+     * fallidos. Las listas se pueden preparar después con el botón de cada instancia.
+     */
+    public static function despacharArmadoDeListas(int $sorteoId): void
+    {
+        DB::afterCommit(fn () => rescue(fn () => Bus::dispatch(new PrepararListasDeSorteo($sorteoId)), report: true));
     }
 
     /**
@@ -108,7 +122,7 @@ abstract class ConfirmarImportacionPoceada extends Action
                         $diarias->where('tipo', TipoInstancia::Diaria)->where(fn ($porFecha) => self::conFechaDeVentaEn($porFecha, $fechas));
                     });
             })
-            ->update(['lista_armada_en' => null]);
+            ->update(['lista_armada_en' => null, 'lista_error' => null]);
     }
 
     /**

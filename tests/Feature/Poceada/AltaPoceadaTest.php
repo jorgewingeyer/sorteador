@@ -153,7 +153,7 @@ it('refuses to switch to Poceada when two instances fall on the same day', funct
 it('clears type, sale date and list when going back to padron', function () {
     $sorteo = sorteoPoceada();
     $diaria = diariaPoceada($sorteo, '2026-12-21');
-    $diaria->update(['lista_armada_en' => now()]);
+    $diaria->update(['lista_armada_en' => now(), 'lista_error' => 'No se pudo preparar la lista.']);
 
     $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Poceada Test', 'modalidad' => 'padron'])
         ->assertSessionHasNoErrors();
@@ -162,7 +162,8 @@ it('clears type, sale date and list when going back to padron', function () {
     expect($sorteo->refresh()->modalidad)->toBe(ModalidadSorteo::Padron)
         ->and($diaria->tipo)->toBeNull()
         ->and($diaria->fecha_venta)->toBeNull()
-        ->and($diaria->lista_armada_en)->toBeNull();
+        ->and($diaria->lista_armada_en)->toBeNull()
+        ->and($diaria->lista_error)->toBeNull();
 });
 
 it('keeps the modality when the update does not send it', function () {
@@ -177,7 +178,7 @@ it('outdates the list when the sale date of a daily changes', function () {
     Queue::fake();
     $sorteo = sorteoPoceada();
     $diaria = diariaPoceada($sorteo, '2026-12-21');
-    $diaria->update(['lista_armada_en' => now()]);
+    $diaria->update(['lista_armada_en' => now(), 'lista_error' => 'No se pudo preparar la lista.']);
 
     $this->patch(route('instancias.update', $diaria), [
         'nombre' => $diaria->nombre,
@@ -188,7 +189,8 @@ it('outdates the list when the sale date of a daily changes', function () {
 
     $diaria->refresh();
     expect($diaria->fecha_venta->toDateString())->toBe('2026-12-20')
-        ->and($diaria->lista_armada_en)->toBeNull();
+        ->and($diaria->lista_armada_en)->toBeNull()
+        ->and($diaria->lista_error)->toBeNull();
     Queue::assertPushed(PrepararListasDeSorteo::class, fn ($job) => $job->sorteoId === $sorteo->id && $job->instanciaId === $diaria->id);
 });
 

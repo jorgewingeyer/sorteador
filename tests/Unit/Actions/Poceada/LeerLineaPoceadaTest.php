@@ -29,7 +29,14 @@ it('ignores blank lines', function () {
         ->and(LeerLineaPoceada::execute(''))->toBe(['tipo' => 'vacia']);
 });
 
-it('ignores what follows position 103', fn () => expect(LeerLineaPoceada::execute(substr(lineaPoceada(), 0, 103).'XYZ')['tipo'])->toBe('ticket'));
+it('accepts spaces after position 103', function () {
+    expect(LeerLineaPoceada::execute(substr(lineaPoceada(), 0, 103))['tipo'])->toBe('ticket')
+        ->and(LeerLineaPoceada::execute(substr(lineaPoceada(), 0, 103).str_repeat(' ', 900)."\r\n")['tipo'])->toBe('ticket');
+});
+
+it('reads the currency code as digits', function () {
+    expect(LeerLineaPoceada::execute(lineaPoceada(['moneda' => '7']))['tipo'])->toBe('ticket');
+});
 
 it('reports malformed lines', function (string $linea, string $codigo, string $motivo) {
     expect(LeerLineaPoceada::execute($linea))->toBe(['tipo' => 'error', 'codigo' => $codigo, 'motivo' => $motivo]);
@@ -43,4 +50,11 @@ it('reports malformed lines', function (string $linea, string $codigo, string $m
     'bad hour' => [fn () => lineaPoceada(['hora' => '240000']), 'hora', 'Hora de venta inválida: 240000.'],
     'bad minutes' => [fn () => lineaPoceada(['hora' => '106000']), 'hora', 'Hora de venta inválida: 106000.'],
     'bad seconds' => [fn () => lineaPoceada(['hora' => '101560']), 'hora', 'Hora de venta inválida: 101560.'],
+    'letter in currency' => [fn () => lineaPoceada(['moneda' => 'X']), 'no_numerico', 'El campo id_moneda tiene caracteres que no son dígitos.'],
+    'blank currency' => [fn () => lineaPoceada(['moneda' => ' ']), 'no_numerico', 'El campo id_moneda tiene caracteres que no son dígitos.'],
+    'text after position 103' => [fn () => substr(lineaPoceada(), 0, 103).'XYZ', 'longitud', 'Línea más larga que el registro: tiene 106 caracteres y después del carácter 103 solo puede haber espacios.'],
+    'text after the padding' => [fn () => lineaPoceada().'9', 'longitud', 'Línea más larga que el registro: tiene 113 caracteres y después del carácter 103 solo puede haber espacios.'],
+    'longer than the maximum' => [fn () => lineaPoceada().str_repeat(' ', 1000), 'longitud', 'Línea demasiado larga: tiene más de 1024 caracteres.'],
+    'carriage return inside' => [fn () => lineaPoceada()."\r".lineaPoceada(['id_ticket' => '000000000000000002'])."\r", 'fin_de_linea', 'Fin de línea inválido: hay un retorno de carro (\\r) dentro de la línea. Cada ticket va en su propia línea, terminada en \\r\\n o \\n.'],
+    'carriage returns in a long line' => [fn () => implode("\r", array_fill(0, 20, lineaPoceada())), 'fin_de_linea', 'Fin de línea inválido: hay un retorno de carro (\\r) dentro de la línea. Cada ticket va en su propia línea, terminada en \\r\\n o \\n.'],
 ]);

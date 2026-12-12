@@ -86,7 +86,7 @@ abstract class UpdateSorteo extends Action
             self::volverDiarias($instancias);
         } else {
             foreach ($instancias as $instancia) {
-                $instancia->update(['tipo' => null, 'fecha_venta' => null, 'lista_armada_en' => null]);
+                $instancia->update(['tipo' => null, 'fecha_venta' => null, 'lista_armada_en' => null, 'lista_error' => null]);
             }
         }
 

@@ -24,6 +24,7 @@ class InstanciaSorteoResource extends JsonResource
             'tipo' => $this->tipo?->value,
             'fecha_venta' => $this->fecha_venta?->format('Y-m-d'),
             'fecha_venta_texto' => $this->fecha_venta?->format('d/m/Y'),
+            'lista_error' => $this->lista_error,
             'sorteo_id' => $this->sorteo_id,
             'created_at' => $this->created_at->format('d/m/Y H:i'),
             'premios' => PremioInstanciaResource::collection($this->whenLoaded('premiosInstancia')),

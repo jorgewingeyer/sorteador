@@ -5,7 +5,6 @@ namespace App\Actions\Poceada;
 use App\Actions\Action;
 use App\Enums\ImportStatus;
 use App\Enums\TipoInstancia;
-use App\Jobs\PrepararListasDeSorteo;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use Illuminate\Support\Carbon;
@@ -105,7 +104,7 @@ abstract class DescartarImportacionPoceada extends Action
             }
 
             if (in_array($estadoAnterior, [ImportStatus::Completada, ImportStatus::Procesando, ImportStatus::PorConfirmar], true)) {
-                PrepararListasDeSorteo::dispatch($import->sorteo_id)->afterCommit();
+                ConfirmarImportacionPoceada::despacharArmadoDeListas($import->sorteo_id);
             }
         });
     }

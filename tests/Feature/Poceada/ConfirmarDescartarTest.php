@@ -13,7 +13,9 @@ use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
 use App\Models\User;
+use Illuminate\Contracts\Queue\Queue as ConexionDeCola;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -83,6 +85,20 @@ it('confirms an import and marks the affected lists as outdated', function () {
         ->and($diaria22->refresh()->lista_armada_en)->not->toBeNull();
 
     Queue::assertPushed(PrepararListasDeSorteo::class, fn (PrepararListasDeSorteo $job): bool => $job->sorteoId === $sorteo->id);
+});
+
+it('clears the error of a failed list that a confirmation outdates', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria22 = diariaPoceada($sorteo, '2026-12-22');
+    InstanciaSorteo::query()->update(['lista_error' => 'No se pudo preparar la lista.']);
+    $carga = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], ImportStatus::PorConfirmar);
+
+    ConfirmarImportacionPoceada::execute($carga);
+
+    expect($diaria21->refresh()->lista_error)->toBeNull()
+        ->and($diaria22->refresh()->lista_error)->toBe('No se pudo preparar la lista.');
 });
 
 it('leaves finished or already drawn instances untouched when confirming', function () {
@@ -344,3 +360,22 @@ it('evaluates the breakdown with a fixed number of queries however many imports 
         ->and($resumen[1]['puede_descartar'])->toBeTrue()
         ->and($resumen[0]['puede_confirmar'])->toBeTrue();
 });
+
+it('keeps a committed confirmation or discard when the list job cannot be queued', function (string $accion, ImportStatus $estado, ImportStatus $esperado) {
+    Exceptions::fake();
+    $sorteo = sorteoPoceada();
+    $carga = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], $estado);
+    $falla = new RuntimeException('La cola no responde.');
+    $conexion = Mockery::mock(ConexionDeCola::class);
+    $conexion->shouldReceive('push')->andThrow($falla);
+    Queue::shouldReceive('connection')->andReturn($conexion);
+
+    $accion === 'confirmar' ? ConfirmarImportacionPoceada::execute($carga) : DescartarImportacionPoceada::execute($carga);
+
+    expect($carga->refresh()->status)->toBe($esperado);
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e === $falla);
+})->with([
+    'confirmar' => ['confirmar', ImportStatus::PorConfirmar, ImportStatus::Completada],
+    'descartar uno por confirmar' => ['descartar', ImportStatus::PorConfirmar, ImportStatus::Descartada],
+    'descartar uno confirmado' => ['descartar', ImportStatus::Completada, ImportStatus::Descartada],
+]);

@@ -9,12 +9,28 @@ use App\Actions\Action;
  *
  * Interpreta una línea del archivo de apuestas de la Poceada (ancho fijo, posiciones de la
  * especificación). Es una función pura: no toca la base ni el framework.
+ *
+ * El registro ocupa 103 caracteres; después solo se aceptan espacios de relleno, hasta LARGO_MAXIMO
+ * caracteres en total. Nada de la línea se descarta en silencio: un \r dentro de la línea (archivo con
+ * fin de línea solo \r) o un texto después del registro son errores de la línea.
  */
 abstract class LeerLineaPoceada extends Action
 {
-    private const LARGO_MINIMO = 103;
+    private const LARGO_DEL_REGISTRO = 103;
+
+    /** Largo máximo de una línea, sin el fin de línea: el registro y sus espacios de relleno. */
+    public const LARGO_MAXIMO = 1024;
+
+    /**
+     * Bytes que ocupa a lo sumo una línea válida tal como se lee del archivo: el largo máximo, la marca
+     * BOM de UTF-8 y el fin de línea \r\n. Quien lee el archivo puede guardar solo los primeros
+     * BYTES_MAXIMOS_POR_LINEA + 1 bytes de cada línea: con eso ya se sabe que una más larga es un error.
+     */
+    public const BYTES_MAXIMOS_POR_LINEA = self::LARGO_MAXIMO + 3 + 2;
 
     private const POSICION_ESTADO = 84;
+
+    private const FIN_DE_LINEA_INVALIDO = 'Fin de línea inválido: hay un retorno de carro (\r) dentro de la línea. Cada ticket va en su propia línea, terminada en \r\n o \n.';
 
     /** @var array<string, array{0: int, 1: int}> nombre => [inicio desde 0, largo] */
     private const CAMPOS_NUMERICOS = [
@@ -31,6 +47,7 @@ abstract class LeerLineaPoceada extends Action
         'importe' => [73, 9],
         'cantidad_apuestas' => [82, 2],
         'numeros' => [85, 10],
+        'id_moneda' => [101, 1],
     ];
 
     /**
@@ -38,6 +55,12 @@ abstract class LeerLineaPoceada extends Action
      */
     public static function execute(string $linea): array
     {
+        if (strlen($linea) > self::BYTES_MAXIMOS_POR_LINEA) {
+            return str_contains(rtrim($linea, "\r\n"), "\r")
+                ? self::error('fin_de_linea', self::FIN_DE_LINEA_INVALIDO)
+                : self::demasiadoLarga();
+        }
+
         if (str_starts_with($linea, "\xEF\xBB\xBF")) {
             $linea = substr($linea, 3);
         }
@@ -48,10 +71,22 @@ abstract class LeerLineaPoceada extends Action
             return ['tipo' => 'vacia'];
         }
 
+        if (str_contains($linea, "\r")) {
+            return self::error('fin_de_linea', self::FIN_DE_LINEA_INVALIDO);
+        }
+
         $largo = strlen($linea);
 
-        if ($largo < self::LARGO_MINIMO) {
-            return self::error('incompleta', 'Línea incompleta: tiene '.$largo.' caracteres y se necesitan '.self::LARGO_MINIMO.'.');
+        if ($largo > self::LARGO_MAXIMO) {
+            return self::demasiadoLarga();
+        }
+
+        if ($largo < self::LARGO_DEL_REGISTRO) {
+            return self::error('incompleta', 'Línea incompleta: tiene '.$largo.' caracteres y se necesitan '.self::LARGO_DEL_REGISTRO.'.');
+        }
+
+        if (rtrim(substr($linea, self::LARGO_DEL_REGISTRO), ' ') !== '') {
+            return self::error('longitud', 'Línea más larga que el registro: tiene '.$largo.' caracteres y después del carácter '.self::LARGO_DEL_REGISTRO.' solo puede haber espacios.');
         }
 
         $estado = $linea[self::POSICION_ESTADO];
@@ -113,6 +148,14 @@ abstract class LeerLineaPoceada extends Action
                 'estado' => $estado === 'R' ? 'R' : null,
             ],
         ];
+    }
+
+    /**
+     * @return array{tipo: 'error', codigo: string, motivo: string}
+     */
+    private static function demasiadoLarga(): array
+    {
+        return self::error('longitud', 'Línea demasiado larga: tiene más de '.self::LARGO_MAXIMO.' caracteres.');
     }
 
     /**

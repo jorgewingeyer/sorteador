@@ -125,7 +125,8 @@ class ProcesarBloquePoceada implements ShouldQueue
     }
 
     /**
-     * Lee las líneas del bloque desde el archivo guardado de la carga.
+     * Lee las líneas del bloque desde el archivo guardado de la carga. De una línea demasiado larga
+     * guarda solo el comienzo, que alcanza para marcarla como error.
      *
      * @return list<string>
      */
@@ -144,8 +145,8 @@ class ProcesarBloquePoceada implements ShouldQueue
                 throw new RuntimeException('No se pudo ubicar el bloque '.$this->numero.' en el archivo de la carga.');
             }
 
-            while (count($lineas) < $this->lineas && ($linea = fgets($stream)) !== false) {
-                $lineas[] = $linea;
+            while (count($lineas) < $this->lineas && ($linea = ImportarArchivoPoceada::leerLinea($stream)) !== null) {
+                $lineas[] = $linea[0];
             }
         } finally {
             fclose($stream);

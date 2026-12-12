@@ -25,6 +25,9 @@ abstract class ImportarArchivoPoceada extends Action
 {
     public const LINEAS_POR_BLOQUE = 10000;
 
+    /** Bytes que se piden al archivo por lectura mientras se recorre una línea. */
+    private const BYTES_POR_LECTURA = 8192;
+
     /**
      * @var array{tickets: int, anulados: int, reimpresos: int, vacias: int, errores: int, repetidos: int, errores_por_motivo: array<string, int>, por_fecha: array<string, int>}
      */
@@ -89,8 +92,9 @@ abstract class ImportarArchivoPoceada extends Action
     }
 
     /**
-     * Rechaza la carga si el sorteo no es de Poceada, si hay otra carga sin terminar, si el mismo
-     * archivo ya está cargado (salvo que esa carga se haya descartado o haya fallado) o si está vacío.
+     * Rechaza la carga si el sorteo no es de Poceada, si su final ya tiene ganadores (sus tickets no se
+     * podrían confirmar), si hay otra carga sin terminar, si el mismo archivo ya está cargado (salvo que
+     * esa carga se haya descartado o haya fallado) o si está vacío.
      *
      * @throws ValidationException
      */
@@ -100,12 +104,16 @@ abstract class ImportarArchivoPoceada extends Action
             throw self::rechazo('Este sorteo no es de modalidad Estímulo Poceada.');
         }
 
+        if (ConfirmarImportacionPoceada::finalConGanadores($sorteo->id)) {
+            throw self::rechazo(ConfirmarImportacionPoceada::FINAL_CON_GANADORES);
+        }
+
         $hayOtraSinTerminar = $sorteo->importaciones()
             ->whereIn('status', [ImportStatus::Procesando, ImportStatus::PorConfirmar])
             ->exists();
 
         if ($hayOtraSinTerminar) {
-            throw self::rechazo('Hay otro archivo en proceso o sin confirmar. Confírmelo o descártelo antes de cargar otro.');
+            throw self::rechazo('Hay otro archivo en proceso o sin confirmar. Confírmalo o descártalo antes de cargar otro.');
         }
 
         $mismoArchivo = $sorteo->importaciones()
@@ -141,20 +149,50 @@ abstract class ImportarArchivoPoceada extends Action
         $offset = 0;
 
         try {
-            while (($linea = fgets($handle)) !== false) {
+            while (($linea = self::leerLinea($handle)) !== null) {
                 if ($totalLineas % self::LINEAS_POR_BLOQUE === 0) {
                     $bloques[] = [$offset, $totalLineas + 1, 0];
                 }
 
                 $bloques[count($bloques) - 1][2]++;
                 $totalLineas++;
-                $offset += strlen($linea);
+                $offset += $linea[1];
             }
         } finally {
             fclose($handle);
         }
 
         return [$totalLineas, $bloques];
+    }
+
+    /**
+     * Lee la línea siguiente, hasta el \n incluido, sin guardar en memoria más que su comienzo: los
+     * primeros LeerLineaPoceada::BYTES_MAXIMOS_POR_LINEA + 1 bytes, que alcanzan para clasificarla (una
+     * línea más larga es un error de longitud o de fin de línea). Así un archivo sin \n, como uno con fin
+     * de línea solo \r, se recorre sin cargarlo entero.
+     *
+     * @param  resource  $stream
+     * @return array{0: string, 1: int}|null El comienzo de la línea y cuántos bytes ocupa entera, o null al final del archivo
+     */
+    public static function leerLinea($stream): ?array
+    {
+        $maximo = LeerLineaPoceada::BYTES_MAXIMOS_POR_LINEA + 1;
+        $comienzo = '';
+        $bytes = 0;
+
+        while (($trozo = fgets($stream, self::BYTES_POR_LECTURA + 1)) !== false) {
+            $bytes += strlen($trozo);
+
+            if (strlen($comienzo) < $maximo) {
+                $comienzo .= substr($trozo, 0, $maximo - strlen($comienzo));
+            }
+
+            if (str_ends_with($trozo, "\n")) {
+                break;
+            }
+        }
+
+        return $bytes === 0 ? null : [$comienzo, $bytes];
     }
 
     private static function rechazo(string $mensaje): ValidationException

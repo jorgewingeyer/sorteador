@@ -10,7 +10,9 @@ class PrepararListasDeSorteo implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public int $sorteoId) {}
+    public int $timeout = 600;
+
+    public function __construct(public int $sorteoId, public ?int $instanciaId = null) {}
 
     public function handle(): void
     {

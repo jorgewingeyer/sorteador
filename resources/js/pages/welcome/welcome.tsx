@@ -20,6 +20,7 @@ interface WelcomeProps {
     /** Diseño de la pantalla al abrirla. Después lo actualiza cada consulta al servidor. */
     diseno?: string | null;
     sonido?: boolean;
+    /** Modalidad al abrir la página. Después la actualiza cada consulta al servidor. */
     modalidad?: Modalidad;
     /** Cifras del cartón más largo del sorteo activo. */
     cifras?: number;
@@ -52,7 +53,7 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
         cancelar: () => vigente.current.escena?.cancelar(),
     }));
 
-    const { isDrawing, isLocked, winner, showConfetti, countdown, fase, pantallaRecibida, handleDraw, resetRaffle } = useRaffle({
+    const { isDrawing, isLocked, winner, showConfetti, countdown, fase, pantallaRecibida, modalidadRecibida, handleDraw, resetRaffle } = useRaffle({
         instanciaSorteoId,
         sorteoNombre,
         instanciaNombre,
@@ -100,7 +101,7 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
                 modulo={escena.modulo}
                 raizRef={escena.raizRef}
                 sorteoNombre={sorteoNombre}
-                modalidad={modalidad}
+                modalidad={modalidadRecibida ?? modalidad}
                 instanciaNombre={instanciaNombre}
                 countdown={countdown}
                 winner={winner}

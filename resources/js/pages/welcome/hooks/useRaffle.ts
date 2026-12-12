@@ -6,6 +6,7 @@ import type { FasePantalla } from '../disenos/cambio';
 import { normalizarDiseno, type DisenoId } from '../disenos/catalogo';
 import type { WinnerResult } from '../types';
 import { correrCuenta, sleep } from '../utils/countdown';
+import type { Modalidad } from '../utils/textos-modalidad';
 
 /**
  * Parte visual del sorteo: el diseño activo. El flujo le avisa cada momento y espera
@@ -40,6 +41,8 @@ interface UseRaffleReturn {
     countdown: number | null;
     fase: FasePantalla;
     pantallaRecibida: PantallaRecibida | null;
+    /** Modalidad del sorteo activo según la última consulta; `null` hasta recibirla. */
+    modalidadRecibida: Modalidad | null;
     handleDraw: () => Promise<void>;
     resetRaffle: () => void;
 }
@@ -62,6 +65,7 @@ export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre, pr
     const [showConfetti, setShowConfetti] = useState(false);
     const [countdown, setCountdown] = useState<number | null>(null);
     const [pantallaRecibida, setPantallaRecibida] = useState<PantallaRecibida | null>(null);
+    const [modalidadRecibida, setModalidadRecibida] = useState<Modalidad | null>(null);
     const { isLocked, applyLive, takeTurn, draw } = useDrawTurn(instanciaSorteoId);
 
     // El diseño puede cambiar justo antes de la cuenta: cada paso usa el presentador vigente
@@ -171,6 +175,11 @@ export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre, pr
         live.current = draw;
         applyLive(draw);
 
+        // Si se cambia la modalidad del sorteo activo, los textos previos al sorteo la siguen sin recargar
+        if (state.sorteo?.modalidad) {
+            setModalidadRecibida(state.sorteo.modalidad);
+        }
+
         if (state.pantalla) {
             const recibida = { diseno: normalizarDiseno(state.pantalla.diseno), sonido: state.pantalla.sonido };
             setPantallaRecibida((anterior) =>
@@ -205,5 +214,5 @@ export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre, pr
 
     const fase: FasePantalla = isDrawing ? 'sorteando' : winner ? 'ganador' : 'inicio';
 
-    return { isDrawing, isLocked, winner, showConfetti, countdown, fase, pantallaRecibida, handleDraw, resetRaffle };
+    return { isDrawing, isLocked, winner, showConfetti, countdown, fase, pantallaRecibida, modalidadRecibida, handleDraw, resetRaffle };
 }

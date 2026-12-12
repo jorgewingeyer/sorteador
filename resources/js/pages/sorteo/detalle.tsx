@@ -11,23 +11,31 @@ import { participantes as participantesRoute } from '@/routes';
 import instanciasRoutes from '@/routes/instancias';
 import sorteoRoutes from '@/routes/sorteo';
 import type { BreadcrumbItem } from '@/types';
-import type { InstanciaDelSorteo, PadronDelSorteo, SorteoItem } from '@/types/sorteo';
+import type { ArchivoPoceada, InstanciaDelSorteo, Modalidad, PadronDelSorteo, SorteoItem } from '@/types/sorteo';
 import { Link, router, usePoll } from '@inertiajs/react';
 import { Pencil, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CsvImportForm from '../participantes/components/CsvImportForm';
+import ArchivosPoceada from './components/ArchivosPoceada';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
 import SorteoFormDialog from './components/SorteoFormDialog';
+import { hayQueRefrescar } from './utils/archivos-poceada';
 import { estaPreparando, pasoDeInstancia, TONO_CLASES } from './utils/pasos';
 
 interface DetalleProps {
     sorteo: SorteoItem;
     /** Nombre del sorteo activo, si es otro: activar este lo desactiva. */
     otroActivo: string | null;
+    /** Último padrón; `null` sin padrón y en Poceada. */
     padron: PadronDelSorteo | null;
+    /** Cargas de Poceada, de la más nueva a la más vieja; `null` en padrón. */
+    archivos: ArchivoPoceada[] | null;
     instancias: InstanciaDelSorteo[];
     maxUploadKb: number;
+    maxUploadKbPoceada: number;
 }
+
+const PROPS_QUE_CAMBIAN = ['sorteo', 'otroActivo', 'padron', 'archivos', 'instancias'];
 
 const plural = (cantidad: number, uno: string, varios: string) => `${cantidad.toLocaleString('es-AR')} ${cantidad === 1 ? uno : varios}`;
 const nombres = (instancias: InstanciaDelSorteo[]) => instancias.map((instancia) => instancia.nombre).join(', ');
@@ -35,12 +43,20 @@ const totalPremios = (instancia: InstanciaDelSorteo) => instancia.premios.reduce
 const firmaPremios = (instancia: InstanciaDelSorteo) => JSON.stringify(instancia.premios);
 
 /** Lo que impide sortear, en palabras. Vacío si está todo listo. */
-function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, pendientes: InstanciaDelSorteo[]): string[] {
+function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos: ArchivoPoceada[] | null, pendientes: InstanciaDelSorteo[]): string[] {
+    const modalidad = sorteo.modalidad;
     const con = (paso: InstanciaDelSorteo['paso']) => pendientes.filter((instancia) => instancia.paso === paso);
-    const empezadas = con('lista_vieja').filter((instancia) => !estaPreparando(instancia));
+    const sinLista = con('sin_lista').filter((instancia) => !estaPreparando(instancia, modalidad));
+    const empezadas = con('lista_vieja').filter((instancia) => !estaPreparando(instancia, modalidad));
     const faltantes: string[] = [];
 
-    if (padron === null) {
+    if (modalidad === 'poceada') {
+        if (archivos?.some((archivo) => archivo.status === 'por_confirmar')) {
+            faltantes.push('Hay un archivo por confirmar: revisa su desglose y confírmalo o descártalo.');
+        } else if (archivos?.[0]?.status === 'fallida') {
+            faltantes.push('El último archivo falló al procesarse: vuelve a subirlo.');
+        }
+    } else if (padron === null) {
         faltantes.push('Carga el padrón.');
     } else if (padron.status === 'fallida') {
         faltantes.push('La última importación quedó incompleta: vuelve a importar el CSV completo.');
@@ -48,8 +64,11 @@ function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, pendient
     if (con('sin_premios').length > 0) {
         faltantes.push(`Sin premios: ${nombres(con('sin_premios'))}.`);
     }
-    if (con('sin_lista').length > 0) {
-        faltantes.push(`Sin lista preparada: ${nombres(con('sin_lista'))}.`);
+    if (con('sin_tickets').length > 0) {
+        faltantes.push(`Sin tickets: ${nombres(con('sin_tickets'))}. Sube y confirma el archivo con las ventas de su día.`);
+    }
+    if (sinLista.length > 0) {
+        faltantes.push(`Sin lista preparada: ${nombres(sinLista)}.`);
     }
     if (empezadas.length > 0) {
         faltantes.push(`${nombres(empezadas)} ya empezó con el padrón anterior. Para usar el nuevo, ábrela y presiona "Limpiar y Cargar Participantes".`);
@@ -61,24 +80,39 @@ function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, pendient
     return faltantes;
 }
 
-export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, maxUploadKb }: DetalleProps) {
+/** Diaria con su día de venta, o final. Vacío en padrón. */
+function tipoDeInstancia(instancia: InstanciaDelSorteo): string | null {
+    if (instancia.tipo === 'final') {
+        return 'Final, con todos los tickets';
+    }
+
+    return instancia.tipo === 'diaria' && instancia.fecha_venta_texto ? `Diaria, ventas del ${instancia.fecha_venta_texto}` : null;
+}
+
+export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, instancias, maxUploadKb, maxUploadKbPoceada }: DetalleProps) {
     const [editando, setEditando] = useState(false);
     const [creandoInstancia, setCreandoInstancia] = useState(false);
     const [instanciaEditada, setInstanciaEditada] = useState<InstanciaDelSorteo | null>(null);
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const modalidad: Modalidad = sorteo.modalidad ?? 'padron';
+    const esPoceada = modalidad === 'poceada';
     const pendientes = instancias.filter((instancia) => instancia.estado !== 'finalizada');
     const lista = pendientes.find((instancia) => instancia.paso === 'lista');
-    const cargando = padron?.status === 'procesando';
-    const esperando = cargando || pendientes.some(estaPreparando);
-    const actualizar = cargando || (padron?.status === 'completada' && pendientes.some((instancia) => !instancia.lista_al_dia));
-    const faltantes = loQueFalta(sorteo, padron, pendientes);
+    const cargando = esPoceada ? Boolean(archivos?.some((archivo) => archivo.status === 'procesando')) : padron?.status === 'procesando';
+    const esperando = cargando || pendientes.some((instancia) => estaPreparando(instancia, modalidad));
+    const actualizar = esPoceada
+        ? hayQueRefrescar(archivos ?? [], pendientes)
+        : cargando || (padron?.status === 'completada' && pendientes.some((instancia) => !instancia.lista_al_dia));
+    const faltantes = loQueFalta(sorteo, padron, archivos, pendientes);
+    // Con archivos cargados (salvo descartados) ya no se puede cambiar la modalidad
+    const tieneCargas = esPoceada ? Boolean(archivos?.some((archivo) => archivo.status !== 'descartada')) : padron !== null;
 
     const base = pendientes.find((instancia) => instancia.premios.length > 0) ?? instancias.find((instancia) => instancia.premios.length > 0);
     const distintas = base ? pendientes.filter((instancia) => firmaPremios(instancia) !== firmaPremios(base)) : [];
 
-    const { start, stop } = usePoll(3000, { only: ['sorteo', 'otroActivo', 'padron', 'instancias'] }, { autoStart: false });
+    const { start, stop } = usePoll(3000, { only: PROPS_QUE_CAMBIAN }, { autoStart: false });
 
     useEffect(() => {
         if (!actualizar) return;
@@ -102,7 +136,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
             setError(e instanceof Error ? e.message : 'No se pudo guardar el cambio.');
         } finally {
             setGuardando(false);
-            router.reload({ only: ['sorteo', 'otroActivo', 'padron', 'instancias'] });
+            router.reload({ only: PROPS_QUE_CAMBIAN });
         }
     };
 
@@ -136,7 +170,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
         if (instancia.paso === 'finalizada') return abrir('Ver ganadores');
         if (instancia.paso === 'lista') return abrir('Ir a sortear', 'default');
 
-        if (instancia.paso === 'sin_lista' || estaPreparando(instancia)) {
+        if (instancia.paso === 'sin_lista' || estaPreparando(instancia, modalidad)) {
             return (
                 <Button size="sm" variant="outline" disabled={guardando} onClick={() => prepararLista(instancia)}>
                     Preparar lista
@@ -198,6 +232,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
                     <Aviso
                         esperando={esperando}
                         cargando={cargando}
+                        modalidad={modalidad}
                         faltantes={faltantes}
                         sinInstancias={instancias.length === 0}
                         finalizado={instancias.length > 0 && pendientes.length === 0}
@@ -205,31 +240,35 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
                         proxima={pendientes[0]}
                     />
 
-                    <Card>
-                        <CardContent className="space-y-4">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h2 className="text-lg font-semibold">Padrón</h2>
-                                {padron && (
-                                    <span
-                                        className={cn(
-                                            'text-sm font-medium',
-                                            TONO_CLASES[padron.status === 'completada' ? 'listo' : padron.status === 'procesando' ? 'espera' : 'falta'],
-                                        )}
-                                    >
-                                        {padron.status === 'completada' ? 'Completo' : padron.status === 'procesando' ? 'Cargando' : 'Incompleto'}
-                                    </span>
-                                )}
-                            </div>
-                            {padron && <DatosPadron padron={padron} />}
-                            <CsvImportForm initialSorteoId={sorteo.id} maxUploadKb={maxUploadKb} compact />
-                            <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm text-muted-foreground">
-                                <span>Al terminar la carga, las listas de las instancias que aún no empezaron se preparan solas.</span>
-                                <Link href={participantesRoute.url({ query: { sorteo_id: String(sorteo.id) } })} className="underline underline-offset-4">
-                                    Ver inscriptos e historial
-                                </Link>
-                            </div>
-                        </CardContent>
-                    </Card>
+                    {esPoceada ? (
+                        <ArchivosPoceada sorteo={sorteo} archivos={archivos ?? []} maxUploadKb={maxUploadKbPoceada} />
+                    ) : (
+                        <Card>
+                            <CardContent className="space-y-4">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <h2 className="text-lg font-semibold">Padrón</h2>
+                                    {padron && (
+                                        <span
+                                            className={cn(
+                                                'text-sm font-medium',
+                                                TONO_CLASES[padron.status === 'completada' ? 'listo' : padron.status === 'procesando' ? 'espera' : 'falta'],
+                                            )}
+                                        >
+                                            {padron.status === 'completada' ? 'Completo' : padron.status === 'procesando' ? 'Cargando' : 'Incompleto'}
+                                        </span>
+                                    )}
+                                </div>
+                                {padron && <DatosPadron padron={padron} />}
+                                <CsvImportForm initialSorteoId={sorteo.id} maxUploadKb={maxUploadKb} compact />
+                                <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm text-muted-foreground">
+                                    <span>Al terminar la carga, las listas de las instancias que aún no empezaron se preparan solas.</span>
+                                    <Link href={participantesRoute.url({ query: { sorteo_id: String(sorteo.id) } })} className="underline underline-offset-4">
+                                        Ver inscriptos e historial
+                                    </Link>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
 
                     <Card>
                         <CardContent className="space-y-3">
@@ -276,7 +315,8 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
                             {instancias.length === 0 && <p className="text-sm text-muted-foreground">No hay instancias. Agrega una por cada fecha.</p>}
                             <ul>
                                 {instancias.map((instancia) => {
-                                    const { texto, tono } = pasoDeInstancia(instancia);
+                                    const { texto, tono } = pasoDeInstancia(instancia, modalidad);
+                                    const tipo = tipoDeInstancia(instancia);
 
                                     return (
                                         <li
@@ -288,12 +328,13 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
                                                 <div className="text-muted-foreground">
                                                     {instancia.fecha_ejecucion_input && formatFechaHora(instancia.fecha_ejecucion_input)}
                                                 </div>
+                                                {tipo && <div className="text-muted-foreground">{tipo}</div>}
                                             </div>
                                             <div className={TONO_CLASES[tono]}>{texto}</div>
                                             <div className="text-muted-foreground">
                                                 {instancia.ganadores > 0
                                                     ? `${instancia.ganadores} de ${plural(totalPremios(instancia), 'premio sorteado', 'premios sorteados')}${instancia.entregas_pendientes > 0 ? `, ${plural(instancia.entregas_pendientes, 'entrega pendiente', 'entregas pendientes')}` : ''}`
-                                                    : `${plural(instancia.participantes, 'cartón', 'cartones')}, ${plural(totalPremios(instancia), 'premio', 'premios')}`}
+                                                    : `${esPoceada ? plural(instancia.participantes, 'ticket', 'tickets') : plural(instancia.participantes, 'cartón', 'cartones')}, ${plural(totalPremios(instancia), 'premio', 'premios')}`}
                                             </div>
                                             <div className="flex flex-wrap gap-2 xl:justify-end">
                                                 {instancia.estado !== 'finalizada' && (
@@ -312,18 +353,26 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
                 </div>
 
                 <SorteoFormDialog
-                    key={`${sorteo.nombre}|${sorteo.descripcion ?? ''}|${sorteo.diseno ?? ''}`}
+                    key={`${sorteo.nombre}|${sorteo.descripcion ?? ''}|${sorteo.diseno ?? ''}|${modalidad}`}
                     sorteo={sorteo}
+                    tieneCargas={tieneCargas}
                     open={editando}
                     onOpenChange={setEditando}
                 />
-                <InstanciaFormDialog open={creandoInstancia} onOpenChange={setCreandoInstancia} sorteoId={sorteo.id} />
+                <InstanciaFormDialog
+                    key={`nueva-${modalidad}`}
+                    open={creandoInstancia}
+                    onOpenChange={setCreandoInstancia}
+                    sorteoId={sorteo.id}
+                    modalidad={modalidad}
+                />
                 {instanciaEditada && (
                     <InstanciaFormDialog
                         key={instanciaEditada.id}
                         open
                         onOpenChange={() => setInstanciaEditada(null)}
                         sorteoId={sorteo.id}
+                        modalidad={modalidad}
                         instancia={instanciaEditada}
                     />
                 )}
@@ -335,6 +384,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, instancias, 
 interface AvisoProps {
     esperando: boolean;
     cargando: boolean;
+    modalidad: Modalidad;
     faltantes: string[];
     sinInstancias: boolean;
     finalizado: boolean;
@@ -342,7 +392,7 @@ interface AvisoProps {
     proxima?: InstanciaDelSorteo;
 }
 
-function Aviso({ esperando, cargando, faltantes, sinInstancias, finalizado, lista, proxima }: AvisoProps) {
+function Aviso({ esperando, cargando, modalidad, faltantes, sinInstancias, finalizado, lista, proxima }: AvisoProps) {
     const caja = 'flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border px-5 py-4 text-sm';
 
     if (finalizado) {
@@ -367,7 +417,9 @@ function Aviso({ esperando, cargando, faltantes, sinInstancias, finalizado, list
     if (esperando) {
         return (
             <div className={cn(caja, 'border-blue-600/50 bg-blue-50 dark:bg-blue-950/30')} role="status">
-                <strong className={TONO_CLASES.espera}>{cargando ? 'Cargando el padrón' : 'Preparando las listas'}</strong>
+                <strong className={TONO_CLASES.espera}>
+                    {cargando ? (modalidad === 'poceada' ? 'Procesando el archivo' : 'Cargando el padrón') : 'Preparando las listas'}
+                </strong>
                 <span>Mientras tanto no se puede sortear. Esta página se actualiza sola.</span>
             </div>
         );

@@ -129,7 +129,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                         isFinalizada={isFinalizada}
                         isLocked={isLocked}
                         disabled={loading || isLocked || participantsCount === 0}
-                        motivo={motivoDeEspera(paso, instancia.fecha_ejecucion_input)}
+                        motivo={motivoDeEspera(paso, instancia, sorteo.modalidad)}
                         onExecute={handleExecute}
                     />
                     <GanadoresList ganadores={ganadores} onEntregar={handleEntregar} onVerEntrega={handleVerEntrega} />
@@ -142,10 +142,11 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                 </div>
 
                 <InstanciaFormDialog
-                    key={`${instancia.nombre}-${instancia.fecha_ejecucion_input}`}
+                    key={`${instancia.nombre}-${instancia.fecha_ejecucion_input}-${instancia.tipo}-${instancia.fecha_venta}`}
                     open={showEditModal}
                     onOpenChange={setShowEditModal}
                     sorteoId={sorteo.id}
+                    modalidad={sorteo.modalidad}
                     instancia={instancia}
                 />
 

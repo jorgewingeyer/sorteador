@@ -1,0 +1,387 @@
+import type {
+    ArchivoPoceada,
+    FechaDeArchivoPoceada,
+    InstanciaDelSorteo,
+} from '@/types/sorteo';
+import { describe, expect, it } from 'vitest';
+import {
+    avisoDeDetallesRecortados,
+    avisoDeFecha,
+    consecuenciaDeDescartar,
+    contadoresDeArchivo,
+    dondeJuega,
+    erroresPorMotivo,
+    estadoDeArchivo,
+    fechaDeVentaTexto,
+    hayArchivoSinTerminar,
+    hayQueRefrescar,
+    problemaDelArchivo,
+    shaAbreviado,
+    tamanoMaximo,
+    ticketsSoloEnLaFinal,
+} from './archivos-poceada';
+
+function archivo(cambios: Partial<ArchivoPoceada>): ArchivoPoceada {
+    return {
+        id: 1,
+        file_name: 'poceada-21-12.txt',
+        sha256: 'a'.repeat(64),
+        status: 'por_confirmar',
+        created_at: '2026-12-22T03:00:00.000000Z',
+        usuario: 'Operador',
+        total_rows: 0,
+        procesadas: 0,
+        resumen: {},
+        errores: [],
+        fechas: [],
+        puede_confirmar: true,
+        motivo_no_confirmar: null,
+        puede_descartar: true,
+        motivo_no_descartar: null,
+        ...cambios,
+    };
+}
+
+function fecha(cambios: Partial<FechaDeArchivoPoceada>): FechaDeArchivoPoceada {
+    return {
+        fecha: '2026-12-21',
+        tickets: 10,
+        aviso: 'diaria_pendiente',
+        instancia: 'Diaria 21/12',
+        ...cambios,
+    };
+}
+
+function instancia(cambios: Partial<InstanciaDelSorteo>): InstanciaDelSorteo {
+    return {
+        id: 1,
+        nombre: 'Diaria 21/12',
+        fecha_ejecucion: '22/12/2026 21:00',
+        fecha_ejecucion_input: '2026-12-22T21:00',
+        estado: 'pendiente',
+        tipo: 'diaria',
+        fecha_venta: '2026-12-21',
+        fecha_venta_texto: '21/12/2026',
+        sorteo_id: 1,
+        created_at: '12/12/2026 10:00',
+        paso: 'lista',
+        participantes: 0,
+        lista_al_dia: true,
+        ganadores: 0,
+        entregas_pendientes: 0,
+        premios: [],
+        ...cambios,
+    };
+}
+
+describe('estado de una carga', () => {
+    it('shows the progress while processing', () => {
+        expect(
+            estadoDeArchivo(
+                archivo({
+                    status: 'procesando',
+                    procesadas: 10000,
+                    total_rows: 25000,
+                }),
+            ),
+        ).toEqual({ texto: 'Procesando 10.000 de 25.000', tono: 'espera' });
+    });
+
+    it('names every other status', () => {
+        expect(
+            estadoDeArchivo(archivo({ status: 'por_confirmar' })).texto,
+        ).toBe('Por confirmar');
+        expect(estadoDeArchivo(archivo({ status: 'completada' })).texto).toBe(
+            'Confirmado',
+        );
+        expect(estadoDeArchivo(archivo({ status: 'descartada' })).texto).toBe(
+            'Descartado',
+        );
+        expect(estadoDeArchivo(archivo({ status: 'fallida' })).texto).toBe(
+            'Falló',
+        );
+    });
+});
+
+describe('datos de una carga', () => {
+    it('shortens the SHA-256 to 12 characters', () => {
+        expect(shaAbreviado('0123456789abcdef'.repeat(4))).toBe('0123456789ab');
+        expect(shaAbreviado(null)).toBe('—');
+    });
+
+    it('formats a sale date without a time zone shift', () => {
+        expect(fechaDeVentaTexto('2026-12-01')).toBe('01/12/2026');
+    });
+
+    it('keeps errors and repeated tickets as separate counters', () => {
+        const contadores = contadoresDeArchivo(
+            archivo({
+                total_rows: 120,
+                resumen: {
+                    tickets: 100,
+                    anulados: 4,
+                    reimpresos: 6,
+                    vacias: 1,
+                    errores: 3,
+                    repetidos: 12,
+                    errores_por_motivo: { incompleta: 3, repetido: 12 },
+                    por_fecha: {},
+                },
+            }),
+        );
+
+        expect(
+            Object.fromEntries(contadores.map((c) => [c.etiqueta, c.valor])),
+        ).toEqual({
+            'Líneas leídas': 120,
+            'Tickets aceptados': 100,
+            'Reimpresos aceptados': 6,
+            'Anulados descartados': 4,
+            'Líneas vacías': 1,
+            'Líneas con error': 3,
+            'Tickets repetidos': 12,
+        });
+        expect(
+            contadores.filter((c) => c.destacado).map((c) => c.etiqueta),
+        ).toEqual(['Líneas con error', 'Tickets repetidos']);
+    });
+
+    it('starts the counters at zero while the summary is empty', () => {
+        expect(
+            contadoresDeArchivo(archivo({ total_rows: 5 })).map((c) => c.valor),
+        ).toEqual([5, 0, 0, 0, 0, 0, 0]);
+    });
+
+    it('lists the errors by reason without the repeated tickets', () => {
+        expect(
+            erroresPorMotivo({
+                errores_por_motivo: {
+                    incompleta: 2,
+                    repetido: 5,
+                    fecha: 1,
+                    otro: 1,
+                },
+            }),
+        ).toEqual([
+            { motivo: 'Línea incompleta', cantidad: 2 },
+            { motivo: 'Fecha de venta inválida', cantidad: 1 },
+            { motivo: 'otro', cantidad: 1 },
+        ]);
+    });
+
+    it('accepts the empty list PHP sends for no errors', () => {
+        expect(
+            erroresPorMotivo({
+                errores_por_motivo: [] as unknown as Record<string, number>,
+            }),
+        ).toEqual([]);
+    });
+
+    it('says when only part of the error details were kept', () => {
+        const errores = Array.from({ length: 500 }, (_, i) => ({
+            line: i + 1,
+            error: 'Línea incompleta',
+        }));
+
+        expect(
+            avisoDeDetallesRecortados(
+                archivo({ errores, resumen: { errores: 600, repetidos: 700 } }),
+            ),
+        ).toBe('Se muestran las primeras 500 de 1.300 líneas con problemas.');
+        expect(
+            avisoDeDetallesRecortados(
+                archivo({
+                    errores: errores.slice(0, 2),
+                    resumen: { errores: 1, repetidos: 1 },
+                }),
+            ),
+        ).toBeNull();
+    });
+});
+
+describe('fechas de venta', () => {
+    it('warns, before confirming, which tickets play only in the final', () => {
+        expect(avisoDeFecha(fecha({}), true)).toBe('Juega en Diaria 21/12');
+        expect(
+            avisoDeFecha(fecha({ aviso: 'sin_diaria', instancia: null }), true),
+        ).toBe(
+            'No hay diaria pendiente para este día: si confirmas, estos tickets juegan solo en la final',
+        );
+        expect(avisoDeFecha(fecha({ aviso: 'diaria_sorteada' }), true)).toBe(
+            'La diaria de este día ya se sorteó: si confirmas, estos tickets juegan solo en la final',
+        );
+    });
+
+    it('describes the dates of a confirmed file without asking to confirm', () => {
+        expect(
+            avisoDeFecha(
+                fecha({ aviso: 'sin_diaria', instancia: null }),
+                false,
+            ),
+        ).toBe('No hay diaria para este día: juegan solo en la final');
+        expect(avisoDeFecha(fecha({ aviso: 'diaria_sorteada' }), false)).toBe(
+            'Diaria 21/12 ya se sorteó',
+        );
+    });
+
+    it('says where each date plays for the confirmation dialog', () => {
+        expect(dondeJuega(fecha({}))).toBe('En Diaria 21/12 y en la final');
+        expect(
+            dondeJuega(fecha({ aviso: 'sin_diaria', instancia: null })),
+        ).toBe('Solo en la final');
+        expect(dondeJuega(fecha({ aviso: 'diaria_sorteada' }))).toBe(
+            'Solo en la final',
+        );
+    });
+
+    it('adds up the tickets that play only in the final', () => {
+        expect(
+            ticketsSoloEnLaFinal([
+                fecha({ tickets: 100 }),
+                fecha({ fecha: '2026-12-25', tickets: 7, aviso: 'sin_diaria' }),
+                fecha({
+                    fecha: '2026-12-20',
+                    tickets: 3,
+                    aviso: 'diaria_sorteada',
+                }),
+            ]),
+        ).toBe(10);
+    });
+});
+
+describe('cargas en curso', () => {
+    it('blocks a new upload while one is processing or waiting', () => {
+        expect(hayArchivoSinTerminar([archivo({ status: 'procesando' })])).toBe(
+            true,
+        );
+        expect(
+            hayArchivoSinTerminar([archivo({ status: 'por_confirmar' })]),
+        ).toBe(true);
+        expect(
+            hayArchivoSinTerminar([
+                archivo({ status: 'completada' }),
+                archivo({ status: 'descartada' }),
+                archivo({ status: 'fallida' }),
+            ]),
+        ).toBe(false);
+    });
+
+    it('refreshes while a file is processed', () => {
+        expect(hayQueRefrescar([archivo({ status: 'procesando' })], [])).toBe(
+            true,
+        );
+    });
+
+    it('refreshes while a list will be built by itself', () => {
+        expect(
+            hayQueRefrescar(
+                [archivo({ status: 'completada' })],
+                [instancia({ paso: 'sin_lista', lista_al_dia: false })],
+            ),
+        ).toBe(true);
+        expect(
+            hayQueRefrescar(
+                [],
+                [
+                    instancia({
+                        tipo: 'final',
+                        paso: 'sin_lista',
+                        lista_al_dia: false,
+                    }),
+                ],
+            ),
+        ).toBe(true);
+    });
+
+    it('stops refreshing when nothing will change by itself', () => {
+        const desactualizada = instancia({
+            paso: 'sin_lista',
+            lista_al_dia: false,
+        });
+
+        expect(
+            hayQueRefrescar(
+                [archivo({ status: 'por_confirmar' })],
+                [desactualizada],
+            ),
+        ).toBe(false);
+        expect(
+            hayQueRefrescar(
+                [],
+                [
+                    instancia({ lista_al_dia: true }),
+                    instancia({
+                        id: 2,
+                        tipo: 'final',
+                        paso: 'diarias_pendientes',
+                        lista_al_dia: false,
+                    }),
+                ],
+            ),
+        ).toBe(false);
+        expect(hayQueRefrescar([archivo({ status: 'completada' })], [])).toBe(
+            false,
+        );
+    });
+});
+
+describe('subida', () => {
+    it('shows the maximum size in MB, or in KB below 1 MB', () => {
+        expect(tamanoMaximo(102400)).toBe('100 MB');
+        expect(tamanoMaximo(512)).toBe('512 KB');
+    });
+
+    it('accepts only text files within the size limit', () => {
+        expect(
+            problemaDelArchivo(
+                { name: 'ventas.TXT', type: '', size: 1024 },
+                102400,
+            ),
+        ).toBeNull();
+        expect(
+            problemaDelArchivo(
+                { name: 'ventas', type: 'text/plain', size: 1024 },
+                102400,
+            ),
+        ).toBeNull();
+        expect(
+            problemaDelArchivo(
+                { name: 'padron.csv', type: 'text/csv', size: 1024 },
+                102400,
+            ),
+        ).toBe('El archivo debe ser de texto (.txt).');
+        expect(
+            problemaDelArchivo(
+                {
+                    name: 'ventas.txt',
+                    type: 'text/plain',
+                    size: 2 * 1024 * 1024,
+                },
+                1024,
+            ),
+        ).toBe('El archivo no debe superar los 1 MB.');
+    });
+});
+
+describe('descarte', () => {
+    it('explains what happens to the tickets', () => {
+        expect(
+            consecuenciaDeDescartar(
+                archivo({ status: 'completada', resumen: { tickets: 1234 } }),
+            ),
+        ).toBe(
+            'Se borran sus tickets (1.234): dejan de participar y las listas de las instancias afectadas se vuelven a armar.',
+        );
+        expect(
+            consecuenciaDeDescartar(
+                archivo({ status: 'por_confirmar', resumen: { tickets: 1 } }),
+            ),
+        ).toBe('Se borran sus tickets (1): no van a participar.');
+        expect(consecuenciaDeDescartar(archivo({ status: 'procesando' }))).toBe(
+            'Se detiene el procesamiento y se borran los tickets ya leídos.',
+        );
+        expect(consecuenciaDeDescartar(archivo({ status: 'fallida' }))).toBe(
+            'Sus tickets ya se borraron: solo queda registrado como descartado.',
+        );
+    });
+});

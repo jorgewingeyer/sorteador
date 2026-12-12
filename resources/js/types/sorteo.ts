@@ -2,6 +2,12 @@ export type SorteoEstadoCode = 'pendiente' | 'hoy' | 'completado'
 
 export type SorteoEstadoVariant = 'secondary' | 'default' | 'outline'
 
+/** `padron`: CSV de inscriptos con cartones. `poceada`: archivos .txt con los tickets de la Poceada. */
+export type Modalidad = 'padron' | 'poceada'
+
+/** Solo en Poceada: una diaria por fecha de venta y una final con todos los tickets. */
+export type TipoInstancia = 'diaria' | 'final'
+
 export interface SorteoEstado {
   code: SorteoEstadoCode
   label: string
@@ -14,6 +20,12 @@ export interface InstanciaSorteoItem {
   fecha_ejecucion: string | null
   fecha_ejecucion_input: string | null
   estado: string
+  /** `null` en un sorteo de padrón. */
+  tipo: TipoInstancia | null
+  /** Fecha de venta de una diaria, `Y-m-d`. */
+  fecha_venta: string | null
+  /** La misma fecha como d/m/Y. */
+  fecha_venta_texto: string | null
   sorteo_id: number
   created_at: string
 }
@@ -21,13 +33,16 @@ export interface InstanciaSorteoItem {
 export type PasoInstancia =
   | 'sin_padron'
   | 'padron_procesando'
+  | 'archivo_por_confirmar'
   | 'padron_incompleto'
   | 'sin_premios'
   | 'sin_lista'
+  | 'sin_tickets'
   | 'lista_vieja'
   | 'sorteo_inactivo'
   | 'lista'
   | 'programada'
+  | 'diarias_pendientes'
   | 'finalizada'
 
 export interface SorteoResumen {
@@ -44,6 +59,58 @@ export interface PadronDelSorteo {
   total_rows: number
   processed_rows: number
   created_at: string | null
+}
+
+export type EstadoArchivoPoceada = 'procesando' | 'por_confirmar' | 'completada' | 'descartada' | 'fallida'
+
+/**
+ * Qué pasa con los tickets de una fecha de venta frente a las diarias: `diaria_pendiente` juegan en
+ * esa diaria (y en la final); `sin_diaria` y `diaria_sorteada`, solo en la final.
+ */
+export type AvisoFechaPoceada = 'diaria_pendiente' | 'sin_diaria' | 'diaria_sorteada'
+
+export interface ResumenArchivoPoceada {
+  tickets: number
+  anulados: number
+  /** Incluidos en `tickets`. */
+  reimpresos: number
+  vacias: number
+  /** Líneas que no se pudieron leer, sin contar los repetidos. */
+  errores: number
+  repetidos: number
+  /** Por código de motivo, incluido `repetido`. Vacío llega como `[]`. */
+  errores_por_motivo: Record<string, number>
+  /** Tickets por fecha de venta (`Y-m-d`). Se completa al terminar de procesar. */
+  por_fecha: Record<string, number>
+}
+
+export interface FechaDeArchivoPoceada {
+  /** `Y-m-d` */
+  fecha: string
+  tickets: number
+  aviso: AvisoFechaPoceada
+  /** Nombre de la diaria de esa fecha, si hay una. */
+  instancia: string | null
+}
+
+/** Una carga de Poceada con su desglose, tal como la arma ResumenImportacionPoceada. */
+export interface ArchivoPoceada {
+  id: number
+  file_name: string
+  sha256: string | null
+  status: EstadoArchivoPoceada
+  created_at: string
+  usuario: string | null
+  total_rows: number
+  procesadas: number
+  resumen: Partial<ResumenArchivoPoceada>
+  /** Como máximo los primeros 500, incluidos los repetidos. */
+  errores: { line: number; error: string }[]
+  fechas: FechaDeArchivoPoceada[]
+  puede_confirmar: boolean
+  motivo_no_confirmar: string | null
+  puede_descartar: boolean
+  motivo_no_descartar: string | null
 }
 
 export interface PremioAsignado {
@@ -114,7 +181,7 @@ export interface SorteoItem {
   descripcion: string | null
   /** Diseño propio de la pantalla; `null` usa el general. */
   diseno: string | null
-  modalidad?: 'padron' | 'poceada'
+  modalidad?: Modalidad
   instancias_por_sorteo: number
   is_active: boolean
   is_hidden: boolean

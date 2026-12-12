@@ -144,7 +144,7 @@ export default function SorteoList({ listSorteos }: SorteoListProps) {
                 </TableRow>
               )}
               {items.map((item) => {
-                const paso = item.resumen ? pasoDeSorteo(item.resumen) : null
+                const paso = item.resumen ? pasoDeSorteo(item.resumen, item.modalidad) : null
                 const finalizado = item.resumen?.paso === "finalizada"
                 const cantidad = item.instancias?.length ?? 0
 

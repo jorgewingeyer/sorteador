@@ -2,12 +2,17 @@
 
 namespace App\Http\Requests\Participantes;
 
+use App\Enums\ModalidadSorteo;
+use App\Models\Sorteo;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 
 class ImportRequest extends FormRequest
 {
     private const MAX_UPLOAD_KB = 51200;
+
+    public const SORTEO_POCEADA = 'Este sorteo es de modalidad Estímulo Poceada: carga el archivo .txt desde la página del sorteo.';
 
     /**
      * Tamaño máximo real: el de la aplicación o el que acepta PHP, el que sea menor.
@@ -29,8 +34,18 @@ class ImportRequest extends FormRequest
     {
         return [
             'file' => ['required', 'file', 'mimetypes:text/csv,application/vnd.ms-excel,text/plain,application/csv,application/octet-stream', 'max:'.self::maxUploadKb()],
-            'sorteo_id' => ['required', 'integer', 'exists:sorteos,id'],
+            'sorteo_id' => ['bail', 'required', 'integer', 'exists:sorteos,id', $this->rechazarSorteoPoceada(...)],
         ];
+    }
+
+    /**
+     * Los tickets de la Poceada no se cargan como padrón CSV: tienen su propia carga, en la página del sorteo.
+     */
+    private function rechazarSorteoPoceada(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (Sorteo::query()->whereKey($value)->where('modalidad', ModalidadSorteo::Poceada)->exists()) {
+            $fail(self::SORTEO_POCEADA);
+        }
     }
 
     public function messages(): array

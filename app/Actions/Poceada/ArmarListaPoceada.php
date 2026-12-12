@@ -28,12 +28,17 @@ use Throwable;
  */
 abstract class ArmarListaPoceada extends Action
 {
+    public const INSTANCIA_FINALIZADA = 'La instancia ya finalizó: no se puede volver a armar su lista.';
+
+    public const INSTANCIA_CON_GANADORES = 'La instancia ya tiene ganadores: su lista no se vuelve a armar.';
+
     /**
      * Vuelve a armar la lista de la instancia.
      *
      * @return int Cantidad de tickets de la lista
      *
-     * @throws RuntimeException Si la instancia finalizó, ya tiene ganadores o la lista no quedó ordenada por ticket.
+     * @throws RuntimeException Si la instancia finalizó, ya tiene ganadores, no es de Poceada, es una diaria sin
+     *                          fecha de venta o la lista no quedó ordenada por ticket.
      */
     public static function execute(int $instanciaId): int
     {
@@ -127,14 +132,14 @@ abstract class ArmarListaPoceada extends Action
     /**
      * Una lista de Poceada se arma solo antes del primer sorteo de la instancia.
      */
-    private static function motivoParaNoArmar(InstanciaSorteo $instancia): ?string
+    public static function motivoParaNoArmar(InstanciaSorteo $instancia): ?string
     {
         if ($instancia->estado === InstanciaStatus::Finalizada) {
-            return 'La instancia ya finalizó: no se puede volver a armar su lista.';
+            return self::INSTANCIA_FINALIZADA;
         }
 
         if ($instancia->ganadores()->exists()) {
-            return 'La instancia ya tiene ganadores: su lista no se vuelve a armar.';
+            return self::INSTANCIA_CON_GANADORES;
         }
 
         return null;
@@ -144,10 +149,12 @@ abstract class ArmarListaPoceada extends Action
      * Reemplaza la lista de la instancia bloqueada. Los tickets pasan de tabla a tabla en una sola
      * sentencia, sin traerlos a PHP.
      *
-     * @throws RuntimeException Si la lista no quedó ordenada por número de ticket.
+     * @throws RuntimeException Si la instancia no es de Poceada, es una diaria sin fecha de venta o la lista no quedó ordenada por número de ticket.
      */
     private static function armar(InstanciaSorteo $instancia): int
     {
+        self::exigirInstanciaFiltrable($instancia);
+
         DB::table('participantes_sorteo')->where('instancia_sorteo_id', $instancia->id)->delete();
 
         $tickets = DB::table('tickets_poceada')
@@ -169,6 +176,22 @@ abstract class ArmarListaPoceada extends Action
         $instancia->update(['lista_armada_en' => now(), 'import_log_id' => null]);
 
         return $cantidad;
+    }
+
+    /**
+     * La lista sale de los tickets del sorteo y, en una diaria, de su fecha de venta: sin una de las dos no se sabe qué tickets van.
+     *
+     * @throws RuntimeException
+     */
+    private static function exigirInstanciaFiltrable(InstanciaSorteo $instancia): void
+    {
+        if (! $instancia->sorteo->esPoceada()) {
+            throw new RuntimeException('La instancia no es de un sorteo de modalidad Estímulo Poceada.');
+        }
+
+        if (! $instancia->esFinal() && $instancia->fecha_venta === null) {
+            throw new RuntimeException('La diaria no tiene fecha de venta: no se puede armar su lista.');
+        }
     }
 
     /**

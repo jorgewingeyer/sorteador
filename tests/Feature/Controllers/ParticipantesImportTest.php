@@ -38,14 +38,30 @@ it('reports an error when the csv has no rows', function () {
     expect(ImportLog::sole()->status)->toBe(ImportStatus::Fallida);
 });
 
-it('rejects a sorteo that does not exist', function () {
+it('rejects a sorteo that does not exist', function (mixed $sorteoId) {
     Queue::fake();
     $file = UploadedFile::fake()->createWithContent('padron.csv', "Nombre,DNI,Nro. Carton\nJuan,111,1\n");
 
-    $this->post(route('participantes.import'), ['file' => $file, 'sorteo_id' => 999])
+    $this->post(route('participantes.import'), ['file' => $file, 'sorteo_id' => $sorteoId])
         ->assertSessionHasErrors('sorteo_id');
 
     Queue::assertNothingPushed();
+})->with([
+    'id inexistente' => [999],
+    'id que no es un número' => ['abc'],
+]);
+
+it('rejects a Poceada sorteo and points to its own upload', function () {
+    Queue::fake();
+    $poceada = sorteoPoceada();
+    $file = UploadedFile::fake()->createWithContent('padron.csv', "Nombre,DNI,Nro. Carton\nJuan,111,1\n");
+
+    $this->post(route('participantes.import'), ['file' => $file, 'sorteo_id' => $poceada->id])
+        ->assertSessionHasErrors(['sorteo_id' => 'Este sorteo es de modalidad Estímulo Poceada: carga el archivo .txt desde la página del sorteo.']);
+
+    Queue::assertNothingPushed();
+    expect(ImportLog::count())->toBe(0)
+        ->and(Inscripto::count())->toBe(0);
 });
 
 it('tells the user why participants cannot be cleaned while the import is unfinished', function () {

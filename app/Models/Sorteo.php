@@ -21,6 +21,15 @@ class Sorteo extends Model
             'diseno',
             'modalidad'];
 
+    /**
+     * El mismo valor por defecto que la columna, para que un sorteo recién creado ya sepa su modalidad.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'modalidad' => ModalidadSorteo::Padron->value,
+    ];
+
     protected $casts = [
         'is_active' => 'boolean',
         'hidden_at' => 'datetime',

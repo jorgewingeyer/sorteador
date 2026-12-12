@@ -11,6 +11,8 @@ use App\Models\Premio;
 use App\Models\PremioInstancia;
 use App\Models\Sorteo;
 
+require_once __DIR__.'/Support/LineasPoceada.php';
+
 /*
 |--------------------------------------------------------------------------
 | Test Case

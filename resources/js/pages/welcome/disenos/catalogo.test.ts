@@ -49,9 +49,17 @@ describe('3D-only designs', () => {
         expect(esEscena3D('urna')).toBe(true);
     });
 
+    it('knows the ball drum design', () => {
+        expect(normalizarDiseno('bolillero')).toBe('bolillero');
+        expect(moduloDeEscena('bolillero', true)).toBe('bolillero');
+        expect(temaDe('bolillero')).toBe('bolillero');
+        expect(esEscena3D('bolillero')).toBe(true);
+    });
+
     it('shows the classic design for a 3D-only design without WebGL 2', () => {
         expect(moduloDeEscena('anio-nuevo', false)).toBeNull();
         expect(moduloDeEscena('urna', false)).toBeNull();
+        expect(moduloDeEscena('bolillero', false)).toBeNull();
     });
 });
 

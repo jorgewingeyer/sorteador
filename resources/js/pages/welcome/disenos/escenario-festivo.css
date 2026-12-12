@@ -391,11 +391,27 @@
     --label: linear-gradient(180deg, #ffffff, #ecd4ff 50%, #b98ae6);
     --pill: rgba(30, 8, 58, 0.62);
 }
+.escenario-festivo[data-theme='bolillero'] {
+    --accent: #ffd08a;
+    --cd-top: 21%;
+    --cd-size: 18cqh;
+    --wl-top: 14%;
+    --wp-top: 77%;
+    --cd-glow: rgba(255, 190, 100, 0.55);
+    --btn-bg: linear-gradient(135deg, #fff1cf, #e0a040 50%, #ffd98a);
+    --btn-fg: #3a1d05;
+    --btn-border: #8a5a1c;
+    --btn-glow: rgba(255, 170, 60, 0.45);
+    --label: linear-gradient(180deg, #fff3d6, #f0b75a 55%, #b0701a);
+    --pill: rgba(36, 18, 6, 0.62);
+}
 /* Premio y fecha sobre una píldora del color del tema, para que se lean sobre la escena */
 .escenario-festivo[data-theme='anio'] .win-prize span,
 .escenario-festivo[data-theme='anio'] .win-date span,
 .escenario-festivo[data-theme='urna'] .win-prize span,
-.escenario-festivo[data-theme='urna'] .win-date span {
+.escenario-festivo[data-theme='urna'] .win-date span,
+.escenario-festivo[data-theme='bolillero'] .win-prize span,
+.escenario-festivo[data-theme='bolillero'] .win-date span {
     background: var(--pill);
     padding: 0.5cqh 2.4cqh;
     border-radius: 99px;

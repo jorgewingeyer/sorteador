@@ -8,6 +8,7 @@ it('names every design for the panel', function () {
     expect(DisenoPantalla::opciones())->toBe([
         ['value' => 'clasico', 'label' => 'Clásico'],
         ['value' => 'urna', 'label' => 'Urna de sorteo'],
+        ['value' => 'bolillero', 'label' => 'Bolillero clásico'],
         ['value' => 'navidad-regalo', 'label' => 'Navidad · Regalo sorpresa'],
         ['value' => 'navidad-esferas', 'label' => 'Navidad · Esferas del árbol'],
         ['value' => 'navidad-luces', 'label' => 'Navidad · Árbol de luces'],

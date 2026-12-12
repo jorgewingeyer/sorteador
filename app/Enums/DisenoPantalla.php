@@ -9,6 +9,7 @@ enum DisenoPantalla: string
 {
     case Clasico = 'clasico';
     case Urna = 'urna';
+    case Bolillero = 'bolillero';
     case NavidadRegalo = 'navidad-regalo';
     case NavidadEsferas = 'navidad-esferas';
     case NavidadLuces = 'navidad-luces';
@@ -19,6 +20,7 @@ enum DisenoPantalla: string
         return match ($this) {
             self::Clasico => 'Clásico',
             self::Urna => 'Urna de sorteo',
+            self::Bolillero => 'Bolillero clásico',
             self::NavidadRegalo => 'Navidad · Regalo sorpresa',
             self::NavidadEsferas => 'Navidad · Esferas del árbol',
             self::NavidadLuces => 'Navidad · Árbol de luces',

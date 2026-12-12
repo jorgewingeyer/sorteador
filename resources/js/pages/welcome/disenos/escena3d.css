@@ -12,6 +12,15 @@
         #08020f 100%
     );
 }
+.escenario-festivo[data-theme='bolillero'] .e3d-fondo {
+    background: radial-gradient(
+        ellipse 110% 90% at 50% 22%,
+        #5b3416 0%,
+        #2e1809 45%,
+        #140a04 80%,
+        #080402 100%
+    );
+}
 .escenario-festivo .e3d-lienzo {
     position: absolute;
     inset: 0;

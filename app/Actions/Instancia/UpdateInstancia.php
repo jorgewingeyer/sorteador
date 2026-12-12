@@ -47,6 +47,8 @@ abstract class UpdateInstancia extends Action
                     || $fechaVenta !== $instancia->fecha_venta?->toDateString();
 
                 if ($cambioTipoOFecha) {
+                    VerificarTipoYFechaDeVenta::execute($sorteo, $tipo, $fechaVenta, $instancia->id);
+
                     if ($instancia->ganadores()->exists()) {
                         throw ValidationException::withMessages([
                             'error' => ['La instancia ya tiene ganadores: no se puede cambiar el tipo ni la fecha de venta.'],

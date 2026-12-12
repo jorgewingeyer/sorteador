@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Sorteo;
 
+use App\Actions\Instancia\VerificarTipoYFechaDeVenta;
 use App\Enums\DisenoPantalla;
 use App\Enums\ModalidadSorteo;
 use App\Enums\TipoInstancia;
@@ -14,6 +15,23 @@ class StoreRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $instancias = $this->input('instancias');
+
+        if (! is_array($instancias)) {
+            return;
+        }
+
+        foreach ($instancias as $indice => $instancia) {
+            if (is_array($instancia) && ($instancia['tipo'] ?? null) === TipoInstancia::Final->value) {
+                $instancias[$indice]['fecha_venta'] = null;
+            }
+        }
+
+        $this->merge(['instancias' => $instancias]);
     }
 
     /**
@@ -33,7 +51,7 @@ class StoreRequest extends FormRequest
 
         if ($this->esPoceada()) {
             $reglas['instancias.*.tipo'] = ['required', Rule::enum(TipoInstancia::class)];
-            $reglas['instancias.*.fecha_venta'] = ['nullable', 'date_format:Y-m-d', 'required_if:instancias.*.tipo,diaria', 'distinct'];
+            $reglas['instancias.*.fecha_venta'] = ['bail', 'nullable', 'date_format:Y-m-d', 'required_if:instancias.*.tipo,diaria', 'distinct'];
         }
 
         return $reglas;
@@ -54,7 +72,7 @@ class StoreRequest extends FormRequest
                     ->filter(fn ($instancia) => is_array($instancia) && ($instancia['tipo'] ?? null) === TipoInstancia::Final->value);
 
                 if ($finales->count() > 1) {
-                    $validator->errors()->add('instancias', 'Solo puede haber una instancia final.');
+                    $validator->errors()->add('instancias', VerificarTipoYFechaDeVenta::UNA_SOLA_FINAL);
                 }
             },
         ];
@@ -77,7 +95,7 @@ class StoreRequest extends FormRequest
             'instancias.*.tipo.enum' => 'Elige si la instancia es diaria o final.',
             'instancias.*.fecha_venta.required_if' => 'Indica la fecha de venta de la diaria.',
             'instancias.*.fecha_venta.date_format' => 'La fecha de venta no es válida.',
-            'instancias.*.fecha_venta.distinct' => 'Ya hay otra diaria con esa fecha de venta.',
+            'instancias.*.fecha_venta.distinct' => VerificarTipoYFechaDeVenta::FECHA_REPETIDA,
             'instancias.*.nombre.required' => 'El nombre es requerido.',
             'instancias.*.nombre.max' => 'El nombre no puede tener más de 255 caracteres.',
             'instancias.*.fecha_ejecucion.required' => 'Elige la fecha y la hora de ejecución.',

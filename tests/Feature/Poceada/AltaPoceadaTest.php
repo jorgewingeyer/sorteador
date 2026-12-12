@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Instancia\UpdateInstancia;
+use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Enums\InstanciaStatus;
 use App\Enums\ModalidadSorteo;
 use App\Enums\TipoInstancia;
@@ -8,7 +10,9 @@ use App\Models\Ganador;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/../../Support/LineasPoceada.php';
 
@@ -182,7 +186,9 @@ it('refuses to change the type or the sale date of an instance with winners', fu
     Queue::fake();
     $sorteo = sorteoPoceada();
     $diaria = diariaPoceada($sorteo, '2026-12-21');
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']]);
     Ganador::forceCreate([
+        'ticket_poceada_id' => $sorteo->tickets()->value('id'),
         'instancia_sorteo_id' => $diaria->id,
         'premio_instancia_id' => $diaria->premiosInstancia()->first()->id,
         'carton_number' => '1001',
@@ -265,4 +271,67 @@ it('keeps the padron creation as it was', function () {
     $this->post(route('sorteo.instancias.store', $sorteo), ['nombre' => 'B', 'fecha_ejecucion' => '2026-12-23T21:00', 'tipo' => 'diaria', 'fecha_venta' => '2026-12-21'])
         ->assertSessionHasNoErrors();
     expect(InstanciaSorteo::where('nombre', 'B')->first()->tipo)->toBeNull();
+});
+
+it('rejects malformed sale dates without hitting the database', function (mixed $fecha) {
+    $sorteo = sorteoPoceada();
+    diariaPoceada($sorteo, '2026-12-21');
+
+    $this->post(route('sorteo.instancias.store', $sorteo), ['nombre' => 'N', 'fecha_ejecucion' => '2026-12-25T21:00', 'tipo' => 'diaria', 'fecha_venta' => $fecha])
+        ->assertSessionHasErrors(['fecha_venta' => 'La fecha de venta no es válida.']);
+
+    $this->post(route('sorteo.store'), [
+        'nombre' => 'Estímulo',
+        'modalidad' => 'poceada',
+        'instancias' => [['nombre' => 'A', 'fecha_ejecucion' => '2026-12-22T21:00', 'tipo' => 'diaria', 'fecha_venta' => $fecha]],
+    ])->assertSessionHasErrors(['instancias.0.fecha_venta' => 'La fecha de venta no es válida.']);
+})->with(['text' => 'abc', 'impossible' => '2026-13-45']);
+
+it('ignores the sale date sent for a final instance', function () {
+    $sorteo = sorteoPoceada();
+    diariaPoceada($sorteo, '2026-12-21');
+
+    $this->post(route('sorteo.instancias.store', $sorteo), ['nombre' => 'F', 'fecha_ejecucion' => '2026-12-30T21:00', 'tipo' => 'final', 'fecha_venta' => 'abc'])
+        ->assertSessionHasNoErrors();
+
+    $this->post(route('sorteo.store'), [
+        'nombre' => 'Otro',
+        'modalidad' => 'poceada',
+        'instancias' => [
+            ['nombre' => 'A', 'fecha_ejecucion' => '2026-12-22T21:00', 'tipo' => 'diaria', 'fecha_venta' => '2026-12-21'],
+            ['nombre' => 'F', 'fecha_ejecucion' => '2026-12-30T21:00', 'tipo' => 'final', 'fecha_venta' => '2026-12-21'],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    expect(InstanciaSorteo::whereNotNull('fecha_venta')->where('tipo', TipoInstancia::Final)->exists())->toBeFalse();
+});
+
+it('re-checks the final and the sale date under lock when the actions are called directly', function () {
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $otra = diariaPoceada($sorteo, '2026-12-22');
+    finalPoceada($sorteo);
+    $base = ['sorteo_id' => $sorteo->id, 'nombre' => 'N', 'fecha_ejecucion' => '2026-12-25T21:00'];
+
+    expect(fn () => StoreInstanciaSorteo::execute([...$base, 'tipo' => 'final']))
+        ->toThrow(ValidationException::class, 'Solo puede haber una instancia final.')
+        ->and(fn () => StoreInstanciaSorteo::execute([...$base, 'tipo' => 'diaria', 'fecha_venta' => '2026-12-21']))
+        ->toThrow(ValidationException::class, 'Ya hay otra diaria con esa fecha de venta.')
+        ->and(fn () => UpdateInstancia::execute($otra, ['nombre' => 'X', 'fecha_ejecucion' => '2026-12-22T21:00', 'tipo' => 'diaria', 'fecha_venta' => '2026-12-21']))
+        ->toThrow(ValidationException::class, 'Ya hay otra diaria con esa fecha de venta.')
+        ->and(fn () => UpdateInstancia::execute($diaria, ['nombre' => 'X', 'fecha_ejecucion' => '2026-12-22T21:00', 'tipo' => 'final']))
+        ->toThrow(ValidationException::class, 'Solo puede haber una instancia final.');
+
+    expect($sorteo->instancias()->count())->toBe(3)
+        ->and($otra->refresh()->fecha_venta->toDateString())->toBe('2026-12-22')
+        ->and($diaria->refresh()->tipo)->toBe(TipoInstancia::Diaria);
+});
+
+it('records the modality change in the log', function () {
+    Log::spy();
+    $sorteo = Sorteo::create(['nombre' => 'Padrón', 'instancias_por_sorteo' => 1]);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Padrón', 'modalidad' => 'poceada'])->assertSessionHasNoErrors();
+
+    Log::shouldHaveReceived('info')->withArgs(fn (string $mensaje, array $datos = []): bool => ($datos['modalidad'] ?? null) === ['padron', 'poceada'])->once();
 });

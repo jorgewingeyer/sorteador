@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Instancia;
 
+use App\Actions\Instancia\VerificarTipoYFechaDeVenta;
 use App\Enums\TipoInstancia;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
@@ -15,6 +16,13 @@ class SaveRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('tipo') === TipoInstancia::Final->value) {
+            $this->merge(['fecha_venta' => null]);
+        }
     }
 
     /**
@@ -32,6 +40,7 @@ class SaveRequest extends FormRequest
         if ($sorteo?->esPoceada()) {
             $reglas['tipo'] = ['required', Rule::enum(TipoInstancia::class)];
             $reglas['fecha_venta'] = [
+                'bail',
                 'nullable',
                 'date_format:Y-m-d',
                 'required_if:tipo,'.TipoInstancia::Diaria->value,
@@ -45,7 +54,7 @@ class SaveRequest extends FormRequest
                         ->exists();
 
                     if ($repetida) {
-                        $fallar('Ya hay otra diaria con esa fecha de venta.');
+                        $fallar(VerificarTipoYFechaDeVenta::FECHA_REPETIDA);
                     }
                 };
             }
@@ -73,7 +82,7 @@ class SaveRequest extends FormRequest
                     ->exists();
 
                 if ($otraFinal) {
-                    $validator->errors()->add('tipo', 'Solo puede haber una instancia final.');
+                    $validator->errors()->add('tipo', VerificarTipoYFechaDeVenta::UNA_SOLA_FINAL);
                 }
             },
         ];

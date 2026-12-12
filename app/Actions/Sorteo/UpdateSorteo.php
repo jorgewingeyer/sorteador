@@ -26,6 +26,7 @@ abstract class UpdateSorteo extends Action
     public static function execute(Sorteo $sorteo, array $data): void
     {
         $antes = self::resumen($sorteo);
+        $modalidadAntes = $sorteo->modalidad;
 
         DB::transaction(function () use ($sorteo, $data): void {
             $modalidadNueva = isset($data['modalidad']) ? ModalidadSorteo::from($data['modalidad']) : null;
@@ -57,6 +58,7 @@ abstract class UpdateSorteo extends Action
             'user_id' => Auth::id(),
             'antes' => $antes,
             'despues' => self::resumen($sorteo),
+            ...($sorteo->modalidad !== $modalidadAntes ? ['modalidad' => [$modalidadAntes->value, $sorteo->modalidad->value]] : []),
         ]);
     }
 

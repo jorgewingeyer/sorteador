@@ -3,12 +3,14 @@
 namespace App\Actions\Sorteo;
 
 use App\Actions\Action;
+use App\Actions\Instancia\VerificarTipoYFechaDeVenta;
 use App\Enums\InstanciaStatus;
 use App\Enums\TipoInstancia;
 use App\Jobs\PrepararListasDeSorteo;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class StoreInstanciaSorteo extends Action
 {
@@ -19,24 +21,30 @@ class StoreInstanciaSorteo extends Action
      */
     public static function execute(array $data): InstanciaSorteo
     {
-        $sorteo = Sorteo::findOrFail($data['sorteo_id']);
+        $instancia = DB::transaction(function () use ($data): InstanciaSorteo {
+            $sorteo = Sorteo::query()->lockForUpdate()->findOrFail($data['sorteo_id']);
 
-        $tipo = $sorteo->esPoceada() ? TipoInstancia::tryFrom($data['tipo'] ?? '') : null;
-        $fechaVenta = $tipo === TipoInstancia::Diaria ? ($data['fecha_venta'] ?? null) : null;
+            $tipo = $sorteo->esPoceada() ? TipoInstancia::tryFrom($data['tipo'] ?? '') : null;
+            $fechaVenta = $tipo === TipoInstancia::Diaria ? ($data['fecha_venta'] ?? null) : null;
 
-        $instancia = $sorteo->instancias()->create([
-            'nombre' => $data['nombre'],
-            'fecha_ejecucion' => Carbon::parse($data['fecha_ejecucion']),
-            'estado' => InstanciaStatus::Pendiente,
-            'tipo' => $tipo,
-            'fecha_venta' => $fechaVenta,
-        ]);
+            VerificarTipoYFechaDeVenta::execute($sorteo, $tipo, $fechaVenta);
 
-        $sorteo->update([
-            'instancias_por_sorteo' => max($sorteo->instancias_por_sorteo, $sorteo->instancias()->count()),
-        ]);
+            $instancia = $sorteo->instancias()->create([
+                'nombre' => $data['nombre'],
+                'fecha_ejecucion' => Carbon::parse($data['fecha_ejecucion']),
+                'estado' => InstanciaStatus::Pendiente,
+                'tipo' => $tipo,
+                'fecha_venta' => $fechaVenta,
+            ]);
 
-        PrepararListasDeSorteo::dispatch($sorteo->id)->afterCommit();
+            $sorteo->update([
+                'instancias_por_sorteo' => max($sorteo->instancias_por_sorteo, $sorteo->instancias()->count()),
+            ]);
+
+            PrepararListasDeSorteo::dispatch($sorteo->id)->afterCommit();
+
+            return $instancia;
+        });
 
         return $instancia;
     }

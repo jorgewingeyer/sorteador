@@ -2,6 +2,8 @@
 export interface OpcionesEscena {
     /** Cifras del cartón más largo del sorteo: define cuántas esferas o lamparitas se preparan. */
     cifras: number;
+    /** La escena dejó de poder mostrarse (por ejemplo, se perdió la placa de video): la pantalla pasa al Clásico. */
+    alFallar?: (error: unknown) => void;
 }
 
 /**

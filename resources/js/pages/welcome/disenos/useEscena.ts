@@ -16,6 +16,7 @@ import {
     type ModuloDeEscena,
 } from './catalogo';
 import type { Escena, FabricaDeEscena } from './escena';
+import { avisoDeFalla } from './falla';
 import { conLimite } from './limite';
 import { debeAliviar, webgl2Disponible } from './rendimiento';
 import { Sound } from './sonido';
@@ -111,7 +112,17 @@ export function useEscena(
 
             try {
                 const escena = fabrica();
-                escena.montar(raiz, { cifras: cifrasRef.current });
+                escena.montar(raiz, {
+                    cifras: cifrasRef.current,
+                    alFallar: avisoDeFalla(
+                        escena,
+                        () => escenaRef.current,
+                        (error) => {
+                            desmontar();
+                            marcarFallo(error);
+                        },
+                    ),
+                });
                 escenaRef.current = escena;
                 cifrasMontadasRef.current = cifrasRef.current;
                 reveladaRef.current = false;

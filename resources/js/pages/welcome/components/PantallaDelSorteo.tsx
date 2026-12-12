@@ -3,6 +3,7 @@ import type { ModuloDeEscena } from '../disenos/catalogo';
 import { temaDe } from '../disenos/catalogo';
 import { EscenarioFestivo } from '../disenos/EscenarioFestivo';
 import type { WinnerResult } from '../types';
+import type { Modalidad } from '../utils/textos-modalidad';
 import { Confetti } from './Confetti';
 import { CountdownOverlay } from './CountdownOverlay';
 import { DrawButton } from './DrawButton';
@@ -10,7 +11,6 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import { InfoCard } from './InfoCard';
 import { LotteryTitle } from './LotteryTitle';
-import type { Modalidad } from '../utils/textos-modalidad';
 import { WinnerCard } from './WinnerCard';
 
 interface PantallaDelSorteoProps {

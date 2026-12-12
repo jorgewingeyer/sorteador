@@ -13,13 +13,14 @@ import sorteoRoutes from '@/routes/sorteo';
 import type { BreadcrumbItem } from '@/types';
 import type { ArchivoPoceada, InstanciaDelSorteo, Modalidad, PadronDelSorteo, SorteoItem } from '@/types/sorteo';
 import { Link, router, usePoll } from '@inertiajs/react';
+import { format } from 'date-fns';
 import { Pencil, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CsvImportForm from '../participantes/components/CsvImportForm';
 import ArchivosPoceada from './components/ArchivosPoceada';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
 import SorteoFormDialog from './components/SorteoFormDialog';
-import { hayQueRefrescar } from './utils/archivos-poceada';
+import { hayQueRefrescar, sinTicketsHastaHoy } from './utils/archivos-poceada';
 import { estaPreparando, pasoDeInstancia, TONO_CLASES } from './utils/pasos';
 
 interface DetalleProps {
@@ -42,10 +43,14 @@ const nombres = (instancias: InstanciaDelSorteo[]) => instancias.map((instancia)
 const totalPremios = (instancia: InstanciaDelSorteo) => instancia.premios.reduce((total, premio) => total + premio.cantidad, 0);
 const firmaPremios = (instancia: InstanciaDelSorteo) => JSON.stringify(instancia.premios);
 
-/** Lo que impide sortear, en palabras. Vacío si está todo listo. */
-function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos: ArchivoPoceada[] | null, pendientes: InstanciaDelSorteo[]): string[] {
+/**
+ * Lo que impide sortear, en palabras. Vacío si está todo listo. `hoy` (`Y-m-d`): las diarias de días
+ * de venta que todavía no llegaron no pueden tener tickets, así que no cuentan como faltantes.
+ */
+function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos: ArchivoPoceada[] | null, pendientes: InstanciaDelSorteo[], hoy: string): string[] {
     const modalidad = sorteo.modalidad;
     const con = (paso: InstanciaDelSorteo['paso']) => pendientes.filter((instancia) => instancia.paso === paso);
+    const sinTickets = sinTicketsHastaHoy(pendientes, hoy);
     const sinLista = con('sin_lista').filter((instancia) => !estaPreparando(instancia, modalidad));
     const empezadas = con('lista_vieja').filter((instancia) => !estaPreparando(instancia, modalidad));
     const faltantes: string[] = [];
@@ -64,8 +69,8 @@ function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos
     if (con('sin_premios').length > 0) {
         faltantes.push(`Sin premios: ${nombres(con('sin_premios'))}.`);
     }
-    if (con('sin_tickets').length > 0) {
-        faltantes.push(`Sin tickets: ${nombres(con('sin_tickets'))}. Sube y confirma el archivo con las ventas de su día.`);
+    if (sinTickets.length > 0) {
+        faltantes.push(`Sin tickets: ${nombres(sinTickets)}. Sube y confirma el archivo con las ventas de su día.`);
     }
     if (sinLista.length > 0) {
         faltantes.push(`Sin lista preparada: ${nombres(sinLista)}.`);
@@ -105,7 +110,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, in
     const actualizar = esPoceada
         ? hayQueRefrescar(archivos ?? [], pendientes)
         : cargando || (padron?.status === 'completada' && pendientes.some((instancia) => !instancia.lista_al_dia));
-    const faltantes = loQueFalta(sorteo, padron, archivos, pendientes);
+    const faltantes = loQueFalta(sorteo, padron, archivos, pendientes, format(new Date(), 'yyyy-MM-dd'));
     // Con archivos cargados (salvo descartados) ya no se puede cambiar la modalidad
     const tieneCargas = esPoceada ? Boolean(archivos?.some((archivo) => archivo.status !== 'descartada')) : padron !== null;
 

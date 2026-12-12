@@ -110,6 +110,33 @@ it('turns existing instances into dailies when switching to Poceada', function (
         ->and($b->refresh()->fecha_venta->toDateString())->toBe('2026-12-23');
 });
 
+it('prepares the lists after switching to Poceada', function () {
+    Queue::fake();
+
+    $sorteo = Sorteo::create(['nombre' => 'Padrón', 'instancias_por_sorteo' => 1]);
+    $sorteo->instancias()->create(['nombre' => 'A', 'fecha_ejecucion' => '2026-12-22 21:00', 'estado' => InstanciaStatus::Pendiente]);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Padrón', 'modalidad' => 'poceada'])
+        ->assertSessionHasNoErrors();
+
+    Queue::assertPushed(
+        PrepararListasDeSorteo::class,
+        fn (PrepararListasDeSorteo $job): bool => $job->sorteoId === $sorteo->id && $job->instanciaId === null,
+    );
+});
+
+it('does not prepare lists when the update keeps the modality or goes back to padron', function () {
+    Queue::fake();
+
+    $padron = Sorteo::create(['nombre' => 'Padrón', 'instancias_por_sorteo' => 1]);
+    $poceada = sorteoPoceada();
+
+    $this->patch(route('sorteo.update', $padron), ['nombre' => 'Padrón', 'modalidad' => 'padron'])->assertSessionHasNoErrors();
+    $this->patch(route('sorteo.update', $poceada), ['nombre' => 'Poceada Test', 'modalidad' => 'padron'])->assertSessionHasNoErrors();
+
+    Queue::assertNotPushed(PrepararListasDeSorteo::class);
+});
+
 it('refuses to switch to Poceada when two instances fall on the same day', function () {
     $sorteo = Sorteo::create(['nombre' => 'Padrón', 'instancias_por_sorteo' => 2]);
     $a = $sorteo->instancias()->create(['nombre' => 'A', 'fecha_ejecucion' => '2026-12-22 10:00', 'estado' => InstanciaStatus::Pendiente]);

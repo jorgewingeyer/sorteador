@@ -104,8 +104,11 @@ export interface ArchivoPoceada {
   total_rows: number
   procesadas: number
   resumen: Partial<ResumenArchivoPoceada>
-  /** Como máximo los primeros 500, incluidos los repetidos. */
-  errores: { line: number; error: string }[]
+  /**
+   * Como máximo los primeros 500, incluidos los repetidos. Si la carga falló, al final va el motivo
+   * con `type: 'exception'` y `line: 0`.
+   */
+  errores: { line: number; error: string; type?: string }[]
   fechas: FechaDeArchivoPoceada[]
   puede_confirmar: boolean
   motivo_no_confirmar: string | null

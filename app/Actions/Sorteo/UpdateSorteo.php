@@ -6,9 +6,11 @@ use App\Actions\Action;
 use App\Enums\ImportStatus;
 use App\Enums\ModalidadSorteo;
 use App\Enums\TipoInstancia;
+use App\Jobs\PrepararListasDeSorteo;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -63,6 +65,9 @@ abstract class UpdateSorteo extends Action
     }
 
     /**
+     * Al pasar a Poceada, las diarias quedan sin lista armada: después de confirmar el cambio se
+     * despacha el armado, igual que al crear una instancia, para que no queden esperando.
+     *
      * @param  \Illuminate\Database\Eloquent\Collection<int, InstanciaSorteo>  $instancias
      *
      * @throws ValidationException
@@ -86,6 +91,12 @@ abstract class UpdateSorteo extends Action
         }
 
         $sorteo->update(['modalidad' => $modalidadNueva]);
+
+        if ($modalidadNueva === ModalidadSorteo::Poceada) {
+            $sorteoId = $sorteo->id;
+
+            DB::afterCommit(fn () => rescue(fn () => Bus::dispatch(new PrepararListasDeSorteo($sorteoId)), report: true));
+        }
     }
 
     /**

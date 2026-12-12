@@ -7,6 +7,10 @@ import type { Tono } from './pasos';
 
 const numero = (valor: number) => valor.toLocaleString('es-AR');
 
+/** Caja de aviso en ámbar, para lo que hay que revisar antes de confirmar. */
+export const CAJA_AVISO =
+    'rounded-lg border border-amber-600/50 bg-amber-50 px-4 py-3 text-sm dark:bg-amber-950/30';
+
 /** "1 ticket", "1.234 tickets". */
 export function contar(cantidad: number, uno: string, varios: string): string {
     return `${numero(cantidad)} ${cantidad === 1 ? uno : varios}`;
@@ -169,11 +173,51 @@ export function avisoDeDetallesRecortados(
 ): string | null {
     const total =
         (archivo.resumen.errores ?? 0) + (archivo.resumen.repetidos ?? 0);
-    const mostrados = archivo.errores.length;
+    const mostrados = lineasConProblemas(archivo).length;
 
     return mostrados < total
         ? `Se muestran las primeras ${numero(mostrados)} de ${numero(total)} líneas con problemas.`
         : null;
+}
+
+const esElFallo = (detalle: ArchivoPoceada['errores'][number]) =>
+    detalle.type === 'exception' || detalle.line === 0;
+
+/** Los detalles de las líneas que no se pudieron cargar, sin el motivo de un fallo. */
+export function lineasConProblemas(
+    archivo: Pick<ArchivoPoceada, 'errores'>,
+): ArchivoPoceada['errores'] {
+    return archivo.errores.filter((detalle) => !esElFallo(detalle));
+}
+
+/** Por qué falló el procesamiento de la carga, o null si no falló. */
+export function motivoDelFallo(
+    archivo: Pick<ArchivoPoceada, 'status' | 'errores'>,
+): string | null {
+    if (archivo.status !== 'fallida') {
+        return null;
+    }
+
+    return archivo.errores.findLast(esElFallo)?.error ?? null;
+}
+
+/**
+ * Las instancias a las que les faltan tickets que ya deberían estar: la final y las diarias cuyo día
+ * de venta es hoy (`Y-m-d`) o anterior. Una diaria de un día que todavía no llegó no puede tenerlos.
+ */
+export function sinTicketsHastaHoy(
+    instancias: InstanciaDelSorteo[],
+    hoy: string,
+): InstanciaDelSorteo[] {
+    return instancias.filter(
+        (instancia) =>
+            instancia.paso === 'sin_tickets' &&
+            !(
+                instancia.tipo === 'diaria' &&
+                instancia.fecha_venta !== null &&
+                instancia.fecha_venta > hoy
+            ),
+    );
 }
 
 /** Mientras uno está en proceso o por confirmar no se puede subir otro. */

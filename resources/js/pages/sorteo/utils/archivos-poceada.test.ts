@@ -15,8 +15,11 @@ import {
     fechaDeVentaTexto,
     hayArchivoSinTerminar,
     hayQueRefrescar,
+    lineasConProblemas,
+    motivoDelFallo,
     problemaDelArchivo,
     shaAbreviado,
+    sinTicketsHastaHoy,
     tamanoMaximo,
     ticketsSoloEnLaFinal,
 } from './archivos-poceada';
@@ -383,5 +386,71 @@ describe('descarte', () => {
         expect(consecuenciaDeDescartar(archivo({ status: 'fallida' }))).toBe(
             'Sus tickets ya se borraron: solo queda registrado como descartado.',
         );
+    });
+});
+
+describe('carga fallida', () => {
+    const fallida = archivo({
+        status: 'fallida',
+        resumen: { errores: 1, repetidos: 0 },
+        errores: [
+            { line: 7, error: 'Línea incompleta: tiene 40 caracteres.' },
+            {
+                type: 'exception',
+                line: 0,
+                error: 'No se pudo abrir el archivo de la carga.',
+            },
+        ],
+    });
+
+    it('shows why the processing failed', () => {
+        expect(motivoDelFallo(fallida)).toBe(
+            'No se pudo abrir el archivo de la carga.',
+        );
+        expect(motivoDelFallo({ ...fallida, status: 'descartada' })).toBeNull();
+        expect(motivoDelFallo({ ...fallida, errores: [] })).toBeNull();
+    });
+
+    it('keeps the failure out of the list of lines', () => {
+        expect(lineasConProblemas(fallida)).toEqual([
+            { line: 7, error: 'Línea incompleta: tiene 40 caracteres.' },
+        ]);
+        expect(avisoDeDetallesRecortados(fallida)).toBeNull();
+    });
+});
+
+describe('instancias sin tickets', () => {
+    const hoy = '2026-12-22';
+    const diaria = (fecha_venta: string, id: number) =>
+        instancia({
+            id,
+            paso: 'sin_tickets',
+            fecha_venta,
+            nombre: fecha_venta,
+        });
+
+    it('lists only the dailies whose sale day already arrived', () => {
+        const pendientes = [
+            diaria('2026-12-21', 1),
+            diaria('2026-12-22', 2),
+            diaria('2026-12-23', 3),
+            instancia({ id: 4, paso: 'lista', fecha_venta: '2026-12-20' }),
+        ];
+
+        expect(
+            sinTicketsHastaHoy(pendientes, hoy).map((i) => i.fecha_venta),
+        ).toEqual(['2026-12-21', '2026-12-22']);
+    });
+
+    it('always lists a final without tickets', () => {
+        const final = instancia({
+            id: 5,
+            paso: 'sin_tickets',
+            tipo: 'final',
+            fecha_venta: null,
+            fecha_venta_texto: null,
+        });
+
+        expect(sinTicketsHastaHoy([final], hoy)).toEqual([final]);
     });
 });

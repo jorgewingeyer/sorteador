@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DisenoPantalla;
+use App\Enums\ModalidadSorteo;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
@@ -17,12 +18,14 @@ class Sorteo extends Model
             'is_active',
             'instancias_por_sorteo',
             'hidden_at',
-            'diseno'];
+            'diseno',
+            'modalidad'];
 
     protected $casts = [
         'is_active' => 'boolean',
         'hidden_at' => 'datetime',
         'diseno' => DisenoPantalla::class,
+        'modalidad' => ModalidadSorteo::class,
     ];
 
     public function instancias(): HasMany
@@ -38,6 +41,16 @@ class Sorteo extends Model
     public function ultimoImport(): HasOne
     {
         return $this->hasOne(ImportLog::class)->latestOfMany();
+    }
+
+    public function importaciones(): HasMany
+    {
+        return $this->hasMany(ImportLog::class);
+    }
+
+    public function esPoceada(): bool
+    {
+        return $this->modalidad === ModalidadSorteo::Poceada;
     }
 
     public function ganadores(): HasManyThrough

@@ -34,6 +34,19 @@ describe('moduloDeEscena', () => {
     });
 });
 
+describe('3D-only designs', () => {
+    it('knows the New Year design', () => {
+        expect(normalizarDiseno('anio-nuevo')).toBe('anio-nuevo');
+        expect(moduloDeEscena('anio-nuevo', true)).toBe('anio');
+        expect(temaDe('anio')).toBe('anio');
+        expect(esEscena3D('anio')).toBe(true);
+    });
+
+    it('shows the classic design for a 3D-only design without WebGL 2', () => {
+        expect(moduloDeEscena('anio-nuevo', false)).toBeNull();
+    });
+});
+
 vi.mock('./luces/luces-2d', () => {
     throw new Error('Sin conexión');
 });

@@ -11,6 +11,7 @@ enum DisenoPantalla: string
     case NavidadRegalo = 'navidad-regalo';
     case NavidadEsferas = 'navidad-esferas';
     case NavidadLuces = 'navidad-luces';
+    case AnioNuevo = 'anio-nuevo';
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum DisenoPantalla: string
             self::NavidadRegalo => 'Navidad · Regalo sorpresa',
             self::NavidadEsferas => 'Navidad · Esferas del árbol',
             self::NavidadLuces => 'Navidad · Árbol de luces',
+            self::AnioNuevo => 'Año Nuevo · Reloj y fuegos artificiales',
         };
     }
 

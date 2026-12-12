@@ -363,6 +363,28 @@
     --btn-border: #1d8a4a;
     --btn-glow: rgba(80, 255, 150, 0.35);
 }
+.escenario-festivo[data-theme='anio'] {
+    --accent: #ffe3a3;
+    --cd-top: 76%;
+    --cd-size: 20cqh;
+    --wl-top: 14%;
+    --wp-top: 75%;
+    --cd-glow: rgba(255, 220, 140, 0.6);
+    --btn-bg: linear-gradient(135deg, #fffaf0, #f2c14e 50%, #fff1c1);
+    --btn-fg: #1a1230;
+    --btn-border: #b8892c;
+    --btn-glow: rgba(255, 215, 120, 0.5);
+    --label: linear-gradient(180deg, #fffbe8, #ffd97a 50%, #d39a2a);
+    --pill: rgba(6, 8, 24, 0.6);
+}
+/* Premio y fecha sobre una píldora del color del tema, para que se lean sobre la escena */
+.escenario-festivo[data-theme='anio'] .win-prize span,
+.escenario-festivo[data-theme='anio'] .win-date span {
+    background: var(--pill);
+    padding: 0.5cqh 2.4cqh;
+    border-radius: 99px;
+    backdrop-filter: blur(4px);
+}
 
 @media (prefers-reduced-motion: reduce) {
     .escenario-festivo .cd-num,

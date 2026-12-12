@@ -6,24 +6,31 @@ export const DISENOS = [
     'navidad-regalo',
     'navidad-esferas',
     'navidad-luces',
+    'anio-nuevo',
 ] as const;
 
 export type DisenoId = (typeof DISENOS)[number];
 export type DisenoFestivo = Exclude<DisenoId, 'clasico'>;
 
-/** Módulo que dibuja un diseño. Un diseño 3D tiene una alternativa 2D para equipos sin WebGL 2. */
-export type ModuloDeEscena = 'regalo' | 'esferas' | 'luces-3d' | 'luces-2d';
-export type Tema = 'regalo' | 'esferas' | 'luces';
+/** Módulo que dibuja un diseño. Los de Navidad tienen una alternativa 2D para equipos sin WebGL 2. */
+export type ModuloDeEscena =
+    | 'regalo'
+    | 'esferas'
+    | 'luces-3d'
+    | 'luces-2d'
+    | 'anio';
+export type Tema = 'regalo' | 'esferas' | 'luces' | 'anio';
 
 /** Un valor que el navegador no conoce se muestra como Clásico. */
 export function normalizarDiseno(valor: unknown): DisenoId {
     return DISENOS.find((diseno) => diseno === valor) ?? 'clasico';
 }
 
+/** `null`: el diseño no tiene versión sin WebGL 2 y la pantalla muestra el Clásico. */
 export function moduloDeEscena(
     diseno: DisenoFestivo,
     webgl2: boolean,
-): ModuloDeEscena {
+): ModuloDeEscena | null {
     switch (diseno) {
         case 'navidad-regalo':
             return webgl2 ? 'regalo' : 'esferas';
@@ -31,6 +38,8 @@ export function moduloDeEscena(
             return 'esferas';
         case 'navidad-luces':
             return webgl2 ? 'luces-3d' : 'luces-2d';
+        case 'anio-nuevo':
+            return webgl2 ? 'anio' : null;
     }
 }
 
@@ -39,7 +48,7 @@ export function temaDe(modulo: ModuloDeEscena): Tema {
 }
 
 export function esEscena3D(modulo: ModuloDeEscena): boolean {
-    return modulo === 'regalo' || modulo === 'luces-3d';
+    return modulo === 'regalo' || modulo === 'luces-3d' || modulo === 'anio';
 }
 
 /**
@@ -53,6 +62,7 @@ const CARGADORES: Record<
     regalo: () => import('./regalo/regalo'),
     'luces-3d': () => import('./luces/luces-3d'),
     'luces-2d': () => import('./luces/luces-2d'),
+    anio: () => import('./anio-nuevo/anio-nuevo'),
 };
 
 /** Si la descarga falla, `null`: la pantalla muestra el Clásico. */

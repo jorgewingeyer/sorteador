@@ -10,6 +10,7 @@ it('names every design for the panel', function () {
         ['value' => 'navidad-regalo', 'label' => 'Navidad · Regalo sorpresa'],
         ['value' => 'navidad-esferas', 'label' => 'Navidad · Esferas del árbol'],
         ['value' => 'navidad-luces', 'label' => 'Navidad · Árbol de luces'],
+        ['value' => 'anio-nuevo', 'label' => 'Año Nuevo · Reloj y fuegos artificiales'],
     ]);
 });
 

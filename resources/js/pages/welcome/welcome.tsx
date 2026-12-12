@@ -71,7 +71,9 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
 
     // El diseño nuevo se descarga apenas se conoce, para que el cambio antes de la cuenta sea inmediato
     useEffect(() => {
-        if (disenoRecibido !== 'clasico') void cargarEscena(moduloDeEscena(disenoRecibido, webgl2Disponible()));
+        if (disenoRecibido === 'clasico') return;
+        const modulo = moduloDeEscena(disenoRecibido, webgl2Disponible());
+        if (modulo) void cargarEscena(modulo);
     }, [disenoRecibido]);
 
     useSonidoDesbloqueado();

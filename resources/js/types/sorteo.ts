@@ -99,6 +99,8 @@ export interface SorteoItem {
   id: number
   nombre: string
   descripcion: string | null
+  /** Diseño propio de la pantalla; `null` usa el general. */
+  diseno: string | null
   instancias_por_sorteo: number
   is_active: boolean
   is_hidden: boolean

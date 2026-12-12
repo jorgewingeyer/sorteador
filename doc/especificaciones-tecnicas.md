@@ -85,7 +85,7 @@ La cola y la caché no intervienen en la elección del ganador.
 
 | Tabla | Contenido |
 |---|---|
-| `sorteos` | Sorteo: nombre, si está activo (`is_active`) y, si se ocultó de los listados, cuándo (`hidden_at`) |
+| `sorteos` | Sorteo: nombre, si está activo (`is_active`), si se ocultó de los listados, cuándo (`hidden_at`), y el diseño de la pantalla principal (`diseno`). Sin diseño propio, el sorteo usa el diseño general |
 | `instancias_sorteo` | Cada fecha del sorteo: fecha programada, estado (`pendiente` o `finalizada`) y la importación con la que se armó su lista (`import_log_id`) |
 | `premios` | Catálogo de premios |
 | `premio_instancia` | Premios de cada instancia: posición y cantidad. La posición no se repite dentro de una instancia |
@@ -95,6 +95,7 @@ La cola y la caché no intervienen en la elección del ganador.
 | `ganadores` | Ganadores: cartón, titular, premio, posición, usuario y fecha |
 | `entregas_premios` | Entregas registradas. Una por ganador |
 | `sorteo_audits` | Registro de cada sorteo realizado |
+| `ajustes_pantalla` | Diseño general de la pantalla principal y si reproduce sonido. Tiene una sola fila |
 
 Ocultar un sorteo no borra información ni cambia su funcionamiento: deja de aparecer en los listados y no se puede activar hasta volver a mostrarlo.
 
@@ -279,9 +280,26 @@ En producción corresponde `APP_ENV=production`, `APP_DEBUG=false`, HTTPS y `SES
 
 ## 12. Pantallas en vivo
 
-Cada pantalla consulta una vez por segundo `GET /api/pantalla`. La respuesta contiene el nombre del sorteo activo y de la instancia, y el estado del sorteo en curso: inicio, cartón ganador, premio y posición. No incluye el turno, nombres ni documentos.
+Cada pantalla consulta una vez por segundo `GET /api/pantalla`. La respuesta contiene el nombre del sorteo activo y de la instancia, el estado del sorteo en curso (inicio, cartón ganador, premio y posición) y la presentación: diseño y sonido. No incluye el turno, nombres ni documentos. La página principal recibe además la cantidad de cifras del cartón más largo de la lista, con la que prepara la animación.
 
 La pantalla es solo de presentación. Si está cerrada, sin conexión o atrasada, el sorteo se realiza igual y el resultado queda registrado.
+
+### 12.1 Diseños
+
+El diseño de la pantalla se elige en el panel: uno general y, en forma optativa, uno propio de cada sorteo, que tiene prioridad sobre el general. El diseño define la animación de la cuenta regresiva y del resultado, los colores y los efectos de sonido. No interviene en el sorteo.
+
+| Regla | Detalle |
+|---|---|
+| Número mostrado | La animación muestra el cartón que devolvió el servidor, tal como figura en el padrón. No muestra ningún número antes de recibirlo |
+| Números largos | Los cartones de más de siete cifras que contienen solo cifras se muestran en grupos de tres. La separación es solo visual |
+| Cartones que no se dibujan cifra por cifra | Las animaciones que dibujan cifra por cifra admiten de 1 a 18 cifras. Cualquier otro cartón, por ejemplo uno con letras, se muestra como texto completo, sin reemplazar ningún carácter |
+| Cambio de diseño | Se aplica entre sorteos. Si llega durante un sorteo o con un ganador en pantalla, se aplica al cerrar el ganador o al comenzar el sorteo siguiente. Lo mismo vale cuando cambia la cantidad de cifras de los cartones |
+| Equipo sin WebGL 2 | Los diseños en tres dimensiones se reemplazan por una versión en dos dimensiones |
+| Falla de un diseño | Si un diseño no se puede cargar, falla durante la animación o no muestra el resultado dentro de los 6 segundos de recibido, la pantalla usa el diseño Clásico |
+
+Cada cambio de los ajustes de la pantalla queda en el registro de la aplicación con el usuario y los valores anterior y nuevo. El cambio del diseño de un sorteo queda en el registro de modificaciones del sorteo.
+
+La vista previa (`GET /pantalla/vista-previa/{diseño}`) exige sesión iniciada. Representa un sorteo de muestra con números generados en el navegador, que no provienen del padrón. No pide turno, no consulta el estado en vivo, no registra nada y no afecta a las pantallas abiertas.
 
 ## 13. Fallas y recuperación
 

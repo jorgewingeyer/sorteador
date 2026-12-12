@@ -14,7 +14,7 @@ class StoreSorteo extends Action
      *
      * El sorteo nace activo solo si no hay otro activo: crear uno no cambia el que se está mostrando.
      *
-     * @param  array{nombre: string, descripcion?: string|null, instancias?: array<int, array{nombre: string, fecha_ejecucion: string}>}  $data
+     * @param  array{nombre: string, descripcion?: string|null, diseno?: string|null, instancias?: array<int, array{nombre: string, fecha_ejecucion: string}>}  $data
      */
     public static function execute(array $data): Sorteo
     {
@@ -22,6 +22,7 @@ class StoreSorteo extends Action
             $sorteo = Sorteo::create([
                 'nombre' => $data['nombre'],
                 'descripcion' => $data['descripcion'] ?? null,
+                'diseno' => $data['diseno'] ?? null,
                 'instancias_por_sorteo' => 1,
                 'is_active' => false,
             ]);

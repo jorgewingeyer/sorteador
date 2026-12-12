@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import sorteoRoutes from '@/routes/sorteo';
 import type { SorteoItem } from '@/types/sorteo';
 import { useForm } from '@inertiajs/react';
+import DisenoSelect from './DisenoSelect';
 
 interface SorteoFormDialogProps {
     sorteo: SorteoItem;
@@ -15,9 +16,10 @@ interface SorteoFormDialogProps {
 
 /** El formulario toma sus valores al montarse: quien lo usa debe darle un `key` que cambie con el sorteo. */
 export default function SorteoFormDialog({ sorteo, open, onOpenChange }: SorteoFormDialogProps) {
-    const { data, setData, patch, processing, errors, reset, clearErrors } = useForm({
+    const { data, setData, patch, processing, errors, reset, clearErrors } = useForm<{ nombre: string; descripcion: string; diseno: string | null }>({
         nombre: sorteo.nombre,
         descripcion: sorteo.descripcion ?? '',
+        diseno: sorteo.diseno,
     });
 
     const handleOpenChange = (next: boolean) => {
@@ -51,6 +53,7 @@ export default function SorteoFormDialog({ sorteo, open, onOpenChange }: SorteoF
                         <Input id="sorteo-descripcion" value={data.descripcion} onChange={(e) => setData('descripcion', e.target.value)} />
                         <InputError message={errors.descripcion} />
                     </div>
+                    <DisenoSelect id="sorteo-diseno" value={data.diseno} onChange={(diseno) => setData('diseno', diseno)} error={errors.diseno} />
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
                             Cancelar

@@ -53,7 +53,8 @@ El botón **Continuar** o **Abrir** lleva a la página del sorteo. **Ocultar** s
 1. Presionar **Nuevo sorteo**.
 2. Escribir el nombre. Es el que se ve en la pantalla principal durante la transmisión.
 3. Completar el nombre y la fecha de cada instancia. **Agregar otra** propone el día siguiente a la misma hora. Para quitar una, usar la cruz.
-4. Presionar **Crear y continuar**.
+4. Si el sorteo lleva un diseño propio para la pantalla principal, elegirlo en **Diseño de la pantalla**. Si no, dejar **Usar el general** (ver [Diseño y sonido](#diseño-y-sonido)).
+5. Presionar **Crear y continuar**.
 
 ![Nuevo sorteo](imagenes/03-nuevo-sorteo.png)
 
@@ -140,6 +141,27 @@ La pantalla principal es la que se transmite. Se abre en la dirección del siste
 
 La operación se hace desde otra computadora o ventana, con la sesión iniciada.
 
+### Diseño y sonido
+
+La pantalla principal puede mostrarse con distintos diseños según la ocasión. El diseño cambia la animación de la cuenta regresiva y del cartón ganador, los colores y el sonido. No cambia el sorteo.
+
+En el menú, **Pantalla** reúne los ajustes:
+
+- **Diseño general**: el que se usa cuando el sorteo activo no tiene uno propio. **Clásico** es el diseño habitual.
+- **Sonido de la pantalla**: activa o silencia el sonido en todas las pantallas y en todos los diseños. Conviene silenciarlo cuando la transmisión lleva su propio audio.
+- **Ahora en pantalla**: indica qué sorteo y qué diseño se están mostrando, y si el diseño es el del sorteo o el general.
+- **Vista previa**: abre el diseño en una pestaña nueva con un sorteo de muestra. La barra inferior permite probar números de 5 y de 18 cifras, uno con letras, un sorteo que no se realiza y el sonido. No afecta a la pantalla que está al aire ni realiza ningún sorteo. Conviene usarla para ensayar el diseño en la computadora que se transmite.
+
+Los cambios se aplican al presionar **Guardar**.
+
+Un sorteo puede tener su propio diseño: se elige en **Diseño de la pantalla** al crearlo, o después con **Editar nombre** en su página. La opción **Usar el general** deja el de la página **Pantalla**.
+
+Las pantallas abiertas cambian solas, sin recargarlas, en uno o dos segundos. Si el cambio llega durante un sorteo, se aplica después: al cerrar el ganador o al comenzar el sorteo siguiente.
+
+Los diseños de Navidad usan animaciones en tres dimensiones. Si la computadora no puede mostrarlas, la pantalla usa una versión más simple. Si un diseño no carga, muestra el Clásico. En todos los casos el cartón ganador aparece igual.
+
+El navegador reproduce sonido recién después de un clic en la página. Vale también para la vista previa.
+
 ## 10. Realizar el sorteo
 
 1. En la página del sorteo, presionar **Ir a sortear** en la instancia que corresponde.
@@ -151,6 +173,8 @@ La operación se hace desde otra computadora o ventana, con la sesión iniciada.
 En la pantalla principal comienza la cuenta regresiva. Al terminar se realiza el sorteo y aparece el cartón ganador. En el panel, el ganador se agrega a la lista sin recargar la página.
 
 ![Cartón ganador en la pantalla principal](imagenes/08-pantalla-ganador.jpg)
+
+Los números de cartón de más de siete cifras se muestran en grupos de tres para facilitar la lectura. La separación no forma parte del número.
 
 El botón permanece bloqueado durante diez segundos, en todas las computadoras, para que no se superpongan dos sorteos. Cuando vuelve a habilitarse se puede sortear el premio siguiente.
 
@@ -191,7 +215,7 @@ En **Premios** se ven todos los premios y en qué sorteos se usan. **Nuevo premi
 
 ### Corregir un sorteo
 
-En la página del sorteo, **Editar nombre** permite cambiar el nombre y la descripción.
+En la página del sorteo, **Editar nombre** permite cambiar el nombre, la descripción y el diseño de la pantalla.
 
 ### Resetear ganadores
 

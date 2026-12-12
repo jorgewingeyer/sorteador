@@ -27,6 +27,8 @@ export interface SharedData {
     quote: { message: string; author: string };
     auth: Auth;
     sidebarOpen: boolean;
+    /** Diseños de la pantalla pública, para los selectores del panel. Vacía sin sesión. */
+    disenosPantalla: { value: string; label: string }[];
     [key: string]: unknown;
 }
 

@@ -1,15 +1,35 @@
 import { router } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDrawTurn } from '@/hooks/useDrawTurn';
 import { useScreenState, type LiveDraw, type ScreenState } from '@/hooks/useScreenState';
+import type { FasePantalla } from '../disenos/cambio';
+import { normalizarDiseno, type DisenoId } from '../disenos/catalogo';
 import type { WinnerResult } from '../types';
-import { COUNTDOWN_STEPS, sleep } from '../utils/countdown';
-import { playCountdownSound, stopCountdownAudio } from '../utils/sounds';
+import { correrCuenta, sleep } from '../utils/countdown';
+
+/**
+ * Parte visual del sorteo: el diseño activo. El flujo le avisa cada momento y espera
+ * a que termine la revelación antes de mostrar al ganador.
+ */
+export interface Presentador {
+    antesDeSortear(): void;
+    pasoDeCuenta(valor: number): void;
+    revelar(resultado: WinnerResult): Promise<void>;
+    /** El sorteo no se realizó: vuelve al inicio sin mostrar ningún número. */
+    cancelar(): void;
+}
+
+/** Diseño y sonido que manda el servidor en cada consulta. */
+export interface PantallaRecibida {
+    diseno: DisenoId;
+    sonido: boolean;
+}
 
 interface UseRaffleProps {
     instanciaSorteoId?: number | null;
     sorteoNombre?: string | null;
     instanciaNombre?: string | null;
+    presentador: Presentador;
 }
 
 interface UseRaffleReturn {
@@ -18,6 +38,8 @@ interface UseRaffleReturn {
     winner: WinnerResult | null;
     showConfetti: boolean;
     countdown: number | null;
+    fase: FasePantalla;
+    pantallaRecibida: PantallaRecibida | null;
     handleDraw: () => Promise<void>;
     resetRaffle: () => void;
 }
@@ -34,12 +56,19 @@ const isTurnOver = (draw: LiveDraw) => draw.transcurrido_ms >= draw.segundos * 1
  *
  * El turno se toma antes de la cuenta regresiva y el ganador se sortea al terminarla.
  */
-export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre }: UseRaffleProps): UseRaffleReturn {
+export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre, presentador }: UseRaffleProps): UseRaffleReturn {
     const [isDrawing, setIsDrawing] = useState(false);
     const [winner, setWinner] = useState<WinnerResult | null>(null);
     const [showConfetti, setShowConfetti] = useState(false);
     const [countdown, setCountdown] = useState<number | null>(null);
+    const [pantallaRecibida, setPantallaRecibida] = useState<PantallaRecibida | null>(null);
     const { isLocked, applyLive, takeTurn, draw } = useDrawTurn(instanciaSorteoId);
+
+    // El diseño puede cambiar justo antes de la cuenta: cada paso usa el presentador vigente
+    const presentadorRef = useRef(presentador);
+    useEffect(() => {
+        presentadorRef.current = presentador;
+    });
 
     const isBusy = useRef(false);
     const live = useRef<LiveDraw | null>(null);
@@ -77,21 +106,22 @@ export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre }: 
         setShowConfetti(false);
 
         try {
-            for (const step of COUNTDOWN_STEPS) {
-                setCountdown(step.value);
-                playCountdownSound(step.value);
-                await sleep(step.ms);
-            }
+            presentadorRef.current.antesDeSortear();
+            await correrCuenta((valor) => {
+                setCountdown(valor);
+                presentadorRef.current.pasoDeCuenta(valor);
+            });
 
             // "¡YA!" queda en pantalla hasta tener el resultado: no se ve el inicio en el medio
             const result = await resolveWinner();
             shownDrawId.current = id;
             setCountdown(null);
+            await presentadorRef.current.revelar(result);
             setWinner(result);
             setShowConfetti(true);
             setTimeout(() => setShowConfetti(false), 6000);
         } catch (error) {
-            stopCountdownAudio();
+            presentadorRef.current.cancelar();
             throw error;
         } finally {
             setIsDrawing(false);
@@ -141,6 +171,13 @@ export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre }: 
         live.current = draw;
         applyLive(draw);
 
+        if (state.pantalla) {
+            const recibida = { diseno: normalizarDiseno(state.pantalla.diseno), sonido: state.pantalla.sonido };
+            setPantallaRecibida((anterior) =>
+                anterior?.diseno === recibida.diseno && anterior.sonido === recibida.sonido ? anterior : recibida,
+            );
+        }
+
         if (isBusy.current) return;
 
         if (draw && !draw.cancelado) {
@@ -166,5 +203,7 @@ export function useRaffle({ instanciaSorteoId, sorteoNombre, instanciaNombre }: 
         if (isOutdated) router.reload();
     });
 
-    return { isDrawing, isLocked, winner, showConfetti, countdown, handleDraw, resetRaffle };
+    const fase: FasePantalla = isDrawing ? 'sorteando' : winner ? 'ganador' : 'inicio';
+
+    return { isDrawing, isLocked, winner, showConfetti, countdown, fase, pantallaRecibida, handleDraw, resetRaffle };
 }

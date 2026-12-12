@@ -18,6 +18,8 @@ export interface ScreenState {
     sorteo: { id: number; nombre: string } | null;
     instancia: { id: number; nombre: string } | null;
     en_vivo: LiveDraw | null;
+    /** Diseño de la pantalla y si tiene sonido: se aplican sin recargar la página. */
+    pantalla?: { diseno: string; sonido: boolean };
 }
 
 const POLL_MS = 1000;

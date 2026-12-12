@@ -1,7 +1,9 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Enums\DisenoPantalla;
 use App\Enums\InstanciaStatus;
+use App\Models\AjustesPantalla;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\PremioInstancia;
@@ -130,7 +132,7 @@ it('follows the active sorteo and its next pending instance', function () {
 
     $otro->sorteo->update(['is_active' => false]);
 
-    pantalla()->assertExactJson(['sorteo' => null, 'instancia' => null, 'en_vivo' => null]);
+    pantalla()->assertExactJson(['sorteo' => null, 'instancia' => null, 'en_vivo' => null, 'pantalla' => ['diseno' => 'clasico', 'sonido' => true]]);
 });
 
 it('blocks the other instances of the same sorteo, because they share the screen', function () {
@@ -171,3 +173,21 @@ it('does not start a countdown that cannot end in a draw', function (Closure $pr
     'sin participantes' => [fn ($caso) => $caso->instancia->participantesSorteo()->delete(), 'No hay participantes'],
     'sin premios' => [fn ($caso) => $caso->instancia->premiosInstancia()->delete(), 'No hay más premios'],
 ]);
+
+it('tells the screens which design and sound to use', function () {
+    pantalla()->assertJsonPath('pantalla', ['diseno' => 'clasico', 'sonido' => true]);
+
+    AjustesPantalla::factory()->create(['diseno' => DisenoPantalla::NavidadEsferas, 'sonido' => false]);
+    pantalla()->assertJsonPath('pantalla', ['diseno' => 'navidad-esferas', 'sonido' => false]);
+
+    $this->caso->sorteo->update(['diseno' => DisenoPantalla::NavidadRegalo]);
+    pantalla()->assertJsonPath('pantalla.diseno', 'navidad-regalo');
+});
+
+it('sends the design even without an active sorteo', function () {
+    $this->caso->sorteo->update(['is_active' => false]);
+
+    pantalla()
+        ->assertJsonPath('sorteo', null)
+        ->assertJsonPath('pantalla', ['diseno' => 'clasico', 'sonido' => true]);
+});

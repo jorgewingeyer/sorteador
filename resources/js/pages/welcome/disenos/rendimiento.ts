@@ -19,6 +19,28 @@ export function debeAliviar(tiemposMs: number[]): boolean {
     return mediana > 1000 / CUADROS_POR_SEGUNDO_MINIMOS;
 }
 
+/** En modo liviano, el lienzo se dibuja como máximo a este tamaño en su lado más largo. */
+export const LADO_MAXIMO_LIVIANO = 1920;
+
+/**
+ * Píxeles de dibujo por punto de pantalla. En modo normal sigue la pantalla, hasta el doble de
+ * densidad. En modo liviano, uno por punto como máximo y el lado mayor hasta 1920: una pantalla
+ * LED 4K conectada a un equipo modesto no obliga a dibujar en 4K.
+ */
+export function densidadDeDibujo(
+    ancho: number,
+    alto: number,
+    densidadPantalla: number,
+    liviano: boolean,
+): number {
+    if (!liviano) return Math.min(densidadPantalla, 2);
+
+    const ladoMayor = Math.max(ancho, alto);
+    if (ladoMayor <= 0) return 1;
+
+    return Math.min(1, LADO_MAXIMO_LIVIANO / ladoMayor);
+}
+
 export function soportaWebGL2(): boolean {
     try {
         return Boolean(document.createElement('canvas').getContext('webgl2'));

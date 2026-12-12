@@ -302,3 +302,12 @@ it('sends the design with the sorteo', function () {
 
     $this->get(route('sorteo.show', $sorteo))->assertInertia(fn (AssertableInertia $page) => $page->where('sorteo.diseno', 'navidad-regalo'));
 });
+
+it('creates and edits a sorteo with any design', function (DisenoPantalla $diseno) {
+    $this->post(route('sorteo.store'), ['nombre' => 'Con diseño', 'diseno' => $diseno->value])->assertSessionHasNoErrors();
+    expect(Sorteo::sole()->diseno)->toBe($diseno);
+
+    $sorteo = crearSorteo()->sorteo;
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Sorteo Test', 'diseno' => $diseno->value])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBe($diseno);
+})->with(fn () => DisenoPantalla::cases());

@@ -19,7 +19,7 @@ it('shows the current settings and what is on screen', function () {
         ->component('pantalla/ajustes')
         ->where('ajustes', ['diseno' => 'clasico', 'sonido' => true])
         ->where('enPantalla', ['sorteo' => 'Sorteo Test', 'diseno' => 'navidad-regalo', 'origen' => 'sorteo'])
-        ->has('disenosPantalla', 4));
+        ->has('disenosPantalla', count(DisenoPantalla::cases())));
 });
 
 it('says the general design is on screen when there is no active sorteo', function () {
@@ -81,3 +81,18 @@ it('does not touch the live screen when previewing', function () {
     $this->actingAs(User::factory()->create())->get(route('pantalla.vista-previa', 'navidad-regalo'))->assertOk();
     expect(SorteoEnVivo::estado($caso->sorteo->id))->toBeNull();
 });
+
+it('saves any design as the general one', function (DisenoPantalla $diseno) {
+    $this->actingAs(User::factory()->create());
+
+    $this->put(route('pantalla.update'), ['diseno' => $diseno->value, 'sonido' => true])->assertSessionHasNoErrors();
+
+    expect(AjustesPantalla::sole()->diseno)->toBe($diseno);
+})->with(fn () => DisenoPantalla::cases());
+
+it('opens the preview of every design', function (DisenoPantalla $diseno) {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('pantalla.vista-previa', $diseno->value))
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('welcome/vista-previa')->where('diseno', $diseno->value));
+})->with(fn () => DisenoPantalla::cases());

@@ -36,3 +36,24 @@ export function repartirEnRenglones(grupos: string[]): string[][] {
 export function esAnimablePorCifra(carton: string): boolean {
     return ANIMABLE_POR_CIFRA.test(carton);
 }
+
+/**
+ * Renglones con que una escena 3D escribe el número: hasta 7 cifras entero, más largo en grupos
+ * de 3 con hasta `gruposPorRenglon` grupos por renglón, repartidos parejo. Con letras o símbolos,
+ * entero en una línea.
+ */
+export function renglonesDelNumero(
+    carton: string,
+    gruposPorRenglon: 3 | 6,
+): string[] {
+    const grupos = agruparCifras(carton);
+    if (grupos.length <= gruposPorRenglon) return [grupos.join(' ')];
+
+    const renglones = Math.ceil(grupos.length / gruposPorRenglon);
+    const porRenglon = Math.ceil(grupos.length / renglones);
+    const resultado: string[] = [];
+    for (let i = 0; i < grupos.length; i += porRenglon)
+        resultado.push(grupos.slice(i, i + porRenglon).join(' '));
+
+    return resultado;
+}

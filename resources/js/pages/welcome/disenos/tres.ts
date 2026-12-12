@@ -1,7 +1,20 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { starPath } from './lienzo';
 
 const azar = (min: number, max: number) => min + Math.random() * (max - min);
+
+/**
+ * Sala que dan los reflejos de las escenas 3D. Después de three 0.170 la sala viene 3,5 unidades más
+ * abajo y el cromo, el vidrio y el piso reflejan más luz: se vuelve a la altura con que se
+ * aprobaron los diseños.
+ */
+export function salaDeReflejos(): RoomEnvironment {
+    const sala = new RoomEnvironment();
+    sala.position.y = 0;
+
+    return sala;
+}
 
 /** Textura dibujada en un lienzo 2D. */
 export function canvasTex(
@@ -105,6 +118,7 @@ export class Sparks {
     private readonly life: Float32Array;
     private readonly max: Float32Array;
     private readonly base: Float32Array;
+    private cursor = 0;
 
     constructor(cantidad: number, textura: THREE.Texture, tamano: number) {
         this.n = cantidad;
@@ -112,13 +126,20 @@ export class Sparks {
         this.life = new Float32Array(cantidad);
         this.max = new Float32Array(cantidad);
         this.base = new Float32Array(cantidad * 3);
+        // Suma luz como `AdditiveBlending` pero no toca el canal alfa: en un lienzo transparente,
+        // una chispa que se apaga no deja un punto oscuro sobre el fondo de la página
         const material = new THREE.PointsMaterial({
             map: textura,
             size: tamano,
             vertexColors: true,
             transparent: true,
             depthWrite: false,
-            blending: THREE.AdditiveBlending,
+            blending: THREE.CustomBlending,
+            blendEquation: THREE.AddEquation,
+            blendSrc: THREE.SrcAlphaFactor,
+            blendDst: THREE.OneFactor,
+            blendSrcAlpha: THREE.ZeroFactor,
+            blendDstAlpha: THREE.OneFactor,
         });
         this.points = makePoints(cantidad, material, (_, v) =>
             v.set(0, -20, 0),
@@ -134,6 +155,7 @@ export class Sparks {
         vy: number,
         vz: number,
         vida: number,
+        color?: readonly [number, number, number],
     ): void {
         const p = this.points.geometry.attributes.position
             .array as Float32Array;
@@ -145,9 +167,50 @@ export class Sparks {
         this.vel[i * 3 + 2] = vz;
         this.life[i] = vida;
         this.max[i] = vida;
+        if (color) {
+            this.base.set(color, i * 3);
+            return;
+        }
         this.base[i * 3] = 1;
         this.base[i * 3 + 1] = azar(0.72, 0.95);
         this.base[i * 3 + 2] = azar(0.3, 0.6);
+    }
+
+    /** Suelta `cantidad` chispas desde `centro`, en todas direcciones y un poco hacia arriba. */
+    emit(
+        centro: THREE.Vector3,
+        cantidad: number,
+        {
+            speed = 3,
+            life = [1, 2],
+            colors = [[1, 0.85, 0.45]],
+            lift = 1,
+        }: {
+            speed?: number;
+            life?: readonly [number, number];
+            colors?: readonly (readonly [number, number, number])[];
+            lift?: number;
+        } = {},
+    ): void {
+        for (let j = 0; j < cantidad; j++) {
+            const u = azar(-1, 1);
+            const angulo = azar(0, Math.PI * 2);
+            const s = Math.sqrt(1 - u * u);
+            const rapidez = speed * azar(0.4, 1);
+            const i = this.cursor;
+            this.cursor = (this.cursor + 1) % this.n;
+            this.spawn(
+                i,
+                centro.x,
+                centro.y,
+                centro.z,
+                Math.cos(angulo) * s * rapidez,
+                u * rapidez + lift,
+                Math.sin(angulo) * s * rapidez,
+                azar(life[0], life[1]),
+                colors[Math.floor(Math.random() * colors.length)],
+            );
+        }
     }
 
     update(dt: number, gravedad: number): void {
@@ -214,4 +277,155 @@ export function recompilar(escena: THREE.Object3D): void {
             material.needsUpdate = true;
         });
     });
+}
+
+export const UP = new THREE.Vector3(0, 1, 0);
+export const DOWN = new THREE.Vector3(0, -1, 0);
+/** Objeto auxiliar para armar las matrices de un `InstancedMesh`. */
+export const dummy = new THREE.Object3D();
+
+/** Textura de un lienzo ya dibujado, por ejemplo el del número. */
+export function textureFromCanvas(
+    lienzo: HTMLCanvasElement,
+): THREE.CanvasTexture {
+    const textura = new THREE.CanvasTexture(lienzo);
+    textura.colorSpace = THREE.SRGBColorSpace;
+    textura.anisotropy = 8;
+
+    return textura;
+}
+
+/** Chispa redonda y suave, sin puntas. */
+export const softSparkTex = () =>
+    canvasTex(64, 64, (ctx) => {
+        const brillo = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        brillo.addColorStop(0, 'rgba(255,255,255,1)');
+        brillo.addColorStop(0.25, 'rgba(255,255,255,.55)');
+        brillo.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = brillo;
+        ctx.fillRect(0, 0, 64, 64);
+    });
+
+/** Degradé vertical: opaco arriba (v = 1), transparente abajo. Sirve para haces de luz. */
+export const fadeTex = () =>
+    canvasTex(
+        8,
+        256,
+        (ctx, w, h) => {
+            const degrade = ctx.createLinearGradient(0, 0, 0, h);
+            degrade.addColorStop(0, 'rgba(255,255,255,1)');
+            degrade.addColorStop(0.5, 'rgba(255,255,255,.35)');
+            degrade.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = degrade;
+            ctx.fillRect(0, 0, w, h);
+        },
+        false,
+    );
+
+/** Degradé vertical con los cortes dados, para cielos y fondos. */
+export const gradientTex = (cortes: readonly (readonly [number, string])[]) =>
+    canvasTex(4, 512, (ctx, w, h) => {
+        const degrade = ctx.createLinearGradient(0, 0, 0, h);
+        cortes.forEach(([corte, color]) => degrade.addColorStop(corte, color));
+        ctx.fillStyle = degrade;
+        ctx.fillRect(0, 0, w, h);
+    });
+
+export function metal(
+    color: THREE.ColorRepresentation,
+    roughness = 0.25,
+): THREE.MeshStandardMaterial {
+    return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness });
+}
+
+export function glassMat(
+    opciones: THREE.MeshPhysicalMaterialParameters = {},
+): THREE.MeshPhysicalMaterial {
+    return new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        metalness: 0,
+        roughness: 0.04,
+        transparent: true,
+        opacity: 0.14,
+        clearcoat: 1,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 1.8,
+        depthWrite: false,
+        ...opciones,
+    });
+}
+
+/** Vidrio en dos pasadas (caras de atrás y de adelante) para que se ordene bien con lo de adentro. */
+export function glassPair(
+    geometria: THREE.BufferGeometry,
+    opciones: THREE.MeshPhysicalMaterialParameters = {},
+): THREE.Group {
+    const grupo = new THREE.Group();
+    const atras = new THREE.Mesh(
+        geometria,
+        glassMat({ ...opciones, side: THREE.BackSide }),
+    );
+    const adelante = new THREE.Mesh(
+        geometria,
+        glassMat({ ...opciones, side: THREE.FrontSide }),
+    );
+    atras.renderOrder = 1;
+    adelante.renderOrder = 5;
+    grupo.add(atras, adelante);
+
+    return grupo;
+}
+
+/** Brillo de borde (efecto fresnel) para vidrio con luces. */
+export function rimMaterial(
+    color: THREE.ColorRepresentation,
+    intensity = 1.2,
+    power = 2.5,
+): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({
+        uniforms: {
+            color: { value: new THREE.Color(color) },
+            intensity: { value: intensity },
+            power: { value: power },
+        },
+        vertexShader:
+            'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+        fragmentShader:
+            'uniform vec3 color; uniform float intensity; uniform float power; varying vec3 vN; varying vec3 vV; void main() { float f = pow(1.0 - abs(dot(vN, vV)), power); gl_FragColor = vec4(color * f * intensity, f); }',
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+    });
+}
+
+/** Punto de una curva de Bézier cuadrática, en `out`. */
+export function bezier(
+    out: THREE.Vector3,
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    c: THREE.Vector3,
+    k: number,
+): THREE.Vector3 {
+    const u = 1 - k;
+
+    return out.set(
+        u * u * a.x + 2 * u * k * b.x + k * k * c.x,
+        u * u * a.y + 2 * u * k * b.y + k * k * c.y,
+        u * u * a.z + 2 * u * k * b.z + k * k * c.z,
+    );
+}
+
+/** Medidas de los renglones del número escritos con Montserrat a `fontPx`. */
+export function layoutText(
+    renglones: string[],
+    fontPx: number,
+    weight = 900,
+): { widths: number[]; maxW: number; lineH: number } {
+    const ctx = document
+        .createElement('canvas')
+        .getContext('2d') as CanvasRenderingContext2D;
+    ctx.font = `${weight} ${fontPx}px Montserrat, sans-serif`;
+    const widths = renglones.map((renglon) => ctx.measureText(renglon).width);
+
+    return { widths, maxW: Math.max(...widths), lineH: fontPx * 1.08 };
 }

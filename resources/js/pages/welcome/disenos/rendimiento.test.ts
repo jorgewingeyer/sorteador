@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { debeAliviar } from './rendimiento';
+import { debeAliviar, densidadDeDibujo } from './rendimiento';
 
 describe('debeAliviar', () => {
     it('waits for enough frames before deciding', () => {
@@ -26,5 +26,25 @@ describe('debeAliviar', () => {
         const rapidos = Array(15).fill(16.7);
 
         expect(debeAliviar([...rapidos, ...lento])).toBe(true);
+    });
+});
+
+describe('densidadDeDibujo', () => {
+    it('follows the screen up to double density', () => {
+        expect(densidadDeDibujo(1920, 1080, 1, false)).toBe(1);
+        expect(densidadDeDibujo(1440, 900, 3, false)).toBe(2);
+    });
+
+    it('draws a 4K screen at 1920 pixels on its longest side when lightened', () => {
+        expect(densidadDeDibujo(3840, 2160, 1, true)).toBe(0.5);
+    });
+
+    it('leaves a smaller screen at one pixel per point when lightened', () => {
+        expect(densidadDeDibujo(1920, 1080, 1, true)).toBe(1);
+        expect(densidadDeDibujo(1440, 900, 2, true)).toBe(1);
+    });
+
+    it('does not break with an empty area', () => {
+        expect(densidadDeDibujo(0, 0, 1, true)).toBe(1);
     });
 });

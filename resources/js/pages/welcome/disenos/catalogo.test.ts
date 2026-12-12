@@ -34,6 +34,43 @@ describe('moduloDeEscena', () => {
     });
 });
 
+describe('3D-only designs', () => {
+    it('knows the New Year design', () => {
+        expect(normalizarDiseno('anio-nuevo')).toBe('anio-nuevo');
+        expect(moduloDeEscena('anio-nuevo', true)).toBe('anio');
+        expect(temaDe('anio')).toBe('anio');
+        expect(esEscena3D('anio')).toBe(true);
+    });
+
+    it('knows the urn design', () => {
+        expect(normalizarDiseno('urna')).toBe('urna');
+        expect(moduloDeEscena('urna', true)).toBe('urna');
+        expect(temaDe('urna')).toBe('urna');
+        expect(esEscena3D('urna')).toBe(true);
+    });
+
+    it('knows the ball drum design', () => {
+        expect(normalizarDiseno('bolillero')).toBe('bolillero');
+        expect(moduloDeEscena('bolillero', true)).toBe('bolillero');
+        expect(temaDe('bolillero')).toBe('bolillero');
+        expect(esEscena3D('bolillero')).toBe(true);
+    });
+
+    it('knows the air-blown ball machine design', () => {
+        expect(normalizarDiseno('maquina-de-aire')).toBe('maquina-de-aire');
+        expect(moduloDeEscena('maquina-de-aire', true)).toBe('maquina');
+        expect(temaDe('maquina')).toBe('maquina');
+        expect(esEscena3D('maquina')).toBe(true);
+    });
+
+    it('shows the classic design for a 3D-only design without WebGL 2', () => {
+        expect(moduloDeEscena('anio-nuevo', false)).toBeNull();
+        expect(moduloDeEscena('urna', false)).toBeNull();
+        expect(moduloDeEscena('bolillero', false)).toBeNull();
+        expect(moduloDeEscena('maquina-de-aire', false)).toBeNull();
+    });
+});
+
 vi.mock('./luces/luces-2d', () => {
     throw new Error('Sin conexión');
 });

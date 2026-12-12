@@ -191,3 +191,10 @@ it('sends the design even without an active sorteo', function () {
         ->assertJsonPath('sorteo', null)
         ->assertJsonPath('pantalla', ['diseno' => 'clasico', 'sonido' => true]);
 });
+
+it('sends any design to the screens', function (DisenoPantalla $diseno) {
+    $this->caso->sorteo->update(['diseno' => null]);
+    AjustesPantalla::factory()->create(['diseno' => $diseno]);
+
+    pantalla()->assertJsonPath('pantalla.diseno', $diseno->value);
+})->with(fn () => DisenoPantalla::cases());

@@ -158,7 +158,7 @@ Un sorteo puede tener su propio diseño: se elige en **Diseño de la pantalla** 
 
 Las pantallas abiertas cambian solas, sin recargarlas, en uno o dos segundos. Si el cambio llega durante un sorteo, se aplica después: al cerrar el ganador o al comenzar el sorteo siguiente.
 
-Los diseños de Navidad usan animaciones en tres dimensiones. Si la computadora no puede mostrarlas, la pantalla usa una versión más simple. Si un diseño no carga, muestra el Clásico. En todos los casos el cartón ganador aparece igual.
+Los diseños disponibles son **Clásico**, **Urna de sorteo**, **Bolillero clásico**, **Máquina de aire**, los tres de Navidad (**Regalo sorpresa**, **Esferas del árbol** y **Árbol de luces**) y **Año Nuevo · Reloj y fuegos artificiales**. Todos, salvo el Clásico y Esferas del árbol, usan animaciones en tres dimensiones. Si la computadora no puede mostrarlas, los diseños de Navidad usan una versión más simple y los demás muestran el Clásico. Si un diseño no carga, también muestra el Clásico. En todos los casos el cartón ganador aparece igual.
 
 El navegador reproduce sonido recién después de un clic en la página. Vale también para la vista previa.
 

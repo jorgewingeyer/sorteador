@@ -8,17 +8,25 @@ namespace App\Enums;
 enum DisenoPantalla: string
 {
     case Clasico = 'clasico';
+    case Urna = 'urna';
+    case Bolillero = 'bolillero';
+    case MaquinaDeAire = 'maquina-de-aire';
     case NavidadRegalo = 'navidad-regalo';
     case NavidadEsferas = 'navidad-esferas';
     case NavidadLuces = 'navidad-luces';
+    case AnioNuevo = 'anio-nuevo';
 
     public function label(): string
     {
         return match ($this) {
             self::Clasico => 'Clásico',
+            self::Urna => 'Urna de sorteo',
+            self::Bolillero => 'Bolillero clásico',
+            self::MaquinaDeAire => 'Máquina de aire',
             self::NavidadRegalo => 'Navidad · Regalo sorpresa',
             self::NavidadEsferas => 'Navidad · Esferas del árbol',
             self::NavidadLuces => 'Navidad · Árbol de luces',
+            self::AnioNuevo => 'Año Nuevo · Reloj y fuegos artificiales',
         };
     }
 

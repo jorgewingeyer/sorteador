@@ -3,48 +3,93 @@
 namespace App\Actions\Instancia;
 
 use App\Actions\Action;
+use App\Enums\TipoInstancia;
+use App\Jobs\PrepararListasDeSorteo;
 use App\Models\InstanciaSorteo;
+use App\Models\Sorteo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 abstract class UpdateInstancia extends Action
 {
     /**
-     * Corrige el nombre y la fecha de una instancia que no finalizó.
+     * Corrige el nombre y la fecha de una instancia que no finalizó y, en un sorteo Poceada,
+     * su tipo y su fecha de venta. Si estos cambian, la lista armada queda desactualizada y se vuelve a armar.
      *
-     * @param  array{nombre: string, fecha_ejecucion: string}  $data
+     * @param  array{nombre: string, fecha_ejecucion: string, tipo?: string|null, fecha_venta?: string|null}  $data
+     *
+     * @throws ValidationException
      */
     public static function execute(InstanciaSorteo $instancia, array $data): void
     {
-        DB::transaction(function () use ($instancia, $data): void {
+        $listaDesactualizada = false;
+
+        DB::transaction(function () use ($instancia, $data, &$listaDesactualizada): void {
             EnsureInstanciaEditable::execute($instancia);
 
-            $antes = self::resumen($instancia);
+            $sorteo = Sorteo::query()->lockForUpdate()->findOrFail($instancia->sorteo_id);
+            $instancia->refresh();
 
-            $instancia->update([
+            $antes = self::resumen($instancia, $sorteo->esPoceada());
+            $cambios = [
                 'nombre' => $data['nombre'],
                 'fecha_ejecucion' => Carbon::parse($data['fecha_ejecucion']),
-            ]);
+            ];
+
+            if ($sorteo->esPoceada() && isset($data['tipo'])) {
+                $tipo = TipoInstancia::from($data['tipo']);
+                $fechaVenta = $tipo === TipoInstancia::Final ? null : ($data['fecha_venta'] ?? null);
+
+                $cambioTipoOFecha = $tipo !== $instancia->tipo
+                    || $fechaVenta !== $instancia->fecha_venta?->toDateString();
+
+                if ($cambioTipoOFecha) {
+                    if ($instancia->ganadores()->exists()) {
+                        throw ValidationException::withMessages([
+                            'error' => ['La instancia ya tiene ganadores: no se puede cambiar el tipo ni la fecha de venta.'],
+                        ]);
+                    }
+
+                    $cambios += ['tipo' => $tipo, 'fecha_venta' => $fechaVenta, 'lista_armada_en' => null];
+                    $listaDesactualizada = true;
+                }
+            }
+
+            $instancia->update($cambios);
 
             // La fecha habilita el sorteo: queda registro de quién la cambió.
             Log::info("Instancia {$instancia->id} modificada", [
                 'user_id' => Auth::id(),
                 'antes' => $antes,
-                'despues' => self::resumen($instancia),
+                'despues' => self::resumen($instancia, $sorteo->esPoceada()),
             ]);
+
+            if ($listaDesactualizada) {
+                PrepararListasDeSorteo::dispatch($sorteo->id, $instancia->id)->afterCommit();
+            }
         });
     }
 
     /**
-     * @return array{nombre: string, fecha_ejecucion: string}
+     * @return array<string, string|null>
      */
-    private static function resumen(InstanciaSorteo $instancia): array
+    private static function resumen(InstanciaSorteo $instancia, bool $conTipoYFechaDeVenta): array
     {
-        return [
+        $resumen = [
             'nombre' => $instancia->nombre,
             'fecha_ejecucion' => $instancia->fecha_ejecucion->format('d/m/Y H:i'),
         ];
+
+        if ($conTipoYFechaDeVenta) {
+            $resumen += [
+                'tipo' => $instancia->tipo?->value,
+                'fecha_venta' => $instancia->fecha_venta?->toDateString(),
+            ];
+        }
+
+        return $resumen;
     }
 }

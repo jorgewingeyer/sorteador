@@ -3,27 +3,55 @@
 namespace App\Actions\Sorteo;
 
 use App\Actions\Action;
+use App\Enums\ImportStatus;
+use App\Enums\ModalidadSorteo;
+use App\Enums\TipoInstancia;
+use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 abstract class UpdateSorteo extends Action
 {
     /**
-     * Corrige el nombre, la descripción y el diseño de pantalla de un sorteo.
-     * Si no se envía el diseño, se conserva el que tenía.
+     * Corrige el nombre, la descripción y el diseño de pantalla de un sorteo y, mientras no tenga
+     * archivos cargados, su modalidad. Si no se envía el diseño o la modalidad, se conservan.
      *
-     * @param  array{nombre: string, descripcion?: string|null, diseno?: string|null}  $data
+     * @param  array{nombre: string, descripcion?: string|null, diseno?: string|null, modalidad?: string}  $data
+     *
+     * @throws ValidationException
      */
     public static function execute(Sorteo $sorteo, array $data): void
     {
         $antes = self::resumen($sorteo);
 
-        $sorteo->update([
-            'nombre' => $data['nombre'],
-            'descripcion' => $data['descripcion'] ?? null,
-            'diseno' => array_key_exists('diseno', $data) ? $data['diseno'] : $sorteo->diseno,
-        ]);
+        DB::transaction(function () use ($sorteo, $data): void {
+            $modalidadNueva = isset($data['modalidad']) ? ModalidadSorteo::from($data['modalidad']) : null;
+
+            if ($modalidadNueva !== null) {
+                $instancias = InstanciaSorteo::query()
+                    ->where('sorteo_id', $sorteo->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $actual = Sorteo::query()->lockForUpdate()->findOrFail($sorteo->id);
+
+                if ($modalidadNueva !== $actual->modalidad) {
+                    self::cambiarModalidad($actual, $instancias, $modalidadNueva);
+                }
+            }
+
+            $sorteo->update([
+                'nombre' => $data['nombre'],
+                'descripcion' => $data['descripcion'] ?? null,
+                'diseno' => array_key_exists('diseno', $data) ? $data['diseno'] : $sorteo->diseno,
+            ]);
+        });
+
+        $sorteo->refresh();
 
         Log::info("Sorteo {$sorteo->id} modificado", [
             'user_id' => Auth::id(),
@@ -33,7 +61,65 @@ abstract class UpdateSorteo extends Action
     }
 
     /**
-     * @return array{nombre: string, descripcion: string|null, diseno: string|null}
+     * @param  \Illuminate\Database\Eloquent\Collection<int, InstanciaSorteo>  $instancias
+     *
+     * @throws ValidationException
+     */
+    private static function cambiarModalidad(Sorteo $sorteo, $instancias, ModalidadSorteo $modalidadNueva): void
+    {
+        $tieneCargas = $sorteo->importaciones()->where('status', '!=', ImportStatus::Descartada)->exists();
+
+        if ($tieneCargas) {
+            throw ValidationException::withMessages([
+                'modalidad' => ['La modalidad no se puede cambiar: el sorteo ya tiene archivos cargados.'],
+            ]);
+        }
+
+        if ($modalidadNueva === ModalidadSorteo::Poceada) {
+            self::volverDiarias($instancias);
+        } else {
+            foreach ($instancias as $instancia) {
+                $instancia->update(['tipo' => null, 'fecha_venta' => null, 'lista_armada_en' => null]);
+            }
+        }
+
+        $sorteo->update(['modalidad' => $modalidadNueva]);
+    }
+
+    /**
+     * Las instancias sin tipo pasan a diarias del día en que se ejecutan.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, InstanciaSorteo>  $instancias
+     *
+     * @throws ValidationException
+     */
+    private static function volverDiarias($instancias): void
+    {
+        $ocupadas = $instancias->filter(fn (InstanciaSorteo $instancia) => $instancia->fecha_venta !== null)
+            ->map(fn (InstanciaSorteo $instancia) => $instancia->fecha_venta->toDateString())
+            ->all();
+        $asignaciones = [];
+
+        foreach ($instancias->whereNull('tipo') as $instancia) {
+            $dia = $instancia->fecha_ejecucion->toDateString();
+
+            if (in_array($dia, $ocupadas, true)) {
+                throw ValidationException::withMessages([
+                    'modalidad' => ['Hay dos instancias el mismo día: indica la fecha de venta de cada una.'],
+                ]);
+            }
+
+            $ocupadas[] = $dia;
+            $asignaciones[$instancia->id] = $dia;
+        }
+
+        foreach ($instancias->whereNull('tipo') as $instancia) {
+            $instancia->update(['tipo' => TipoInstancia::Diaria, 'fecha_venta' => $asignaciones[$instancia->id]]);
+        }
+    }
+
+    /**
+     * @return array<string, string|null>
      */
     private static function resumen(Sorteo $sorteo): array
     {

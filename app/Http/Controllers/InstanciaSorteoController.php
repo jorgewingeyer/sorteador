@@ -89,6 +89,8 @@ class InstanciaSorteoController extends Controller
             'sorteo_id' => $sorteo->id,
             'nombre' => $validated['nombre'],
             'fecha_ejecucion' => $validated['fecha_ejecucion'],
+            'tipo' => $validated['tipo'] ?? null,
+            'fecha_venta' => $validated['fecha_venta'] ?? null,
         ]);
 
         return redirect()->back()->with('status', 'Instancia creada correctamente.');

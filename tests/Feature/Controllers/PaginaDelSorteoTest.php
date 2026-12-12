@@ -311,3 +311,48 @@ it('creates and edits a sorteo with any design', function (DisenoPantalla $disen
     $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Sorteo Test', 'diseno' => $diseno->value])->assertSessionHasNoErrors();
     expect($sorteo->fresh()->diseno)->toBe($diseno);
 })->with(fn () => DisenoPantalla::cases());
+
+it('sends the imports of a Poceada sorteo to its page', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']], ImportStatus::PorConfirmar);
+    diariaPoceada($sorteo, '2026-12-21');
+    finalPoceada($sorteo);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sorteo.modalidad', 'poceada')
+            ->where('padron', null)
+            ->has('archivos', 1)
+            ->where('archivos.0.status', 'por_confirmar')
+            ->where('instancias.0.tipo', 'diaria')
+            ->where('instancias.0.fecha_venta', '2026-12-21')
+            ->where('instancias.0.fecha_venta_texto', '21/12/2026')
+            ->where('instancias.0.lista_al_dia', false)
+            ->where('instancias.1.tipo', 'final')
+            ->where('instancias.1.fecha_venta', null)
+            ->where('instancias.1.fecha_venta_texto', null)
+            ->has('maxUploadKbPoceada'));
+});
+
+it('marks a Poceada list as up to date once it was built', function () {
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $diaria->update(['lista_armada_en' => now()]);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('instancias.0.lista_al_dia', true));
+});
+
+it('sends no Poceada imports and a null tipo for a padron sorteo', function () {
+    $caso = crearSorteo();
+    crearImport($caso->sorteo, ['1001'], 'a');
+
+    $this->get(route('sorteo.show', $caso->sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sorteo.modalidad', 'padron')
+            ->where('archivos', null)
+            ->where('instancias.0.tipo', null)
+            ->where('instancias.0.fecha_venta', null)
+            ->whereNot('padron', null));
+});

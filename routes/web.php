@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ArchivosPoceadaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PantallaAjustesController;
@@ -38,6 +39,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('sorteo/{sorteo}/premios', [PremiosDelSorteoController::class, 'update'])->name('sorteo.premios.update');
     Route::post('sorteo/{sorteo}/toggle-status', [SorteoController::class, 'toggleStatus'])->name('sorteo.toggleStatus');
     Route::post('sorteo/{sorteo}/toggle-visibility', [SorteoController::class, 'toggleVisibility'])->name('sorteo.toggleVisibility');
+
+    // Archivos de Poceada
+    Route::post('sorteo/{sorteo}/archivos-poceada', [ArchivosPoceadaController::class, 'store'])->name('sorteo.poceada.importar');
+    Route::post('importaciones/{importLog}/confirmar', [ArchivosPoceadaController::class, 'confirmar'])->name('importaciones.confirmar');
+    Route::post('importaciones/{importLog}/descartar', [ArchivosPoceadaController::class, 'descartar'])->name('importaciones.descartar');
 
     // Premios
     Route::get('premios', [PremioController::class, 'index'])->name('premios');

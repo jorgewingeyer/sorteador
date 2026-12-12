@@ -4,6 +4,7 @@ namespace App\Actions\Sorteo;
 
 use App\Actions\Action;
 use App\Actions\Instancia\SiguientePaso;
+use App\Actions\Poceada\ResumenImportacionPoceada;
 use App\Enums\InstanciaStatus;
 use App\Http\Resources\InstanciaSorteoResource;
 use App\Models\Ganador;
@@ -18,7 +19,7 @@ abstract class DetalleSorteo extends Action
     /**
      * Padrón e instancias del sorteo, con lo que le falta a cada una.
      *
-     * @return array{padron: array<string, mixed>|null, instancias: array<int, array<string, mixed>>}
+     * @return array{padron: array<string, mixed>|null, archivos: list<array<string, mixed>>|null, instancias: array<int, array<string, mixed>>}
      */
     public static function execute(Sorteo $sorteo): array
     {
@@ -33,8 +34,11 @@ abstract class DetalleSorteo extends Action
             ->orderBy('id')
             ->get();
 
+        $esPoceada = $sorteo->esPoceada();
+
         return [
-            'padron' => self::padron($sorteo->ultimoImport),
+            'padron' => $esPoceada ? null : self::padron($sorteo->ultimoImport),
+            'archivos' => $esPoceada ? ResumenImportacionPoceada::execute($sorteo) : null,
             'instancias' => $instancias->map(fn (InstanciaSorteo $instancia): array => self::instancia($instancia, $sorteo))->all(),
         ];
     }
@@ -78,7 +82,9 @@ abstract class DetalleSorteo extends Action
             // Solo se prepara sola la lista de las instancias que no empezaron
             'lista_al_dia' => $instancia->estado === InstanciaStatus::Finalizada
                 || $instancia->ganadores->isNotEmpty()
-                || $instancia->import_log_id === $sorteo->ultimoImport?->id,
+                || ($sorteo->esPoceada()
+                    ? $instancia->lista_armada_en !== null
+                    : $instancia->import_log_id === $sorteo->ultimoImport?->id),
             'ganadores' => $sorteados->count(),
             'entregas_pendientes' => $sorteados
                 ->filter(fn (Collection $titulares): bool => $titulares->every(fn (Ganador $ganador): bool => $ganador->entregaPremio === null))

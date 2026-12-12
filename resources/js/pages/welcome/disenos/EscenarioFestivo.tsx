@@ -8,8 +8,6 @@ import './escenario-festivo.css';
 interface EscenarioFestivoProps {
     tema: Tema;
     raizRef: RefObject<HTMLDivElement | null>;
-    /** Números de más de 9 cifras: la cuenta y el ganador se acomodan para dos renglones. */
-    largo: boolean;
     sorteoNombre?: string | null;
     instanciaNombre?: string | null;
     countdown: number | null;
@@ -29,7 +27,6 @@ interface EscenarioFestivoProps {
 export function EscenarioFestivo({
     tema,
     raizRef,
-    largo,
     sorteoNombre,
     instanciaNombre,
     countdown,
@@ -44,7 +41,6 @@ export function EscenarioFestivo({
     const enReposo = !isDrawing && countdown === null && !winner;
     const clases = cn(
         'escenario-festivo',
-        largo && 'long',
         !enReposo && 'drawing',
         winner && 'done',
     );

@@ -15,3 +15,18 @@ export function puedeCambiarDiseno(
 ): boolean {
     return momento === 'consulta' ? fase === 'inicio' : true;
 }
+
+/**
+ * Un cambio en el largo de los cartones rearma la escena solo en reposo. Con un sorteo en curso o
+ * un ganador en pantalla se aplica en el montaje siguiente: al cerrar el ganador o antes de la
+ * cuenta siguiente. Así el número ganador nunca desaparece de la pantalla.
+ */
+export function puedeRearmarPorCifras({
+    enSorteo,
+    revelada,
+}: {
+    enSorteo: boolean;
+    revelada: boolean;
+}): boolean {
+    return !enSorteo && !revelada;
+}

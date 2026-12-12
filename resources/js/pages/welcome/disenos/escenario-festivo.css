@@ -341,7 +341,8 @@
     --btn-border: #8a6a1c;
     --btn-glow: rgba(255, 190, 90, 0.4);
 }
-.escenario-festivo.long[data-theme='esferas'] {
+/* Con dos guirnaldas, el ganador y la cuenta bajan para no taparlas */
+.escenario-festivo[data-theme='esferas']:has(.b-line + .b-line) {
     --cd-top: 78%;
     --cd-size: 18cqh;
     --wl-top: 61%;

@@ -326,6 +326,10 @@ class Luces3D implements Escena {
     }
 
     async revelar(carton: string): Promise<void> {
+        // El cartel se dibuja solo con la placa de video: sin ella, la falla pasa la pantalla al Clásico
+        if (this.renderer?.getContext().isContextLost())
+            throw new Error('Se perdió el contexto de la placa de video.');
+
         Sound.fade(this.bus, 200);
         // Se frena el árbol y las lamparitas pasan a coordenadas del mundo
         const theta = this.tree.rotation.y;

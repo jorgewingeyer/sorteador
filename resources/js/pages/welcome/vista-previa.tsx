@@ -80,7 +80,6 @@ export default function VistaPrevia({
             <PantallaDelSorteo
                 modulo={escena.modulo}
                 raizRef={escena.raizRef}
-                cifras={cifras}
                 sorteoNombre="Sorteo de muestra"
                 instanciaNombre={nombre}
                 countdown={countdown}

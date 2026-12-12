@@ -95,7 +95,6 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
             <PantallaDelSorteo
                 modulo={escena.modulo}
                 raizRef={escena.raizRef}
-                cifras={cifras}
                 sorteoNombre={sorteoNombre}
                 instanciaNombre={instanciaNombre}
                 countdown={countdown}

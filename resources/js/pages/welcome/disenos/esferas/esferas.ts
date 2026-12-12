@@ -15,6 +15,7 @@ import {
     Sound,
     whoosh,
 } from '../sonido';
+import { hayQueRearmar } from './disposicion';
 import './esferas.css';
 import { duracionDeLaSalida, ritmoDeFrenado, SALIDA } from './ritmo';
 
@@ -92,13 +93,9 @@ class Esferas implements Escena {
         this.activa = true;
         const preparadas =
             cifras > 18 ? ESFERAS_DE_RESERVA : Math.max(1, cifras);
-        const renglones = repartirEnRenglones(
-            agruparCifras('0'.repeat(preparadas)),
-        );
-        this.multi = preparadas > MAXIMO_ENTERO;
 
         raiz.innerHTML = `<div class="b-bg"></div><div class="b-pattern"></div><div class="b-sparkles"></div>
-            <div class="b-group${this.multi ? ' multi' : ''}"></div><div class="b-fx"></div><div class="vignette"></div>`;
+            <div class="b-group"></div><div class="b-fx"></div><div class="vignette"></div>`;
         this.grupo = elemento(raiz, '.b-group');
         this.efectos = elemento(raiz, '.b-fx');
         elemento<HTMLDivElement>(raiz, '.b-sparkles').innerHTML = Array.from(
@@ -107,17 +104,7 @@ class Esferas implements Escena {
                 `<i style="left:${azar(0, 100)}%;top:${azar(0, 100)}%;--d:${azar(1.2, 3.2).toFixed(2)}s;--delay:${azar(0, 3).toFixed(2)}s;--sz:${azar(0.3, 0.9).toFixed(2)}cqh"></i>`,
         ).join('');
 
-        let grupo = 0;
-        renglones.forEach((grupos) => {
-            const linea = this.agregarLinea();
-            grupos.forEach((cifrasDelGrupo, indice) => {
-                [...cifrasDelGrupo].forEach((_, cifra) =>
-                    this.agregarEsfera(linea, indice > 0 && cifra === 0, grupo),
-                );
-                grupo++;
-            });
-        });
-        this.acomodar();
+        this.armarGuirnaldas(preparadas);
 
         this.ultimo = performance.now();
         const avanzar = () => {
@@ -213,16 +200,7 @@ class Esferas implements Escena {
         const cifras = [...carton].map(Number);
         const n = cifras.length;
 
-        while (this.esferas.length < n) {
-            const esfera = this.agregarEsfera(
-                this.lineas[this.lineas.length - 1],
-                false,
-                0,
-            );
-            esfera.tapa.style.opacity = '0';
-            this.girar(esfera);
-            this.acomodar();
-        }
+        if (hayQueRearmar(this.esferas.length, n)) this.rearmar(n);
 
         let activas = this.esferas;
         let previo = 0;
@@ -378,6 +356,48 @@ class Esferas implements Escena {
 
         this.festejar();
         await this.animador.esperar(700);
+    }
+
+    /** Cuelga las guirnaldas para un cartón de `cifras` cifras, en grupos de 3 si es largo. */
+    private armarGuirnaldas(cifras: number): void {
+        this.multi = cifras > MAXIMO_ENTERO;
+        this.grupo.classList.toggle('multi', this.multi);
+
+        let grupo = 0;
+        repartirEnRenglones(agruparCifras('0'.repeat(cifras))).forEach(
+            (grupos) => {
+                const linea = this.agregarLinea();
+                grupos.forEach((cifrasDelGrupo, indice) => {
+                    [...cifrasDelGrupo].forEach((_, cifra) =>
+                        this.agregarEsfera(
+                            linea,
+                            indice > 0 && cifra === 0,
+                            grupo,
+                        ),
+                    );
+                    grupo++;
+                });
+            },
+        );
+        this.acomodar();
+    }
+
+    /**
+     * El cartón no entra en las guirnaldas preparadas (la lista cambió después de abrir la
+     * pantalla): se vuelven a colgar con su largo real, girando, antes de que frene la primera.
+     */
+    private rearmar(cifras: number): void {
+        this.vaiven?.cancel();
+        this.vaiven = null;
+        this.grupo.replaceChildren();
+        this.lineas = [];
+        this.esferas = [];
+        this.armarGuirnaldas(cifras);
+        this.lineas.forEach((linea) => this.dibujarGuirnalda(linea));
+        this.esferas.forEach((esfera) => {
+            esfera.tapa.style.opacity = '0';
+            this.girar(esfera);
+        });
     }
 
     private agregarLinea(): Linea {

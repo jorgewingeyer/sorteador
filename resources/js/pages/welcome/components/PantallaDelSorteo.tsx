@@ -16,7 +16,6 @@ interface PantallaDelSorteoProps {
     /** Escena del diseño activo; `null` muestra el Clásico. */
     modulo: ModuloDeEscena | null;
     raizRef: RefObject<HTMLDivElement | null>;
-    cifras: number;
     sorteoNombre?: string | null;
     instanciaNombre?: string | null;
     countdown: number | null;
@@ -34,7 +33,6 @@ interface PantallaDelSorteoProps {
 export function PantallaDelSorteo({
     modulo,
     raizRef,
-    cifras,
     sorteoNombre,
     instanciaNombre,
     countdown,
@@ -52,7 +50,6 @@ export function PantallaDelSorteo({
             <EscenarioFestivo
                 tema={temaDe(modulo)}
                 raizRef={raizRef}
-                largo={cifras > 9}
                 sorteoNombre={sorteoNombre}
                 instanciaNombre={instanciaNombre}
                 countdown={countdown}

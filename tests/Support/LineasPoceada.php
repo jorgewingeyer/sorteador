@@ -4,6 +4,7 @@ use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Enums\ModalidadSorteo;
 use App\Enums\TipoInstancia;
+use App\Models\Ganador;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\Premio;
@@ -158,4 +159,24 @@ function diariaPoceada(Sorteo $sorteo, string $fechaVenta, array $cantidades = [
 function finalPoceada(Sorteo $sorteo, array $cantidades = [1]): InstanciaSorteo
 {
     return instanciaPoceadaConPremios($sorteo, TipoInstancia::Final, null, 'Sorteo final', $cantidades);
+}
+
+/**
+ * Ganador por ticket (sin inscripto) de una diaria con un ticket vendido, atribuido al usuario dado.
+ */
+function ganadorPoceada(?int $userId = null): Ganador
+{
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000777']]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $ticket = TicketPoceada::sole();
+
+    return Ganador::create([
+        'instancia_sorteo_id' => $diaria->id,
+        'carton_number' => $ticket->id_ticket,
+        'premio_instancia_id' => $diaria->premiosInstancia()->sole()->id,
+        'winning_position' => 1,
+        'ticket_poceada_id' => $ticket->id,
+        'user_id' => $userId,
+    ]);
 }

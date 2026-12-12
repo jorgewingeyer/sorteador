@@ -30,6 +30,7 @@ class InstanciaSorteoController extends Controller
             'ganadores' => fn ($query) => $query->orderByDesc('id'),
             'ganadores.premioInstancia.premio',
             'ganadores.inscripto',
+            'ganadores.ticketPoceada',
             'ganadores.entregaPremio',
         ]);
 

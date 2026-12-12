@@ -161,7 +161,33 @@
             <span class="label">Teléfono:</span>
             <span class="value">{{ $winnerPhone }}</span>
         </div>
+        <div class="row">
+            <span class="label">Número ganador:</span>
+            <span class="value">{{ $numeroGanador }}</span>
+        </div>
     </div>
+
+    @if($ticket)
+    <div class="section">
+        <div class="section-title">Datos del ticket</div>
+        <div class="row">
+            <span class="label">Fecha de venta:</span>
+            <span class="value">{{ $ticket->vendido_en->format('d/m/Y H:i:s') }}</span>
+        </div>
+        <div class="row">
+            <span class="label">Punto de venta:</span>
+            <span class="value">{{ $ticket->puntoDeVenta() }}</span>
+        </div>
+        <div class="row">
+            <span class="label">Terminal:</span>
+            <span class="value">{{ $ticket->terminal }}</span>
+        </div>
+        <div class="row">
+            <span class="label">Importe:</span>
+            <span class="value">$ {{ number_format($ticket->importe_centavos / 100, 2, ',', '.') }}</span>
+        </div>
+    </div>
+    @endif
 
     <div class="section">
         <div class="section-title">Detalles del Premio</div>

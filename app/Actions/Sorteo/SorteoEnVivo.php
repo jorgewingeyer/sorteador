@@ -43,10 +43,16 @@ abstract class SorteoEnVivo extends Action
      */
     public static function mostrar(InstanciaSorteo $instancia, string $turno, array $resultado): void
     {
+        $ticket = $instancia->sorteo->esPoceada() ? ($resultado['ganadores'][0]->ticketPoceada ?? null) : null;
+
         self::cambiar($instancia, $turno, [
-            'ganador' => array_intersect_key($resultado, array_flip([
-                'carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp',
-            ])),
+            'ganador' => [
+                ...array_intersect_key($resultado, array_flip([
+                    'carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp',
+                ])),
+                'modalidad' => $instancia->sorteo->modalidad->value,
+                'punto_venta' => $ticket?->puntoDeVenta(),
+            ],
         ]);
     }
 

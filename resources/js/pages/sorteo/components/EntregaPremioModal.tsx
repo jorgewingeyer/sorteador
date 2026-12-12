@@ -16,10 +16,14 @@ interface EntregaPremioModalProps {
       full_name: string
       dni: string
     }
+    ticket_poceada?: unknown
   }
 }
 
 export default function EntregaPremioModal({ open, onOpenChange, ganador }: EntregaPremioModalProps) {
+  // Un ticket no tiene titular conocido: quien retira se registra desde cero y es obligatorio.
+  const esTicket = Boolean(ganador.ticket_poceada)
+
   // El padre monta un modal por ganador (key), así que el formulario siempre arranca con sus datos.
   const { data, setData, post, processing, errors, reset, clearErrors } = useForm<{
     ganador_id: number
@@ -73,6 +77,7 @@ export default function EntregaPremioModal({ open, onOpenChange, ganador }: Entr
             <Label htmlFor="nombre_receptor">Nombre quien retira</Label>
             <Input
               id="nombre_receptor"
+              required={esTicket}
               value={data.nombre_receptor}
               onChange={(e) => setData("nombre_receptor", e.target.value)}
               placeholder="Nombre completo"
@@ -84,6 +89,7 @@ export default function EntregaPremioModal({ open, onOpenChange, ganador }: Entr
             <Label htmlFor="dni_receptor">DNI quien retira</Label>
             <Input
               id="dni_receptor"
+              required={esTicket}
               value={data.dni_receptor}
               onChange={(e) => setData("dni_receptor", e.target.value)}
               placeholder="Número de documento"

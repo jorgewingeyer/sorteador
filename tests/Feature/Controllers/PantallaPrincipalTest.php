@@ -25,3 +25,9 @@ it('uses five digits when there is nothing to count', function () {
         ->where('cifras', 5)
         ->where('diseno', 'clasico'));
 });
+
+it('prepares 18 digits for a Poceada sorteo without looking at the list', function () {
+    sorteoPoceada();
+
+    $this->get(route('home'))->assertInertia(fn (AssertableInertia $page) => $page->where('cifras', 18));
+});

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Actions\Poceada\ArmarListaPoceada;
 use App\Enums\DisenoPantalla;
 use App\Enums\InstanciaStatus;
 use App\Models\AjustesPantalla;
@@ -70,7 +71,9 @@ it('shows the winner on the screen without personal data', function () {
     $respuesta = pantalla();
 
     expect($respuesta->json('en_vivo.id'))->toBe($inicio['id'])
-        ->and(array_keys($respuesta->json('en_vivo.ganador')))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp'])
+        ->and(array_keys($respuesta->json('en_vivo.ganador')))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta'])
+        ->and($respuesta->json('en_vivo.ganador.modalidad'))->toBe('padron')
+        ->and($respuesta->json('en_vivo.ganador.punto_venta'))->toBeNull()
         ->and($respuesta->json('en_vivo.ganador.carton_number'))->toBe('1001');
 });
 
@@ -198,3 +201,21 @@ it('sends any design to the screens', function (DisenoPantalla $diseno) {
 
     pantalla()->assertJsonPath('pantalla.diseno', $diseno->value);
 })->with(fn () => DisenoPantalla::cases());
+
+it('shows the point of sale and no personal data for a ticket winner', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000777']]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    ArmarListaPoceada::execute($diaria->id);
+    fijarIndiceSorteado(0);
+
+    $inicio = iniciarEnVivo($diaria);
+    terminarEnVivo($diaria, $inicio['turno'])->assertOk();
+
+    $ganador = pantalla()->json('en_vivo.ganador');
+
+    expect($ganador['carton_number'])->toBe('000000000000000777')
+        ->and($ganador['modalidad'])->toBe('poceada')
+        ->and($ganador['punto_venta'])->toBe('Zona 1 · Agencia 002 · Subagencia 04')
+        ->and(array_keys($ganador))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta']);
+});

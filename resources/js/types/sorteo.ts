@@ -78,12 +78,23 @@ export interface AvanceDePremios {
   total: number
 }
 
+export interface TicketPoceada {
+  id_ticket: string
+  zona: number
+  agencia: number
+  subagencia: number
+  terminal: string
+  vendido_en: string
+  importe_centavos: number
+}
+
 export interface GanadorDeInstancia {
   id: number
   premio_instancia_id: number
   carton_number: string
   winning_position?: number
   inscripto?: { full_name: string; dni: string }
+  ticket_poceada?: TicketPoceada | null
   premio_instancia?: { premio: { nombre: string } }
   entrega_premio?: {
     id: number
@@ -101,6 +112,7 @@ export interface SorteoItem {
   descripcion: string | null
   /** Diseño propio de la pantalla; `null` usa el general. */
   diseno: string | null
+  modalidad?: 'padron' | 'poceada'
   instancias_por_sorteo: number
   is_active: boolean
   is_hidden: boolean

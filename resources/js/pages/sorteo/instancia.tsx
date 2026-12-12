@@ -100,7 +100,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
     const descripcion = [
         sorteo.nombre,
         instancia.fecha_ejecucion_input && formatFechaHora(instancia.fecha_ejecucion_input),
-        `${participantsCount.toLocaleString('es-AR')} ${participantsCount === 1 ? 'cartón' : 'cartones'} en juego`,
+        `${participantsCount.toLocaleString('es-AR')} ${sorteo.modalidad === 'poceada' ? (participantsCount === 1 ? 'ticket' : 'tickets') : participantsCount === 1 ? 'cartón' : 'cartones'} en juego`,
     ].filter(Boolean).join(' · ');
 
     return (
@@ -162,7 +162,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                     open={showVerEntregaModal}
                     onOpenChange={setShowVerEntregaModal}
                     entrega={selectedGanador?.entrega_premio || null}
-                    ganadorNombre={selectedGanador?.inscripto?.full_name || 'Ganador'}
+                    ganadorNombre={selectedGanador?.ticket_poceada ? 'Portador del ticket' : selectedGanador?.inscripto?.full_name || 'Ganador'}
                 />
             </PageWrapper>
         </AppLayout>

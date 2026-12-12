@@ -16,6 +16,6 @@ class PrepararListasDeSorteo implements ShouldQueue
 
     public function handle(): void
     {
-        PrepararListas::execute($this->sorteoId);
+        PrepararListas::execute($this->sorteoId, $this->instanciaId);
     }
 }

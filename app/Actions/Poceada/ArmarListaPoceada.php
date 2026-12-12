@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Actions\Poceada;
+
+use App\Actions\Action;
+use App\Enums\ImportStatus;
+use App\Enums\InstanciaStatus;
+use App\Enums\TipoInstancia;
+use App\Models\ImportLog;
+use App\Models\InstanciaSorteo;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
+
+/**
+ * ArmarListaPoceada
+ *
+ * Arma la lista de participantes de una instancia de Poceada con los tickets de los archivos confirmados:
+ * en una diaria, los vendidos en su fecha de venta; en la final, todos los del sorteo, también los que ya
+ * ganaron una diaria. La lista queda ordenada por número de ticket, así es función de los archivos
+ * confirmados y se puede recalcular desde los originales.
+ *
+ * Bloquea solo la instancia, que va primera en el orden común de bloqueo (instancias, sorteo, carga). Una
+ * confirmación o un descarte bloquean primero las instancias pendientes, así que esperan al armado o el
+ * armado los espera a ellos, y nunca ve una carga a medio confirmar o descartar.
+ */
+abstract class ArmarListaPoceada extends Action
+{
+    /**
+     * Vuelve a armar la lista de la instancia.
+     *
+     * @return int Cantidad de tickets de la lista
+     *
+     * @throws RuntimeException Si la instancia finalizó, ya tiene ganadores o la lista no quedó ordenada por ticket.
+     */
+    public static function execute(int $instanciaId): int
+    {
+        return DB::transaction(function () use ($instanciaId): int {
+            $instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaId);
+
+            $motivo = self::motivoParaNoArmar($instancia);
+
+            if ($motivo !== null) {
+                throw new RuntimeException($motivo);
+            }
+
+            return self::armar($instancia);
+        });
+    }
+
+    /**
+     * Arma las listas que faltan en el sorteo: las diarias pendientes y sin ganadores con la lista
+     * desactualizada y, cuando ya no quedan diarias pendientes, la final. Mientras haya un archivo en
+     * proceso o por confirmar no arma nada. Si una falla, lo registra y sigue con las demás.
+     *
+     * Con $instanciaId arma solo esa instancia, aunque su lista esté al día.
+     *
+     * @return int Cantidad de listas armadas
+     */
+    public static function pendientes(int $sorteoId, ?int $instanciaId = null): int
+    {
+        $hayArchivoSinTerminar = ImportLog::query()
+            ->where('sorteo_id', $sorteoId)
+            ->whereIn('status', [ImportStatus::Procesando, ImportStatus::PorConfirmar])
+            ->exists();
+
+        if ($hayArchivoSinTerminar) {
+            return 0;
+        }
+
+        $hayDiariasPendientes = InstanciaSorteo::query()
+            ->where('sorteo_id', $sorteoId)
+            ->where('tipo', TipoInstancia::Diaria)
+            ->where('estado', InstanciaStatus::Pendiente)
+            ->exists();
+
+        $soloDesactualizadas = $instanciaId === null;
+
+        return InstanciaSorteo::query()
+            ->where('sorteo_id', $sorteoId)
+            ->where('estado', InstanciaStatus::Pendiente)
+            ->whereDoesntHave('ganadores')
+            ->where(function ($query) use ($hayDiariasPendientes): void {
+                $query->where('tipo', TipoInstancia::Diaria);
+
+                if (! $hayDiariasPendientes) {
+                    $query->orWhere('tipo', TipoInstancia::Final);
+                }
+            })
+            ->when(
+                $soloDesactualizadas,
+                fn ($query) => $query->whereNull('lista_armada_en'),
+                fn ($query) => $query->whereKey($instanciaId),
+            )
+            ->orderBy('id')
+            ->pluck('id')
+            ->filter(fn (int $id): bool => self::armarSiCorresponde($id, $soloDesactualizadas))
+            ->count();
+    }
+
+    /**
+     * Arma la lista si, con la instancia ya bloqueada, sigue pendiente, sin ganadores y (si se pide) desactualizada.
+     */
+    private static function armarSiCorresponde(int $instanciaId, bool $soloDesactualizada): bool
+    {
+        try {
+            return DB::transaction(function () use ($instanciaId, $soloDesactualizada): bool {
+                $instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaId);
+
+                if (self::motivoParaNoArmar($instancia) !== null || ($soloDesactualizada && $instancia->lista_armada_en !== null)) {
+                    return false;
+                }
+
+                self::armar($instancia);
+
+                return true;
+            });
+        } catch (Throwable $e) {
+            Log::error("No se pudo preparar la lista de la instancia {$instanciaId}", ['message' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * Una lista de Poceada se arma solo antes del primer sorteo de la instancia.
+     */
+    private static function motivoParaNoArmar(InstanciaSorteo $instancia): ?string
+    {
+        if ($instancia->estado === InstanciaStatus::Finalizada) {
+            return 'La instancia ya finalizó: no se puede volver a armar su lista.';
+        }
+
+        if ($instancia->ganadores()->exists()) {
+            return 'La instancia ya tiene ganadores: su lista no se vuelve a armar.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Reemplaza la lista de la instancia bloqueada. Los tickets pasan de tabla a tabla en una sola
+     * sentencia, sin traerlos a PHP.
+     *
+     * @throws RuntimeException Si la lista no quedó ordenada por número de ticket.
+     */
+    private static function armar(InstanciaSorteo $instancia): int
+    {
+        DB::table('participantes_sorteo')->where('instancia_sorteo_id', $instancia->id)->delete();
+
+        $tickets = DB::table('tickets_poceada')
+            ->join('import_logs', 'import_logs.id', '=', 'tickets_poceada.import_log_id')
+            ->where('tickets_poceada.sorteo_id', $instancia->sorteo_id)
+            ->where('import_logs.status', ImportStatus::Completada)
+            ->when(! $instancia->esFinal(), fn (Builder $query) => $query->whereDate('tickets_poceada.fecha_venta', $instancia->fecha_venta?->toDateString()))
+            ->selectRaw('? as instancia_sorteo_id', [$instancia->id])
+            ->addSelect('tickets_poceada.id_ticket')
+            ->selectRaw('? as procesado_en', [now()])
+            ->orderBy('tickets_poceada.id_ticket');
+
+        $cantidad = DB::table('participantes_sorteo')->insertUsing(['instancia_sorteo_id', 'carton_number', 'procesado_en'], $tickets);
+
+        if (self::ticketsFueraDeOrden($instancia->id) > 0) {
+            throw new RuntimeException('La lista no quedó ordenada por número de ticket.');
+        }
+
+        $instancia->update(['lista_armada_en' => now(), 'import_log_id' => null]);
+
+        return $cantidad;
+    }
+
+    /**
+     * Cuántos tickets de la lista, recorrida por id (el orden en que se sortea), tienen un número menor que el anterior.
+     */
+    private static function ticketsFueraDeOrden(int $instanciaId): int
+    {
+        $lista = DB::table('participantes_sorteo')
+            ->where('instancia_sorteo_id', $instanciaId)
+            ->select('carton_number')
+            ->selectRaw('LAG(carton_number) OVER (ORDER BY id) AS anterior');
+
+        return DB::query()->fromSub($lista, 'lista')->whereColumn('carton_number', '<', 'anterior')->count();
+    }
+}

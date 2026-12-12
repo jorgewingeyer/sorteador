@@ -6,6 +6,7 @@ use App\Actions\Action;
 use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Participantes\EnsureLatestImportCompleted;
 use App\Enums\ModalidadSorteo;
+use App\Jobs\PrepararListasDeSorteo;
 use App\Models\Ganador;
 use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
@@ -100,7 +101,8 @@ abstract class ReglasDeModalidad extends Action
     }
 
     /**
-     * Arma la lista de participantes de la instancia.
+     * Arma la lista de participantes de la instancia. En Poceada la arma un trabajo en cola, porque la
+     * final puede tardar más que un pedido web.
      *
      * @return array{status: string, count: int|null, message: string}
      *
@@ -110,7 +112,7 @@ abstract class ReglasDeModalidad extends Action
     {
         return match ($instancia->sorteo->modalidad) {
             ModalidadSorteo::Padron => CleanParticipantesAction::execute($instancia->id),
-            ModalidadSorteo::Poceada => throw self::modalidadNoDisponible(),
+            ModalidadSorteo::Poceada => self::encolarListaPoceada($instancia),
         };
     }
 
@@ -160,6 +162,16 @@ abstract class ReglasDeModalidad extends Action
         }
 
         return $ganadoresRegistrados;
+    }
+
+    /**
+     * @return array{status: string, count: null, message: string}
+     */
+    private static function encolarListaPoceada(InstanciaSorteo $instancia): array
+    {
+        PrepararListasDeSorteo::dispatch($instancia->sorteo_id, $instancia->id)->afterCommit();
+
+        return ['status' => 'success', 'count' => null, 'message' => 'Se está preparando la lista de la instancia.'];
     }
 
     private static function modalidadNoDisponible(): RuntimeException

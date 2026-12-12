@@ -3,10 +3,12 @@
 namespace App\Actions\Participantes;
 
 use App\Actions\Action;
+use App\Actions\Poceada\ArmarListaPoceada;
 use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
+use App\Models\Sorteo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -18,22 +20,34 @@ abstract class PrepararListas extends Action
      * "Limpiar y cargar participantes".
      *
      * No toca las que ya tienen ganadores ni las que ya están al día. Si una falla, sigue con las demás.
+     * Sin instancias pendientes no hay nada que preparar. En un sorteo Poceada arma las listas con los
+     * tickets confirmados (ArmarListaPoceada::pendientes); $instanciaId solo se usa ahí, para armar esa instancia.
      *
      * @return int Cantidad de listas preparadas
      */
-    public static function execute(int $sorteoId): int
+    public static function execute(int $sorteoId, ?int $instanciaId = null): int
     {
+        $pendientes = InstanciaSorteo::where('sorteo_id', $sorteoId)
+            ->where('estado', InstanciaStatus::Pendiente)
+            ->orderBy('id')
+            ->pluck('id');
+
+        if ($pendientes->isEmpty()) {
+            return 0;
+        }
+
+        if (Sorteo::find($sorteoId)?->esPoceada()) {
+            return ArmarListaPoceada::pendientes($sorteoId, $instanciaId);
+        }
+
         $ultimoImport = ImportLog::where('sorteo_id', $sorteoId)->latest('id')->first();
 
         if ($ultimoImport?->status !== ImportStatus::Completada) {
             return 0;
         }
 
-        return InstanciaSorteo::where('sorteo_id', $sorteoId)
-            ->where('estado', InstanciaStatus::Pendiente)
-            ->orderBy('id')
-            ->pluck('id')
-            ->filter(fn (int $instanciaId): bool => self::preparar($instanciaId, $ultimoImport->id))
+        return $pendientes
+            ->filter(fn (int $pendienteId): bool => self::preparar($pendienteId, $ultimoImport->id))
             ->count();
     }
 

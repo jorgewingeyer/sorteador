@@ -20,6 +20,8 @@ use App\Models\Sorteo;
 use App\Models\SorteoAudit;
 use App\Models\TicketPoceada;
 use App\Models\User;
+use Illuminate\Contracts\Queue\Queue as ConexionDeCola;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 
@@ -179,6 +181,8 @@ it('keeps padron winners excluded across instances and Poceada winners only insi
     ParticipanteSorteo::create(['instancia_sorteo_id' => $diaria->id, 'carton_number' => idTicket(1), 'procesado_en' => now()]);
 
     expect(sortear($diaria)['carton_number'])->toBe(idTicket(2))
+        ->and(SorteoAudit::latest('id')->first()->participants_pool_size)->toBe(1)
+        ->and(ticketsEnLista($diaria))->toBe([])
         ->and($diaria->refresh()->estado)->toBe(InstanciaStatus::Finalizada);
 
     ArmarListaPoceada::execute($final->id);
@@ -414,3 +418,48 @@ it('queues the lists of a Poceada sorteo only when one of its instances finishes
     Queue::assertPushed(PrepararListasDeSorteo::class, 1);
     Queue::assertPushed(PrepararListasDeSorteo::class, fn (PrepararListasDeSorteo $job): bool => $job->sorteoId === $sorteo->id && $job->instanciaId === null);
 });
+
+it('keeps a committed draw when the follow-up list job cannot be queued', function () {
+    Exceptions::fake();
+    $sorteo = sorteoPoceada();
+    cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1)]]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $final = finalPoceada($sorteo);
+    ArmarListaPoceada::execute($diaria->id);
+    $falla = new RuntimeException('La cola no responde.');
+    $conexion = Mockery::mock(ConexionDeCola::class);
+    $conexion->shouldReceive('push')->andThrow($falla);
+    Queue::shouldReceive('connection')->andReturn($conexion);
+
+    $resultado = sortear($diaria);
+
+    expect($resultado['status'])->toBe('success')
+        ->and($resultado['carton_number'])->toBe(idTicket(1))
+        ->and($diaria->refresh()->estado)->toBe(InstanciaStatus::Finalizada)
+        ->and(Ganador::where('instancia_sorteo_id', $diaria->id)->count())->toBe(1)
+        ->and(SorteoAudit::count())->toBe(1)
+        ->and($final->refresh()->lista_armada_en)->toBeNull();
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e === $falla);
+});
+
+it('builds the waiting lists after discarding an unfinished import', function (ImportStatus $estado) {
+    $sorteo = sorteoPoceada();
+    cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1), idTicket(2)]]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $final = finalPoceada($sorteo);
+    PrepararListas::execute($sorteo->id);
+    $sinTerminar = cargaParaSortear($sorteo, ['2026-12-22' => [idTicket(3)]], $estado);
+    $diaria->update(['estado' => InstanciaStatus::Finalizada]);
+
+    expect($final->refresh()->lista_armada_en)->toBeNull();
+
+    DescartarImportacionPoceada::execute($sinTerminar);
+
+    expect($final->refresh()->lista_armada_en)->not->toBeNull()
+        ->and(ticketsEnLista($final))->toBe([idTicket(1), idTicket(2)])
+        ->and(sortear($final)['status'])->toBe('success');
+})->with([
+    'en proceso' => [ImportStatus::Procesando],
+    'por confirmar' => [ImportStatus::PorConfirmar],
+]);

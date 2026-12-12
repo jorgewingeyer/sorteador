@@ -8,6 +8,8 @@ use App\Jobs\PrepararListasDeSorteo;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 
 class InstanciaSorteo extends Model
 {
@@ -34,18 +36,20 @@ class InstanciaSorteo extends Model
 
     /**
      * Cuando una instancia de Poceada finaliza, se arman las listas que estaban esperando: al terminar la
-     * última diaria, la de la final. El trabajo sale después de confirmarse la transacción del sorteo.
+     * última diaria, la de la final. El trabajo se encola después de confirmarse la transacción del sorteo
+     * y, si no se puede encolar, el error se registra sin propagarse: el sorteo ya quedó grabado y no debe
+     * parecer fallido. La lista se puede preparar después con el botón de la instancia.
      */
     protected static function booted(): void
     {
         static::updated(function (InstanciaSorteo $instancia): void {
-            if (! $instancia->wasChanged('estado') || $instancia->estado !== InstanciaStatus::Finalizada) {
+            if (! $instancia->wasChanged('estado') || $instancia->estado !== InstanciaStatus::Finalizada || ! $instancia->sorteo->esPoceada()) {
                 return;
             }
 
-            if ($instancia->sorteo->esPoceada()) {
-                PrepararListasDeSorteo::dispatch($instancia->sorteo_id)->afterCommit();
-            }
+            $sorteoId = $instancia->sorteo_id;
+
+            DB::afterCommit(fn () => rescue(fn () => Bus::dispatch(new PrepararListasDeSorteo($sorteoId)), report: true));
         });
     }
 

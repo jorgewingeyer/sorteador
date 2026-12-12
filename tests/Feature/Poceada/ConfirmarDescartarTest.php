@@ -154,7 +154,7 @@ it('discards an import deleting its tickets but keeping its record', function ()
         ->and($carga->descartada_en)->not->toBeNull()
         ->and($carga->descartada_por)->toBe($usuario->id)
         ->and($carga->sha256)->toBe(hash('sha256', 'archivo'));
-    Queue::assertNothingPushed();
+    Queue::assertPushed(PrepararListasDeSorteo::class, fn (PrepararListasDeSorteo $job): bool => $job->sorteoId === $sorteo->id && $job->instanciaId === null);
 });
 
 it('discards a confirmed import, marks lists as outdated and rebuilds them', function () {

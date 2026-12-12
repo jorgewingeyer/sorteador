@@ -17,7 +17,8 @@ use Illuminate\Validation\ValidationException;
  * DescartarImportacionPoceada
  *
  * Descarta una carga de Poceada: borra sus tickets y conserva el registro de la carga. Si la carga
- * ya estaba confirmada, invalida las listas que dependían de ella y despacha el armado de listas.
+ * ya estaba confirmada, invalida las listas que dependían de ella. Si estaba confirmada, en proceso o por
+ * confirmar, despacha el armado de listas: las instancias que esperaban a que terminara se arman.
  *
  * Orden de bloqueo: instancias pendientes, después el sorteo y por último la carga (el mismo que
  * ExecuteSorteoAction, instancia y luego sorteo), para no trabarse con un sorteo en curso ni borrar
@@ -89,7 +90,7 @@ abstract class DescartarImportacionPoceada extends Action
                 throw ValidationException::withMessages(['error' => $motivo]);
             }
 
-            $estabaConfirmada = $import->status === ImportStatus::Completada;
+            $estadoAnterior = $import->status;
 
             $import->tickets()->delete();
 
@@ -99,9 +100,11 @@ abstract class DescartarImportacionPoceada extends Action
                 'descartada_por' => Auth::id(),
             ]);
 
-            if ($estabaConfirmada) {
+            if ($estadoAnterior === ImportStatus::Completada) {
                 ConfirmarImportacionPoceada::invalidarListasAfectadas($import->sorteo_id, $import);
+            }
 
+            if (in_array($estadoAnterior, [ImportStatus::Completada, ImportStatus::Procesando, ImportStatus::PorConfirmar], true)) {
                 PrepararListasDeSorteo::dispatch($import->sorteo_id)->afterCommit();
             }
         });

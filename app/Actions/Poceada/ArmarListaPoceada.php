@@ -8,6 +8,7 @@ use App\Enums\InstanciaStatus;
 use App\Enums\TipoInstancia;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -66,20 +67,11 @@ abstract class ArmarListaPoceada extends Action
      */
     public static function pendientes(int $sorteoId, ?int $instanciaId = null): int
     {
-        $hayArchivoSinTerminar = ImportLog::query()
-            ->where('sorteo_id', $sorteoId)
-            ->whereIn('status', [ImportStatus::Procesando, ImportStatus::PorConfirmar])
-            ->exists();
-
-        if ($hayArchivoSinTerminar) {
+        if (self::hayArchivoSinTerminar($sorteoId)) {
             return 0;
         }
 
-        $hayDiariasPendientes = InstanciaSorteo::query()
-            ->where('sorteo_id', $sorteoId)
-            ->where('tipo', TipoInstancia::Diaria)
-            ->where('estado', InstanciaStatus::Pendiente)
-            ->exists();
+        $hayDiariasPendientes = self::diariasPendientes($sorteoId)->exists();
 
         $soloDesactualizadas = $instanciaId === null;
 
@@ -103,6 +95,30 @@ abstract class ArmarListaPoceada extends Action
             ->pluck('id')
             ->filter(fn (int $id): bool => self::armarSiCorresponde($id, $soloDesactualizadas))
             ->count();
+    }
+
+    /**
+     * Si el sorteo tiene un archivo en proceso o por confirmar. Mientras tanto no se arma ni se sortea ninguna lista.
+     */
+    public static function hayArchivoSinTerminar(int $sorteoId): bool
+    {
+        return ImportLog::query()
+            ->where('sorteo_id', $sorteoId)
+            ->whereIn('status', [ImportStatus::Procesando, ImportStatus::PorConfirmar])
+            ->exists();
+    }
+
+    /**
+     * Diarias del sorteo que todavía no finalizaron. Mientras quede una, la final no se arma ni se sortea.
+     *
+     * @return EloquentBuilder<InstanciaSorteo>
+     */
+    public static function diariasPendientes(int $sorteoId): EloquentBuilder
+    {
+        return InstanciaSorteo::query()
+            ->where('sorteo_id', $sorteoId)
+            ->where('tipo', TipoInstancia::Diaria)
+            ->where('estado', InstanciaStatus::Pendiente);
     }
 
     /**

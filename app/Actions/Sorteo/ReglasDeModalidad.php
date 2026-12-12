@@ -7,9 +7,7 @@ use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Participantes\EnsureLatestImportCompleted;
 use App\Actions\Poceada\ArmarListaPoceada;
 use App\Enums\ImportStatus;
-use App\Enums\InstanciaStatus;
 use App\Enums\ModalidadSorteo;
-use App\Enums\TipoInstancia;
 use App\Jobs\PrepararListasDeSorteo;
 use App\Models\Ganador;
 use App\Models\ImportLog;
@@ -19,6 +17,7 @@ use App\Models\PremioInstancia;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +31,7 @@ use RuntimeException;
  * La elección del ganador no depende de la modalidad.
  *
  * El origen que devuelve verificarOrigen y reciben los demás métodos tiene una forma por modalidad:
- * en padrón, array{import_log_id: int|null}; en Poceada, array{importaciones: array<int, array{id: int, archivo: string, sha256: string|null}>}.
+ * en padrón, array{import_log_id: int|null}; en Poceada, array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>}.
  *
  * En Poceada no se bloquea ninguna carga: el sorteo ya tiene bloqueados la instancia y el sorteo, y la
  * confirmación y el descarte bloquean las instancias pendientes y el sorteo antes que la carga (orden común:
@@ -50,7 +49,7 @@ abstract class ReglasDeModalidad extends Action
      * En Poceada rechaza mientras haya un archivo en proceso o por confirmar y, en la final, mientras quede
      * una diaria pendiente. Devuelve las cargas confirmadas del sorteo, por id.
      *
-     * @return array{import_log_id: int|null}|array{importaciones: array<int, array{id: int, archivo: string, sha256: string|null}>}
+     * @return array{import_log_id: int|null}|array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>}
      *
      * @throws RuntimeException Si la última importación del padrón no terminó de cargarse.
      * @throws Exception Si en Poceada hay un archivo sin terminar o, en la final, una diaria pendiente.
@@ -198,7 +197,7 @@ abstract class ReglasDeModalidad extends Action
     }
 
     /**
-     * @return array{importaciones: array<int, array{id: int, archivo: string, sha256: string|null}>}
+     * @return array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>}
      *
      * @throws Exception
      */
@@ -226,12 +225,7 @@ abstract class ReglasDeModalidad extends Action
      */
     private static function motivoDeOrigenPoceada(InstanciaSorteo $instancia): ?string
     {
-        $hayArchivoSinTerminar = ImportLog::query()
-            ->where('sorteo_id', $instancia->sorteo_id)
-            ->whereIn('status', [ImportStatus::Procesando, ImportStatus::PorConfirmar])
-            ->exists();
-
-        if ($hayArchivoSinTerminar) {
+        if (ArmarListaPoceada::hayArchivoSinTerminar($instancia->sorteo_id)) {
             return self::ARCHIVO_POCEADA_SIN_TERMINAR;
         }
 
@@ -239,10 +233,7 @@ abstract class ReglasDeModalidad extends Action
             return null;
         }
 
-        $diariasPendientes = InstanciaSorteo::query()
-            ->where('sorteo_id', $instancia->sorteo_id)
-            ->where('tipo', TipoInstancia::Diaria)
-            ->where('estado', InstanciaStatus::Pendiente)
+        $diariasPendientes = ArmarListaPoceada::diariasPendientes($instancia->sorteo_id)
             ->orderBy('fecha_venta')
             ->orderBy('id')
             ->pluck('nombre');
@@ -274,7 +265,7 @@ abstract class ReglasDeModalidad extends Action
         $ticket = TicketPoceada::query()
             ->where('sorteo_id', $instancia->sorteo_id)
             ->where('id_ticket', $carton)
-            ->whereHas('importLog', fn ($import) => $import->where('status', ImportStatus::Completada))
+            ->whereHas('importLog', fn (Builder $import) => $import->where('status', ImportStatus::Completada))
             ->first();
 
         if ($ticket === null) {

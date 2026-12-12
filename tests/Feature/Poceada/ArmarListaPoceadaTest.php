@@ -183,6 +183,7 @@ it('logs a list that fails and keeps building the others', function () {
 });
 
 it('builds the final only when no daily is pending', function () {
+    Queue::fake();
     $sorteo = sorteoPoceada();
     cargaPoceada($sorteo, [
         '2026-12-21' => ['000000000000000003', '000000000000000001'],

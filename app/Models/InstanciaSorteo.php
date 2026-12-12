@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InstanciaStatus;
 use App\Enums\TipoInstancia;
+use App\Jobs\PrepararListasDeSorteo;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -30,6 +31,23 @@ class InstanciaSorteo extends Model
         'fecha_venta' => 'date',
         'lista_armada_en' => 'datetime',
     ];
+
+    /**
+     * Cuando una instancia de Poceada finaliza, se arman las listas que estaban esperando: al terminar la
+     * última diaria, la de la final. El trabajo sale después de confirmarse la transacción del sorteo.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (InstanciaSorteo $instancia): void {
+            if (! $instancia->wasChanged('estado') || $instancia->estado !== InstanciaStatus::Finalizada) {
+                return;
+            }
+
+            if ($instancia->sorteo->esPoceada()) {
+                PrepararListasDeSorteo::dispatch($instancia->sorteo_id)->afterCommit();
+            }
+        });
+    }
 
     public function sorteo(): BelongsTo
     {

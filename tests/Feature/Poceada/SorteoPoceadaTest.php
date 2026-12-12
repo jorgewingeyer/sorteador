@@ -10,6 +10,7 @@ use App\Actions\Sorteo\VerificarSorteoPosible;
 use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Enums\TipoInstancia;
+use App\Jobs\PrepararListasDeSorteo;
 use App\Models\Ganador;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
@@ -231,7 +232,7 @@ it('tells why the prepare button would not build the list', function (Closure $p
 
     expect(fn () => ReglasDeModalidad::armarLista($instancia->refresh()))->toThrow(new Exception($mensaje));
 
-    Queue::assertNothingPushed();
+    Queue::assertNotPushed(PrepararListasDeSorteo::class, fn (PrepararListasDeSorteo $job): bool => $job->instanciaId === $instancia->id);
 })->with([
     'instancia finalizada' => [
         function (Sorteo $sorteo): InstanciaSorteo {
@@ -289,4 +290,127 @@ it('refuses to build a Poceada list for an instance it cannot filter', function 
         ->and(ticketsEnLista($padron->instancia))->toBe([])
         ->and(ticketsEnLista($sinFecha))->toBe([])
         ->and($sinFecha->refresh()->lista_armada_en)->toBeNull();
+});
+
+it('lets a daily winner win again in the final', function () {
+    $sorteo = sorteoPoceada();
+    cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1), idTicket(2)], '2026-12-22' => [idTicket(3)]]);
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria22 = diariaPoceada($sorteo, '2026-12-22');
+    $final = finalPoceada($sorteo);
+    PrepararListas::execute($sorteo->id);
+
+    fijarIndiceSorteado(1);
+    expect(sortear($diaria21)['carton_number'])->toBe(idTicket(2));
+
+    fijarIndiceSorteado(0);
+    expect(sortear($diaria22)['carton_number'])->toBe(idTicket(3));
+
+    PrepararListas::execute($sorteo->id);
+    fijarIndiceSorteado(1);
+
+    expect(ticketsEnLista($final))->toBe([idTicket(1), idTicket(2), idTicket(3)])
+        ->and(sortear($final)['carton_number'])->toBe(idTicket(2))
+        ->and(Ganador::where('carton_number', idTicket(2))->orderBy('id')->pluck('instancia_sorteo_id')->all())->toBe([$diaria21->id, $final->id])
+        ->and(Ganador::where('carton_number', idTicket(2))->distinct()->pluck('ticket_poceada_id')->all())->toHaveCount(1)
+        ->and(SorteoAudit::latest('id')->first()->snapshot_data)->toMatchArray(['tipo_instancia' => 'final', 'fecha_venta' => null])
+        ->and($final->refresh()->estado)->toBe(InstanciaStatus::Finalizada);
+});
+
+it('never gives two prizes of the final to the same ticket', function () {
+    $sorteo = sorteoPoceada();
+    cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1), idTicket(2)], '2026-12-22' => [idTicket(3), idTicket(4)]]);
+    $final = finalPoceada($sorteo, [1, 3]);
+    PrepararListas::execute($sorteo->id);
+
+    $ganadores = collect(range(1, 4))->map(fn (): string => sortear($final)['carton_number']);
+
+    expect($ganadores->unique())->toHaveCount(4)
+        ->and($ganadores->sort()->values()->all())->toBe([idTicket(1), idTicket(2), idTicket(3), idTicket(4)])
+        ->and(Ganador::where('instancia_sorteo_id', $final->id)->orderBy('id')->pluck('winning_position')->all())->toBe([2, 2, 2, 1])
+        ->and($final->refresh()->estado)->toBe(InstanciaStatus::Finalizada)
+        ->and(ticketsEnLista($final))->toBe([])
+        ->and(fn () => sortear($final))->toThrow(new Exception('Esta instancia de sorteo ya ha finalizado.'));
+});
+
+it('refuses the final while a daily is pending', function () {
+    $sorteo = sorteoPoceada();
+    cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1)], '2026-12-22' => [idTicket(2)]]);
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria22 = diariaPoceada($sorteo, '2026-12-22');
+    $final = finalPoceada($sorteo);
+    PrepararListas::execute($sorteo->id);
+    ArmarListaPoceada::execute($final->id);
+    $faltanLasDos = 'La final se sortea después de todas las diarias. Falta sortear: Sorteo diario 2026-12-21, Sorteo diario 2026-12-22.';
+
+    expect(fn () => VerificarSorteoPosible::execute($final->refresh()))->toThrow(new Exception($faltanLasDos))
+        ->and(fn () => sortear($final))->toThrow(new Exception($faltanLasDos));
+
+    sortear($diaria21);
+
+    expect(fn () => sortear($final))->toThrow(new Exception('La final se sortea después de todas las diarias. Falta sortear: Sorteo diario 2026-12-22.'))
+        ->and(Ganador::where('instancia_sorteo_id', $final->id)->count())->toBe(0)
+        ->and(ticketsEnLista($final))->toBe([idTicket(1), idTicket(2)]);
+
+    sortear($diaria22);
+
+    expect(sortear($final)['status'])->toBe('success');
+});
+
+it('builds the final list after confirming the last import with no daily pending', function () {
+    $sorteo = sorteoPoceada();
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $final = finalPoceada($sorteo);
+    ConfirmarImportacionPoceada::execute(cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1)]], ImportStatus::PorConfirmar));
+
+    expect(ticketsEnLista($diaria21))->toBe([idTicket(1)])
+        ->and($final->refresh()->lista_armada_en)->toBeNull();
+
+    sortear($diaria21);
+    ConfirmarImportacionPoceada::execute(cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(2)], '2026-12-22' => [idTicket(3)]], ImportStatus::PorConfirmar));
+
+    expect($final->refresh()->lista_armada_en)->not->toBeNull()
+        ->and(ticketsEnLista($final))->toBe([idTicket(1), idTicket(2), idTicket(3)])
+        ->and(sortear($final)['status'])->toBe('success');
+});
+
+it('builds the final list once the last daily is drawn', function () {
+    $sorteo = sorteoPoceada();
+    cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1), idTicket(2)], '2026-12-22' => [idTicket(3)]]);
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21', [1, 1]);
+    $diaria22 = diariaPoceada($sorteo, '2026-12-22');
+    $final = finalPoceada($sorteo);
+    PrepararListas::execute($sorteo->id);
+
+    sortear($diaria22);
+    sortear($diaria21);
+
+    expect($diaria21->refresh()->estado)->toBe(InstanciaStatus::Pendiente)
+        ->and($final->refresh()->lista_armada_en)->toBeNull();
+
+    sortear($diaria21);
+
+    expect($diaria21->refresh()->estado)->toBe(InstanciaStatus::Finalizada)
+        ->and($final->refresh()->lista_armada_en)->not->toBeNull()
+        ->and(ticketsEnLista($final))->toBe([idTicket(1), idTicket(2), idTicket(3)])
+        ->and(sortear($final)['status'])->toBe('success');
+});
+
+it('queues the lists of a Poceada sorteo only when one of its instances finishes', function () {
+    Queue::fake();
+    $padron = crearSorteo();
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+
+    $padron->instancia->update(['estado' => InstanciaStatus::Finalizada]);
+    $diaria->update(['nombre' => 'Lunes 21']);
+
+    Queue::assertNothingPushed();
+
+    $diaria->update(['estado' => InstanciaStatus::Finalizada]);
+    $diaria->update(['nombre' => 'Lunes 21 de diciembre']);
+    $diaria->update(['estado' => InstanciaStatus::Pendiente]);
+
+    Queue::assertPushed(PrepararListasDeSorteo::class, 1);
+    Queue::assertPushed(PrepararListasDeSorteo::class, fn (PrepararListasDeSorteo $job): bool => $job->sorteoId === $sorteo->id && $job->instanciaId === null);
 });

@@ -113,13 +113,20 @@ export class Sparks {
         this.life = new Float32Array(cantidad);
         this.max = new Float32Array(cantidad);
         this.base = new Float32Array(cantidad * 3);
+        // Suma luz como `AdditiveBlending` pero no toca el canal alfa: en un lienzo transparente,
+        // una chispa que se apaga no deja un punto oscuro sobre el fondo de la página
         const material = new THREE.PointsMaterial({
             map: textura,
             size: tamano,
             vertexColors: true,
             transparent: true,
             depthWrite: false,
-            blending: THREE.AdditiveBlending,
+            blending: THREE.CustomBlending,
+            blendEquation: THREE.AddEquation,
+            blendSrc: THREE.SrcAlphaFactor,
+            blendDst: THREE.OneFactor,
+            blendSrcAlpha: THREE.ZeroFactor,
+            blendDstAlpha: THREE.OneFactor,
         });
         this.points = makePoints(cantidad, material, (_, v) =>
             v.set(0, -20, 0),

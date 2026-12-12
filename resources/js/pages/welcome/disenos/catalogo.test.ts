@@ -42,8 +42,16 @@ describe('3D-only designs', () => {
         expect(esEscena3D('anio')).toBe(true);
     });
 
+    it('knows the urn design', () => {
+        expect(normalizarDiseno('urna')).toBe('urna');
+        expect(moduloDeEscena('urna', true)).toBe('urna');
+        expect(temaDe('urna')).toBe('urna');
+        expect(esEscena3D('urna')).toBe(true);
+    });
+
     it('shows the classic design for a 3D-only design without WebGL 2', () => {
         expect(moduloDeEscena('anio-nuevo', false)).toBeNull();
+        expect(moduloDeEscena('urna', false)).toBeNull();
     });
 });
 

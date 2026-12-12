@@ -3,6 +3,15 @@
     position: absolute;
     inset: 0;
 }
+.escenario-festivo[data-theme='urna'] .e3d-fondo {
+    background: radial-gradient(
+        ellipse 120% 90% at 50% 18%,
+        #5a2491 0%,
+        #2e0f55 40%,
+        #14062b 75%,
+        #08020f 100%
+    );
+}
 .escenario-festivo .e3d-lienzo {
     position: absolute;
     inset: 0;

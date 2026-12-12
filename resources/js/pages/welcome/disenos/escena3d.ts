@@ -81,7 +81,7 @@ export abstract class Escena3D implements Escena {
         renderer.toneMappingExposure = this.ajustes.exposicion;
         if (this.ajustes.sombras) {
             renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.shadowMap.type = THREE.PCFShadowMap;
         }
         renderer.domElement.className = 'e3d-lienzo';
         raiz.insertBefore(renderer.domElement, raiz.querySelector('.vignette'));

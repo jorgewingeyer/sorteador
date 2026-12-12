@@ -3,6 +3,7 @@ import type { FabricaDeEscena } from './escena';
 /** Diseños de la pantalla. Deben coincidir con `App\Enums\DisenoPantalla`. */
 export const DISENOS = [
     'clasico',
+    'urna',
     'navidad-regalo',
     'navidad-esferas',
     'navidad-luces',
@@ -18,8 +19,9 @@ export type ModuloDeEscena =
     | 'esferas'
     | 'luces-3d'
     | 'luces-2d'
-    | 'anio';
-export type Tema = 'regalo' | 'esferas' | 'luces' | 'anio';
+    | 'anio'
+    | 'urna';
+export type Tema = 'regalo' | 'esferas' | 'luces' | 'anio' | 'urna';
 
 /** Un valor que el navegador no conoce se muestra como Clásico. */
 export function normalizarDiseno(valor: unknown): DisenoId {
@@ -40,6 +42,8 @@ export function moduloDeEscena(
             return webgl2 ? 'luces-3d' : 'luces-2d';
         case 'anio-nuevo':
             return webgl2 ? 'anio' : null;
+        case 'urna':
+            return webgl2 ? 'urna' : null;
     }
 }
 
@@ -47,8 +51,15 @@ export function temaDe(modulo: ModuloDeEscena): Tema {
     return modulo === 'luces-3d' || modulo === 'luces-2d' ? 'luces' : modulo;
 }
 
+const ESCENAS_3D: readonly ModuloDeEscena[] = [
+    'regalo',
+    'luces-3d',
+    'anio',
+    'urna',
+];
+
 export function esEscena3D(modulo: ModuloDeEscena): boolean {
-    return modulo === 'regalo' || modulo === 'luces-3d' || modulo === 'anio';
+    return ESCENAS_3D.includes(modulo);
 }
 
 /**
@@ -63,6 +74,7 @@ const CARGADORES: Record<
     'luces-3d': () => import('./luces/luces-3d'),
     'luces-2d': () => import('./luces/luces-2d'),
     anio: () => import('./anio-nuevo/anio-nuevo'),
+    urna: () => import('./urna/urna'),
 };
 
 /** Si la descarga falla, `null`: la pantalla muestra el Clásico. */

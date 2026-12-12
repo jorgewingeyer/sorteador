@@ -16,6 +16,7 @@ class Ganador extends Model
         'premio_instancia_id',
         'winning_position',
         'inscripto_id',
+        'ticket_poceada_id',
         'user_id',
     ];
 
@@ -37,6 +38,11 @@ class Ganador extends Model
     public function inscripto(): BelongsTo
     {
         return $this->belongsTo(Inscripto::class);
+    }
+
+    public function ticketPoceada(): BelongsTo
+    {
+        return $this->belongsTo(TicketPoceada::class);
     }
 
     public function entregaPremio(): HasOne

@@ -57,6 +57,14 @@ class Sorteo extends Model
         return $this->hasMany(ImportLog::class);
     }
 
+    /**
+     * @return HasMany<TicketPoceada, $this>
+     */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(TicketPoceada::class);
+    }
+
     public function esPoceada(): bool
     {
         return $this->modalidad === ModalidadSorteo::Poceada;

@@ -29,9 +29,12 @@ abstract class ResumenImportacionPoceada extends Action
             ->unique(fn ($diaria): string => $diaria->fecha_venta->format('Y-m-d'))
             ->keyBy(fn ($diaria): string => $diaria->fecha_venta->format('Y-m-d'));
 
+        $fechasConGanadores = $diarias->filter(fn ($diaria): bool => $diaria->ganadores_count > 0)->keys()->all();
+        $finalConGanadores = ConfirmarImportacionPoceada::finalConGanadores($sorteo->id);
+
         $importaciones = $sorteo->importaciones()->with('user')->orderByDesc('id')->get();
 
-        return $importaciones->map(function (ImportLog $import) use ($diarias): array {
+        return $importaciones->map(function (ImportLog $import) use ($diarias, $fechasConGanadores, $finalConGanadores): array {
             $resumen = $import->resumen ?? [];
             $porFecha = $resumen['por_fecha'] ?? [];
             ksort($porFecha);
@@ -52,8 +55,8 @@ abstract class ResumenImportacionPoceada extends Action
                 ];
             }
 
-            $motivoNoConfirmar = ConfirmarImportacionPoceada::motivoParaNoConfirmar($import);
-            $motivoNoDescartar = DescartarImportacionPoceada::motivoParaNoDescartar($import);
+            $motivoNoConfirmar = ConfirmarImportacionPoceada::motivo($import, $finalConGanadores);
+            $motivoNoDescartar = DescartarImportacionPoceada::motivo($import, $fechasConGanadores, $finalConGanadores);
 
             return [
                 'id' => $import->id,

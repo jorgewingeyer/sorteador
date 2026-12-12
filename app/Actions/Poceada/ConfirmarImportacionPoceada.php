@@ -20,20 +20,49 @@ use Illuminate\Validation\ValidationException;
  * Confirma una carga de Poceada procesada: sus tickets pasan a valer para los sorteos, se marcan
  * como desactualizadas las listas que ellos afectan (la final y las diarias de las fechas de venta
  * cargadas) y se despacha el armado de listas.
+ *
+ * Orden de bloqueo: instancias pendientes, después el sorteo y por último la carga. Es el mismo orden
+ * que sigue ExecuteSorteoAction (instancia y luego sorteo), de modo que una confirmación o un
+ * descarte concurrentes con un sorteo no se traban entre sí ni pisan a un ganador que se está grabando.
  */
 abstract class ConfirmarImportacionPoceada extends Action
 {
     public static function motivoParaNoConfirmar(ImportLog $import): ?string
     {
+        return self::motivo($import, $import->status === ImportStatus::PorConfirmar && self::finalConGanadores($import->sorteo_id));
+    }
+
+    /**
+     * Motivo a partir de datos ya consultados, para evaluar varias cargas sin una consulta por cada una.
+     */
+    public static function motivo(ImportLog $import, bool $finalConGanadores): ?string
+    {
         if ($import->status !== ImportStatus::PorConfirmar) {
             return 'Solo se puede confirmar un archivo procesado que espera confirmación.';
         }
 
-        if (self::finalConGanadores($import->sorteo_id)) {
+        if ($finalConGanadores) {
             return 'La final ya tiene ganadores: no se pueden sumar tickets.';
         }
 
         return null;
+    }
+
+    /**
+     * Bloquea en el orden común (instancias pendientes, sorteo, carga) y devuelve la carga bloqueada.
+     */
+    public static function bloquearEnOrden(int $sorteoId, int $importId): ImportLog
+    {
+        InstanciaSorteo::query()
+            ->where('sorteo_id', $sorteoId)
+            ->where('estado', InstanciaStatus::Pendiente)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id']);
+
+        Sorteo::query()->lockForUpdate()->findOrFail($sorteoId);
+
+        return ImportLog::query()->lockForUpdate()->findOrFail($importId);
     }
 
     /**
@@ -42,8 +71,7 @@ abstract class ConfirmarImportacionPoceada extends Action
     public static function execute(ImportLog $import): void
     {
         DB::transaction(function () use ($import): void {
-            $sorteo = Sorteo::query()->lockForUpdate()->findOrFail($import->sorteo_id);
-            $import = ImportLog::query()->lockForUpdate()->findOrFail($import->id);
+            $import = self::bloquearEnOrden($import->sorteo_id, $import->id);
 
             $motivo = self::motivoParaNoConfirmar($import);
 
@@ -57,9 +85,9 @@ abstract class ConfirmarImportacionPoceada extends Action
                 'confirmada_por' => Auth::id(),
             ]);
 
-            self::invalidarListasAfectadas($sorteo->id, $import);
+            self::invalidarListasAfectadas($import->sorteo_id, $import);
 
-            PrepararListasDeSorteo::dispatch($sorteo->id)->afterCommit();
+            PrepararListasDeSorteo::dispatch($import->sorteo_id)->afterCommit();
         });
     }
 

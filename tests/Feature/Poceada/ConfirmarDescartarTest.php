@@ -279,3 +279,68 @@ it('lists imports newest first with their permissions and without per-date queri
         ->and($resumen[1]['motivo_no_descartar'])->toBe('Este archivo ya fue descartado.')
         ->and($consultas)->toBeLessThanOrEqual(8);
 });
+
+it('locks the pending instances, then the sorteo, then the import when confirming or discarding', function (string $accion, ImportStatus $estado) {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    diariaPoceada($sorteo, '2026-12-21');
+    finalPoceada($sorteo);
+    $carga = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], $estado);
+
+    DB::enableQueryLog();
+    $accion === 'confirmar' ? ConfirmarImportacionPoceada::execute($carga) : DescartarImportacionPoceada::execute($carga);
+    $consultas = collect(DB::getQueryLog())->pluck('query')->values();
+    DB::disableQueryLog();
+
+    $instancias = $consultas->search(fn (string $consulta): bool => str_contains($consulta, 'from "instancias_sorteo"'));
+    $sorteoLock = $consultas->search(fn (string $consulta, int $indice): bool => $indice > $instancias && str_contains($consulta, 'from "sorteos"'));
+    $cargaLock = $consultas->search(fn (string $consulta, int $indice): bool => $indice > $sorteoLock && str_contains($consulta, 'from "import_logs"'));
+    $primeraEscritura = $consultas->search(fn (string $consulta): bool => str_starts_with($consulta, 'update ') || str_starts_with($consulta, 'delete '));
+
+    expect($instancias)->toBeInt()
+        ->and($sorteoLock)->toBeGreaterThan($instancias)
+        ->and($cargaLock)->toBeGreaterThan($sorteoLock)
+        ->and($primeraEscritura)->toBeGreaterThan($cargaLock);
+
+    if (DB::getDriverName() === 'pgsql') {
+        expect($consultas[$instancias])->toEndWith('for update')
+            ->and($consultas[$sorteoLock])->toEndWith('for update')
+            ->and($consultas[$cargaLock])->toEndWith('for update');
+    }
+})->with([
+    'confirmar' => ['confirmar', ImportStatus::PorConfirmar],
+    'descartar' => ['descartar', ImportStatus::Completada],
+]);
+
+it('evaluates the breakdown with a fixed number of queries however many imports there are', function () {
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    finalPoceada($sorteo);
+    $primera = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], ImportStatus::Completada);
+    darGanadorPoceada($diaria, $primera);
+
+    $contar = function () use ($sorteo): int {
+        DB::enableQueryLog();
+        ResumenImportacionPoceada::execute($sorteo);
+        $total = count(DB::getQueryLog());
+        DB::flushQueryLog();
+        DB::disableQueryLog();
+
+        return $total;
+    };
+
+    $conUna = $contar();
+
+    cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['2']], ImportStatus::Completada);
+    cargaPoceadaConResumen($sorteo, ['2026-12-22' => ['3']], ImportStatus::Completada);
+    cargaPoceadaConResumen($sorteo, ['2026-12-22' => ['4']], ImportStatus::PorConfirmar);
+
+    $resumen = ResumenImportacionPoceada::execute($sorteo);
+
+    expect($contar())->toBe($conUna)
+        ->and($resumen[3]['puede_descartar'])->toBeFalse()
+        ->and($resumen[3]['motivo_no_descartar'])->toBe('No se puede descartar: la diaria del 21/12/2026 ya tiene ganadores.')
+        ->and($resumen[2]['motivo_no_descartar'])->toBe('No se puede descartar: la diaria del 21/12/2026 ya tiene ganadores.')
+        ->and($resumen[1]['puede_descartar'])->toBeTrue()
+        ->and($resumen[0]['puede_confirmar'])->toBeTrue();
+});

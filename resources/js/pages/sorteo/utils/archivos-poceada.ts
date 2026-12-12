@@ -301,3 +301,12 @@ export function consecuenciaDeDescartar(
             return 'Sus tickets ya se borraron: solo queda registrado como descartado.';
     }
 }
+
+/** "33 KB" por debajo de 1 MB; con 1 MB o más, "1,5 MB". */
+export function tamanoLegible(bytes: number): string {
+    if (bytes < 1024 * 1024) {
+        return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('es-AR')} KB`;
+    }
+
+    return `${(bytes / 1024 / 1024).toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB`;
+}

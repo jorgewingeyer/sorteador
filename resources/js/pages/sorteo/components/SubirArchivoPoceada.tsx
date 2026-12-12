@@ -4,7 +4,11 @@ import sorteoRoutes from '@/routes/sorteo';
 import { useForm } from '@inertiajs/react';
 import { FileText, X } from 'lucide-react';
 import { useState } from 'react';
-import { problemaDelArchivo, tamanoMaximo } from '../utils/archivos-poceada';
+import {
+    problemaDelArchivo,
+    tamanoLegible,
+    tamanoMaximo,
+} from '../utils/archivos-poceada';
 
 interface SubirArchivoPoceadaProps {
     sorteoId: number;
@@ -105,11 +109,7 @@ export default function SubirArchivoPoceada({
                             {data.file.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            {(data.file.size / 1024 / 1024).toLocaleString(
-                                'es-AR',
-                                { maximumFractionDigits: 1 },
-                            )}{' '}
-                            MB
+                            {tamanoLegible(data.file.size)}
                         </p>
                     </div>
                     <Button

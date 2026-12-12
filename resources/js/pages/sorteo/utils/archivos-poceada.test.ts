@@ -20,6 +20,7 @@ import {
     problemaDelArchivo,
     shaAbreviado,
     sinTicketsHastaHoy,
+    tamanoLegible,
     tamanoMaximo,
     ticketsSoloEnLaFinal,
 } from './archivos-poceada';
@@ -452,5 +453,14 @@ describe('instancias sin tickets', () => {
         });
 
         expect(sinTicketsHastaHoy([final], hoy)).toEqual([final]);
+    });
+});
+
+describe('tamanoLegible', () => {
+    it('shows KB under 1 MB and MB with one decimal otherwise', () => {
+        expect(tamanoLegible(33 * 1024)).toBe('33 KB');
+        expect(tamanoLegible(10)).toBe('1 KB');
+        expect(tamanoLegible(1024 * 1024)).toBe('1 MB');
+        expect(tamanoLegible(1.5 * 1024 * 1024)).toBe('1,5 MB');
     });
 });

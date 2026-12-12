@@ -37,7 +37,7 @@ it('lets an authenticated user run the sorteo and records who did it', function 
 
     realizarSorteo($this->caso->instancia->id, $turno)
         ->assertOk()
-        ->assertJson(['status' => 'success', 'total_ganadores' => 1]);
+        ->assertJson(['status' => 'success', 'total_ganadores' => 1, 'modalidad' => 'padron', 'punto_venta' => null]);
 
     expect(Ganador::sole()->user_id)->toBe($this->user->id);
 });
@@ -137,4 +137,21 @@ it('rejects an instance that does not exist', function () {
 
 it('has a single way to run a sorteo', function () {
     expect(Route::has('instancias.execute'))->toBeFalse();
+});
+
+it('tells the screen that draws the ticket wording and the point of sale', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000777']]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    App\Actions\Poceada\ArmarListaPoceada::execute($diaria->id);
+    $this->actingAs($this->user);
+    $turno = pedirTurno($diaria->id)->assertOk()->json('turno');
+
+    realizarSorteo($diaria->id, $turno)
+        ->assertOk()
+        ->assertJson([
+            'carton_number' => '000000000000000777',
+            'modalidad' => 'poceada',
+            'punto_venta' => 'Zona 1 · Agencia 002 · Subagencia 04',
+        ]);
 });

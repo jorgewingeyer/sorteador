@@ -157,7 +157,7 @@ class SorteoController extends Controller
 
         SorteoEnVivo::mostrar($instancia, $turno, $resultado);
 
-        return response()->json($resultado);
+        return response()->json([...$resultado, ...SorteoEnVivo::datosDeModalidad($instancia, $resultado)]);
     }
 
     /**

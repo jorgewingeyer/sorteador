@@ -56,10 +56,18 @@ describe('3D-only designs', () => {
         expect(esEscena3D('bolillero')).toBe(true);
     });
 
+    it('knows the air-blown ball machine design', () => {
+        expect(normalizarDiseno('maquina-de-aire')).toBe('maquina-de-aire');
+        expect(moduloDeEscena('maquina-de-aire', true)).toBe('maquina');
+        expect(temaDe('maquina')).toBe('maquina');
+        expect(esEscena3D('maquina')).toBe(true);
+    });
+
     it('shows the classic design for a 3D-only design without WebGL 2', () => {
         expect(moduloDeEscena('anio-nuevo', false)).toBeNull();
         expect(moduloDeEscena('urna', false)).toBeNull();
         expect(moduloDeEscena('bolillero', false)).toBeNull();
+        expect(moduloDeEscena('maquina-de-aire', false)).toBeNull();
     });
 });
 

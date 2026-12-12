@@ -9,6 +9,7 @@ it('names every design for the panel', function () {
         ['value' => 'clasico', 'label' => 'Clásico'],
         ['value' => 'urna', 'label' => 'Urna de sorteo'],
         ['value' => 'bolillero', 'label' => 'Bolillero clásico'],
+        ['value' => 'maquina-de-aire', 'label' => 'Máquina de aire'],
         ['value' => 'navidad-regalo', 'label' => 'Navidad · Regalo sorpresa'],
         ['value' => 'navidad-esferas', 'label' => 'Navidad · Esferas del árbol'],
         ['value' => 'navidad-luces', 'label' => 'Navidad · Árbol de luces'],

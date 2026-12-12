@@ -1,7 +1,20 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { starPath } from './lienzo';
 
 const azar = (min: number, max: number) => min + Math.random() * (max - min);
+
+/**
+ * Sala que dan los reflejos de las escenas 3D. Después de three 0.170 la sala viene 3,5 unidades más
+ * abajo y el cromo, el vidrio y el piso reflejan más luz: se vuelve a la altura con que se
+ * aprobaron los diseños.
+ */
+export function salaDeReflejos(): RoomEnvironment {
+    const sala = new RoomEnvironment();
+    sala.position.y = 0;
+
+    return sala;
+}
 
 /** Textura dibujada en un lienzo 2D. */
 export function canvasTex(

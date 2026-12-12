@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -10,7 +9,7 @@ import './escena3d.css';
 import { densidadDeDibujo } from './rendimiento';
 import { Sound, type BucleDeRuido } from './sonido';
 import { esperarTipografia } from './tipografia';
-import { liberar, recompilar } from './tres';
+import { liberar, recompilar, salaDeReflejos } from './tres';
 
 export interface AjustesEscena3D {
     fov: number;
@@ -20,7 +19,7 @@ export interface AjustesEscena3D {
     /** La escena pinta su fondo; si no, el lienzo es transparente sobre `.e3d-fondo`. */
     opaco: boolean;
     sombras: boolean;
-    /** Reflejos con `RoomEnvironment`. Una escena puede poner el suyo en `armar`. */
+    /** Reflejos con `salaDeReflejos`. Una escena puede poner el suyo en `armar`. */
     entorno: boolean;
 }
 
@@ -98,7 +97,7 @@ export abstract class Escena3D implements Escena {
 
         if (this.ajustes.entorno) {
             const generador = new THREE.PMREMGenerator(renderer);
-            const sala = new RoomEnvironment();
+            const sala = salaDeReflejos();
             this.entornoGenerado = generador.fromScene(sala, 0.04).texture;
             this.scene.environment = this.entornoGenerado;
             sala.dispose();

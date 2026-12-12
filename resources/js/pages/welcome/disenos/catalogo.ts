@@ -5,6 +5,7 @@ export const DISENOS = [
     'clasico',
     'urna',
     'bolillero',
+    'maquina-de-aire',
     'navidad-regalo',
     'navidad-esferas',
     'navidad-luces',
@@ -22,14 +23,16 @@ export type ModuloDeEscena =
     | 'luces-2d'
     | 'anio'
     | 'urna'
-    | 'bolillero';
+    | 'bolillero'
+    | 'maquina';
 export type Tema =
     | 'regalo'
     | 'esferas'
     | 'luces'
     | 'anio'
     | 'urna'
-    | 'bolillero';
+    | 'bolillero'
+    | 'maquina';
 
 /** Un valor que el navegador no conoce se muestra como Clásico. */
 export function normalizarDiseno(valor: unknown): DisenoId {
@@ -54,6 +57,8 @@ export function moduloDeEscena(
             return webgl2 ? 'urna' : null;
         case 'bolillero':
             return webgl2 ? 'bolillero' : null;
+        case 'maquina-de-aire':
+            return webgl2 ? 'maquina' : null;
     }
 }
 
@@ -67,6 +72,7 @@ const ESCENAS_3D: readonly ModuloDeEscena[] = [
     'anio',
     'urna',
     'bolillero',
+    'maquina',
 ];
 
 export function esEscena3D(modulo: ModuloDeEscena): boolean {
@@ -87,6 +93,7 @@ const CARGADORES: Record<
     anio: () => import('./anio-nuevo/anio-nuevo'),
     urna: () => import('./urna/urna'),
     bolillero: () => import('./bolillero/bolillero'),
+    maquina: () => import('./maquina-de-aire/maquina'),
 };
 
 /** Si la descarga falla, `null`: la pantalla muestra el Clásico. */

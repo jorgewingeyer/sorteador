@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Sparks } from './tres';
+import { Sparks, salaDeReflejos } from './tres';
 
 describe('Sparks', () => {
     it('adds light without darkening a transparent canvas as they fade', () => {
@@ -13,5 +13,14 @@ describe('Sparks', () => {
         expect(material.blendDst).toBe(THREE.OneFactor);
         expect(material.blendSrcAlpha).toBe(THREE.ZeroFactor);
         expect(material.blendDstAlpha).toBe(THREE.OneFactor);
+    });
+});
+
+describe('salaDeReflejos', () => {
+    it('keeps the room at the height the approved mockups were lit with', () => {
+        const sala = salaDeReflejos();
+
+        expect(sala.position.y).toBe(0);
+        sala.dispose();
     });
 });

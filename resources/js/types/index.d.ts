@@ -29,6 +29,8 @@ export interface SharedData {
     sidebarOpen: boolean;
     /** Diseños de la pantalla pública, para los selectores del panel. Vacía sin sesión. */
     disenosPantalla: { value: string; label: string }[];
+    /** Resultado de la última acción, que el servidor deja en la sesión. */
+    flash: { success: string | null; error: string | null };
     [key: string]: unknown;
 }
 

@@ -1,3 +1,4 @@
+import { MensajesDeResultado } from '@/components/mensajes-de-resultado';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { type BreadcrumbItem } from '@/types';
@@ -13,5 +14,6 @@ export default ({ children, breadcrumbs, ...props }: AppLayoutProps) => (
         <AppLayoutTemplate breadcrumbs={breadcrumbs} {...props}>
             {children}
         </AppLayoutTemplate>
+        <MensajesDeResultado />
     </ThemeProvider>
 );

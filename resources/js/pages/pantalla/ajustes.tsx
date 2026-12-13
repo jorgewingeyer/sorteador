@@ -32,8 +32,7 @@ interface AjustesProps {
 /** Diseño general y sonido de la pantalla pública. */
 export default function Ajustes({ ajustes, enPantalla }: AjustesProps) {
     const { disenosPantalla } = usePage<SharedData>().props;
-    const { data, setData, put, processing, errors, recentlySuccessful } =
-        useForm(ajustes);
+    const { data, setData, put, processing, errors } = useForm(ajustes);
 
     const nombreDe = (valor: string) =>
         disenosPantalla.find((diseno) => diseno.value === valor)?.label ??
@@ -156,11 +155,6 @@ export default function Ajustes({ ajustes, enPantalla }: AjustesProps) {
                             </div>
 
                             <div className="flex items-center justify-end gap-4">
-                                {recentlySuccessful && (
-                                    <p className="text-sm text-muted-foreground">
-                                        Guardado.
-                                    </p>
-                                )}
                                 <Button type="submit" disabled={processing}>
                                     Guardar
                                 </Button>

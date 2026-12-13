@@ -48,6 +48,27 @@ class HandleInertiaRequests extends Middleware
             ],
             'disenosPantalla' => fn (): array => $request->user() ? DisenoPantalla::opciones() : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'flash' => fn (): array => self::mensajesDeResultado($request),
+        ];
+    }
+
+    /**
+     * El resultado de la última acción, guardado en la sesión por el controlador con `with('status')`
+     * (o `with('success')`) si salió bien, o con `with('error')` si no se pudo completar.
+     *
+     * @return array{success: string|null, error: string|null}
+     */
+    private static function mensajesDeResultado(Request $request): array
+    {
+        if (! $request->hasSession()) {
+            return ['success' => null, 'error' => null];
+        }
+
+        $session = $request->session();
+
+        return [
+            'success' => $session->get('status') ?? $session->get('success'),
+            'error' => $session->get('error'),
         ];
     }
 }

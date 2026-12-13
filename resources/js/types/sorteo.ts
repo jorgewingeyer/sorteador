@@ -134,6 +134,8 @@ export interface InstanciaDelSorteo extends InstanciaSorteoItem {
   ganadores: number
   entregas_pendientes: number
   premios: PremioAsignado[]
+  /** Diaria de Poceada pendiente, sin ganadores ni auditoría: se puede eliminar. */
+  se_puede_eliminar: boolean
 }
 
 export interface PremioConAvance {

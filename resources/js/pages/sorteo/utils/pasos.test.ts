@@ -27,6 +27,7 @@ function instancia(cambios: Partial<InstanciaDelSorteo>): InstanciaDelSorteo {
         ganadores: 0,
         entregas_pendientes: 0,
         premios: [],
+        se_puede_eliminar: false,
         ...cambios,
     };
 }

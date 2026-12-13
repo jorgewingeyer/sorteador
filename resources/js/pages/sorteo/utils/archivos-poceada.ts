@@ -295,6 +295,30 @@ export function faltanTickets(sinTickets: InstanciaDelSorteo[]): string[] {
     return faltantes;
 }
 
+/** Tickets confirmados de una fecha de venta (`Y-m-d`), sumando los archivos confirmados. */
+export function ticketsConfirmadosDelDia(
+    archivos: ArchivoPoceada[],
+    fecha: string,
+): number {
+    return archivos
+        .filter((archivo) => archivo.status === 'completada')
+        .flatMap((archivo) => archivo.fechas)
+        .filter((deLaFecha) => deLaFecha.fecha === fecha)
+        .reduce((total, deLaFecha) => total + deLaFecha.tickets, 0);
+}
+
+/** Qué pasa al eliminar una diaria: `fecha` es su fecha de venta, `Y-m-d`. */
+export function avisoDeEliminarDiaria(fecha: string): string {
+    return `Se eliminan la diaria y sus premios asignados. Los tickets vendidos el ${fechaDeVentaTexto(fecha)} dejan de participar: no juegan ninguna diaria ni la final. Esta acción no se puede deshacer.`;
+}
+
+/** Cuántos tickets ya confirmados quedan afuera al eliminar la diaria de su día. */
+export function avisoDeTicketsQueDejanDeParticipar(cantidad: number): string {
+    return cantidad === 1
+        ? '1 ticket confirmado de ese día deja de participar.'
+        : `${numero(cantidad)} tickets confirmados de ese día dejan de participar.`;
+}
+
 /** Mientras uno está en proceso o por confirmar no se puede subir otro. */
 export function hayArchivoSinTerminar(archivos: ArchivoPoceada[]): boolean {
     return archivos.some(

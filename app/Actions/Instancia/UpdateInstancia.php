@@ -4,7 +4,7 @@ namespace App\Actions\Instancia;
 
 use App\Actions\Action;
 use App\Actions\Poceada\ArmarListaPoceada;
-use App\Enums\InstanciaStatus;
+use App\Actions\Poceada\ConfirmarImportacionPoceada;
 use App\Enums\TipoInstancia;
 use App\Jobs\PrepararListasDeSorteo;
 use App\Models\InstanciaSorteo;
@@ -39,7 +39,7 @@ abstract class UpdateInstancia extends Action
 
         DB::transaction(function () use ($instancia, $data, $bloquearPendientes): void {
             if ($bloquearPendientes) {
-                self::bloquearPendientesYLaEditada($instancia);
+                ConfirmarImportacionPoceada::bloquearInstanciasPendientes($instancia->sorteo_id, $instancia->id);
             }
 
             EnsureInstanciaEditable::execute($instancia);
@@ -114,20 +114,6 @@ abstract class UpdateInstancia extends Action
         $tipo = TipoInstancia::from($data['tipo']);
 
         return [$tipo, $tipo === TipoInstancia::Final ? null : ($data['fecha_venta'] ?? null)];
-    }
-
-    /**
-     * Bloquea, por id, las instancias pendientes del sorteo y la editada, aunque ya haya finalizado: así
-     * nunca se bloquea una instancia fuera de orden (EnsureInstanciaEditable la rechaza después).
-     */
-    private static function bloquearPendientesYLaEditada(InstanciaSorteo $instancia): void
-    {
-        InstanciaSorteo::query()
-            ->where('sorteo_id', $instancia->sorteo_id)
-            ->where(fn ($query) => $query->where('estado', InstanciaStatus::Pendiente)->orWhere('id', $instancia->id))
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get(['id']);
     }
 
     /**

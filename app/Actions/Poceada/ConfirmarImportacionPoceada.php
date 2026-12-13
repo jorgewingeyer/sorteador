@@ -66,12 +66,15 @@ abstract class ConfirmarImportacionPoceada extends Action
 
     /**
      * Bloquea las instancias pendientes del sorteo, por id: el primer paso del orden común de bloqueo.
+     * Con `$yLaInstancia` bloquea también esa, aunque ya haya finalizado, en el mismo orden por id: así
+     * nunca se bloquea una instancia fuera de orden (quien la pidió la rechaza después, si corresponde).
      */
-    public static function bloquearInstanciasPendientes(int $sorteoId): void
+    public static function bloquearInstanciasPendientes(int $sorteoId, ?int $yLaInstancia = null): void
     {
         InstanciaSorteo::query()
             ->where('sorteo_id', $sorteoId)
-            ->where('estado', InstanciaStatus::Pendiente)
+            ->where(fn ($query) => $query->where('estado', InstanciaStatus::Pendiente)
+                ->when($yLaInstancia !== null, fn ($query) => $query->orWhere('id', $yLaInstancia)))
             ->orderBy('id')
             ->lockForUpdate()
             ->get(['id']);

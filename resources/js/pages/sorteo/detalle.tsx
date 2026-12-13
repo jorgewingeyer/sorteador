@@ -14,13 +14,14 @@ import type { BreadcrumbItem } from '@/types';
 import type { ArchivoPoceada, InstanciaDelSorteo, Modalidad, PadronDelSorteo, SorteoItem } from '@/types/sorteo';
 import { Link, router, usePoll } from '@inertiajs/react';
 import { format } from 'date-fns';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CsvImportForm from '../participantes/components/CsvImportForm';
 import ArchivosPoceada from './components/ArchivosPoceada';
+import EliminarDiariaDialog from './components/EliminarDiariaDialog';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
 import SorteoFormDialog from './components/SorteoFormDialog';
-import { faltanTickets, hayQueRefrescar, sinTicketsHastaHoy } from './utils/archivos-poceada';
+import { faltanTickets, hayQueRefrescar, sinTicketsHastaHoy, ticketsConfirmadosDelDia } from './utils/archivos-poceada';
 import { estaPreparando, pasoDeInstancia, TONO_CLASES } from './utils/pasos';
 
 interface DetalleProps {
@@ -96,6 +97,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, in
     const [editando, setEditando] = useState(false);
     const [creandoInstancia, setCreandoInstancia] = useState(false);
     const [instanciaEditada, setInstanciaEditada] = useState<InstanciaDelSorteo | null>(null);
+    const [diariaAEliminar, setDiariaAEliminar] = useState<InstanciaDelSorteo | null>(null);
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -345,6 +347,17 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, in
                                                         Editar
                                                     </Button>
                                                 )}
+                                                {instancia.se_puede_eliminar && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20"
+                                                        onClick={() => setDiariaAEliminar(instancia)}
+                                                    >
+                                                        <Trash2 />
+                                                        Eliminar
+                                                    </Button>
+                                                )}
                                                 {acciones(instancia)}
                                             </div>
                                         </li>
@@ -377,6 +390,14 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, in
                         sorteoId={sorteo.id}
                         modalidad={modalidad}
                         instancia={instanciaEditada}
+                    />
+                )}
+                {diariaAEliminar && (
+                    <EliminarDiariaDialog
+                        key={diariaAEliminar.id}
+                        diaria={diariaAEliminar}
+                        ticketsConfirmados={diariaAEliminar.fecha_venta ? ticketsConfirmadosDelDia(archivos ?? [], diariaAEliminar.fecha_venta) : 0}
+                        onClose={() => setDiariaAEliminar(null)}
                     />
                 )}
             </PageWrapper>

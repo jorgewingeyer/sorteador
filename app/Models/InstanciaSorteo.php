@@ -85,6 +85,14 @@ class InstanciaSorteo extends Model
         return $this->hasMany(Ganador::class);
     }
 
+    /**
+     * Auditorías de los sorteos de la instancia. Se conservan aunque se reseteen los ganadores.
+     */
+    public function auditorias(): HasMany
+    {
+        return $this->hasMany(SorteoAudit::class);
+    }
+
     // Relación directa a los premios asignados a esta instancia (via pivot model)
     public function premiosInstancia(): HasMany
     {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Instancia\AddPremioToInstancia;
 use App\Actions\Instancia\AvanceDePremios;
+use App\Actions\Instancia\EliminarDiaria;
 use App\Actions\Instancia\RemovePremioFromInstancia;
 use App\Actions\Instancia\SiguientePaso;
 use App\Actions\Instancia\UpdateInstancia;
@@ -102,6 +103,18 @@ class InstanciaSorteoController extends Controller
         UpdateInstancia::execute($instancia, $request->validated());
 
         return redirect()->back()->with('status', 'Instancia actualizada correctamente.');
+    }
+
+    /**
+     * Elimina una diaria de Poceada pendiente y sin ganadores, y vuelve al detalle del sorteo.
+     */
+    public function destroy(InstanciaSorteo $instancia): RedirectResponse
+    {
+        $sorteoId = $instancia->sorteo_id;
+
+        EliminarDiaria::execute($instancia);
+
+        return to_route('sorteo.show', $sorteoId)->with('status', 'Diaria eliminada correctamente.');
     }
 
     public function clean(InstanciaSorteo $instancia): RedirectResponse

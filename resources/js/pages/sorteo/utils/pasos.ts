@@ -64,6 +64,11 @@ export function motivoDeEspera(
         return `Faltan los tickets del ${instancia.fecha_venta_texto}: sube y confirma el archivo con las ventas de ese día.`;
     }
 
+    // Sin fecha de venta, es la final: solo incluye los días con diaria.
+    if (paso === 'sin_tickets' && modalidad === 'poceada') {
+        return 'Faltan los tickets: la final solo incluye los días con diaria. Agrega las diarias de la promoción y confirma los archivos de esos días.';
+    }
+
     return textoDePaso(paso, modalidad).motivo;
 }
 

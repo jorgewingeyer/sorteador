@@ -46,6 +46,14 @@ abstract class TurnoDeSorteo extends Action
         }
     }
 
+    /**
+     * Si hay un sorteo en curso en el sorteo: mientras tanto no se eliminan sus diarias.
+     */
+    public static function enCurso(int $sorteoId): bool
+    {
+        return Cache::has(self::claveDelSorteo($sorteoId));
+    }
+
     private static function prefijo(InstanciaSorteo $instancia): string
     {
         return "{$instancia->id}.";
@@ -53,6 +61,11 @@ abstract class TurnoDeSorteo extends Action
 
     private static function clave(InstanciaSorteo $instancia): string
     {
-        return "sorteo:turno:{$instancia->sorteo_id}";
+        return self::claveDelSorteo($instancia->sorteo_id);
+    }
+
+    private static function claveDelSorteo(int $sorteoId): string
+    {
+        return "sorteo:turno:{$sorteoId}";
     }
 }

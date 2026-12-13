@@ -27,6 +27,7 @@ function instancia(cambios: Partial<InstanciaDelSorteo>): InstanciaDelSorteo {
         ganadores: 0,
         entregas_pendientes: 0,
         premios: [],
+        se_puede_eliminar: false,
         ...cambios,
     };
 }
@@ -169,6 +170,15 @@ describe('motivo de espera', () => {
     it('explains the Poceada steps', () => {
         expect(motivoDeEspera('sin_tickets', instancia({}), 'poceada')).toBe(
             'Faltan los tickets del 21/12/2026: sube y confirma el archivo con las ventas de ese día.',
+        );
+        expect(
+            motivoDeEspera(
+                'sin_tickets',
+                instancia({ fecha_venta_texto: null }),
+                'poceada',
+            ),
+        ).toBe(
+            'Faltan los tickets: la final solo incluye los días con diaria. Agrega las diarias de la promoción y confirma los archivos de esos días.',
         );
         expect(
             motivoDeEspera('archivo_por_confirmar', instancia({}), 'poceada'),

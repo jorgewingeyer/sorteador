@@ -68,8 +68,9 @@ abstract class ReglasDeModalidad extends Action
     /**
      * Rechaza el sorteo si la lista de la instancia se armó con un origen que ya no es el vigente.
      *
-     * En Poceada la lista está vigente mientras tenga fecha de armado: la confirmación y el descarte de un
-     * archivo la borran en las instancias que afectan.
+     * En Poceada la lista está vigente mientras tenga fecha de armado (y, en la final, las fechas de venta con
+     * que se armó): la confirmación y el descarte de un archivo, y crear o editar una diaria, las borran en
+     * las instancias que afectan.
      *
      * @param  array<string, mixed>  $origen  El que devolvió verificarOrigen
      *
@@ -116,7 +117,8 @@ abstract class ReglasDeModalidad extends Action
 
     /**
      * Datos de la modalidad que se suman a la auditoría del sorteo. En Poceada incluye cuándo se armó la
-     * lista (ISO-8601 con la zona horaria) y las cargas con que se armó.
+     * lista (ISO-8601 con la zona horaria) y las cargas con que se armó; en la final, además, las fechas de
+     * venta (Y-m-d) con que se armó su lista, las que ArmarListaPoceada guardó en ese momento.
      *
      * @param  array<string, mixed>  $origen  El que devolvió verificarOrigen
      * @return array<string, mixed>
@@ -131,6 +133,7 @@ abstract class ReglasDeModalidad extends Action
                 'fecha_venta' => $instancia->fecha_venta?->format('Y-m-d'),
                 'lista_armada_en' => $instancia->lista_armada_en?->toIso8601String(),
                 'importaciones' => $origen['importaciones'],
+                ...($instancia->esFinal() ? ['fechas_de_venta' => $instancia->lista_fechas_de_venta] : []),
             ],
         };
     }
@@ -262,7 +265,7 @@ abstract class ReglasDeModalidad extends Action
      */
     private static function exigirListaPoceadaArmada(InstanciaSorteo $instancia): void
     {
-        if ($instancia->lista_armada_en === null) {
+        if (! $instancia->tieneListaPoceadaArmada()) {
             throw new Exception(self::LISTA_POCEADA_DESACTUALIZADA);
         }
     }

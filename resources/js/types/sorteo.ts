@@ -5,7 +5,7 @@ export type SorteoEstadoVariant = 'secondary' | 'default' | 'outline'
 /** `padron`: CSV de inscriptos con cartones. `poceada`: archivos .txt con los tickets de la Poceada. */
 export type Modalidad = 'padron' | 'poceada'
 
-/** Solo en Poceada: una diaria por fecha de venta y una final con todos los tickets. */
+/** Solo en Poceada: una diaria por fecha de venta y una final con los tickets de todas esas fechas. */
 export type TipoInstancia = 'diaria' | 'final'
 
 export interface SorteoEstado {
@@ -70,7 +70,7 @@ export type EstadoArchivoPoceada = EstadoDeImportacion
 
 /**
  * Qué pasa con los tickets de una fecha de venta frente a las diarias: `diaria_pendiente` juegan en
- * esa diaria (y en la final); `sin_diaria` y `diaria_sorteada`, solo en la final.
+ * esa diaria (y en la final); `diaria_sorteada`, solo en la final; `sin_diaria`, en ningún sorteo.
  */
 export type AvisoFechaPoceada = 'diaria_pendiente' | 'sin_diaria' | 'diaria_sorteada'
 
@@ -134,6 +134,8 @@ export interface InstanciaDelSorteo extends InstanciaSorteoItem {
   ganadores: number
   entregas_pendientes: number
   premios: PremioAsignado[]
+  /** Diaria de Poceada pendiente, sin ganadores ni auditoría: se puede eliminar. */
+  se_puede_eliminar: boolean
 }
 
 export interface PremioConAvance {

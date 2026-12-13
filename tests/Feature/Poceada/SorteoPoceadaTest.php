@@ -213,9 +213,10 @@ it('refuses to register a ticket that is not in a confirmed file', function () {
     Log::shouldHaveReceived('error')->once()->withArgs(fn (string $mensaje): bool => str_contains($mensaje, idTicket(2)));
 });
 
-it('audits the final with its type and without a sale date', function () {
+it('audits the final with its type, without a sale date and with the sale dates of its list', function () {
     $sorteo = sorteoPoceada();
     $carga = cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1)]]);
+    diariaPoceada($sorteo, '2026-12-21')->update(['estado' => InstanciaStatus::Finalizada]);
     $final = finalPoceada($sorteo);
     ArmarListaPoceada::execute($final->id);
 
@@ -225,6 +226,7 @@ it('audits the final with its type and without a sale date', function () {
         'modalidad' => 'poceada',
         'tipo_instancia' => 'final',
         'fecha_venta' => null,
+        'fechas_de_venta' => ['2026-12-21'],
         'importaciones' => [['id' => $carga->id, 'archivo' => 'AQP.txt', 'sha256' => $carga->sha256]],
     ]);
 });
@@ -355,6 +357,8 @@ it('lets a daily winner win again in the final', function () {
 it('never gives two prizes of the final to the same ticket', function () {
     $sorteo = sorteoPoceada();
     cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(1), idTicket(2)], '2026-12-22' => [idTicket(3), idTicket(4)]]);
+    diariaPoceada($sorteo, '2026-12-21')->update(['estado' => InstanciaStatus::Finalizada]);
+    diariaPoceada($sorteo, '2026-12-22')->update(['estado' => InstanciaStatus::Finalizada]);
     $final = finalPoceada($sorteo, [1, 3]);
     PrepararListas::execute($sorteo->id);
 
@@ -402,7 +406,7 @@ it('builds the final list after confirming the last import with no daily pending
         ->and($final->refresh()->lista_armada_en)->toBeNull();
 
     sortear($diaria21);
-    ConfirmarImportacionPoceada::execute(cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(2)], '2026-12-22' => [idTicket(3)]], ImportStatus::PorConfirmar));
+    ConfirmarImportacionPoceada::execute(cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(2), idTicket(3)]], ImportStatus::PorConfirmar));
 
     expect($final->refresh()->lista_armada_en)->not->toBeNull()
         ->and(ticketsEnLista($final))->toBe([idTicket(1), idTicket(2), idTicket(3)])

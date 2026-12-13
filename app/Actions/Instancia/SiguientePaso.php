@@ -56,7 +56,7 @@ abstract class SiguientePaso extends Action
             $ultimoImport?->status === ImportStatus::PorConfirmar => PasoInstancia::ArchivoPorConfirmar,
             ! self::tienePremios($instancia) => PasoInstancia::SinPremios,
             $instancia->esFinal() && self::hayDiariasPendientes($sorteo) => PasoInstancia::DiariasPendientes,
-            $instancia->lista_armada_en === null => PasoInstancia::SinLista,
+            ! $instancia->tieneListaPoceadaArmada() => PasoInstancia::SinLista,
             ! self::tieneParticipantes($instancia) => PasoInstancia::SinTickets,
             ! $sorteo->is_active => PasoInstancia::SorteoInactivo,
             $instancia->fecha_ejecucion->isAfter(now()->endOfDay()) => PasoInstancia::Programada,

@@ -11,6 +11,13 @@ const numero = (valor: number) => valor.toLocaleString('es-AR');
 export const CAJA_AVISO =
     'rounded-lg border border-amber-600/50 bg-amber-50 px-4 py-3 text-sm dark:bg-amber-950/30';
 
+/** Caja de aviso en rojo, para los tickets que no van a participar en ningún sorteo. */
+export const CAJA_NO_PARTICIPAN =
+    'rounded-lg border border-red-600/50 bg-red-50 px-4 py-3 text-sm dark:bg-red-950/30';
+
+/** Texto en rojo, como el tono `falta` pero para lo que queda afuera de la promoción. */
+export const TONO_NO_PARTICIPAN = 'text-red-700 dark:text-red-300';
+
 /** "1 ticket", "1.234 tickets". */
 export function contar(cantidad: number, uno: string, varios: string): string {
     return `${numero(cantidad)} ${cantidad === 1 ? uno : varios}`;
@@ -49,9 +56,14 @@ export function fechaDeVentaTexto(fecha: string): string {
     return `${dia}/${mes}/${anio}`;
 }
 
-/** Sin una diaria pendiente para su fecha, los tickets juegan solo en la final. */
+/** Si la diaria de su fecha ya se sorteó, los tickets juegan solo en la final. */
 export function juegaSoloEnLaFinal(fecha: FechaDeArchivoPoceada): boolean {
-    return fecha.aviso !== 'diaria_pendiente';
+    return fecha.aviso === 'diaria_sorteada';
+}
+
+/** Sin una diaria para su fecha, los tickets no participan en ningún sorteo, tampoco en la final. */
+export function noParticipa(fecha: FechaDeArchivoPoceada): boolean {
+    return fecha.aviso === 'sin_diaria';
 }
 
 /**
@@ -67,8 +79,8 @@ export function avisoDeFecha(
             return `Juega en ${fecha.instancia ?? 'su diaria'}`;
         case 'sin_diaria':
             return porConfirmar
-                ? 'No hay diaria pendiente para este día: si confirmas, estos tickets juegan solo en la final'
-                : 'No hay diaria para este día: juegan solo en la final';
+                ? 'No hay diaria para este día: si confirmas, estos tickets no participan en ningún sorteo'
+                : 'No hay diaria para este día: no participan en ningún sorteo';
         case 'diaria_sorteada':
             return porConfirmar
                 ? 'La diaria de este día ya se sorteó: si confirmas, estos tickets juegan solo en la final'
@@ -76,15 +88,51 @@ export function avisoDeFecha(
     }
 }
 
-/** Cuántos tickets del archivo juegan solo en la final. */
+const sumarTickets = (fechas: FechaDeArchivoPoceada[]) =>
+    fechas.reduce((total, fecha) => total + fecha.tickets, 0);
+
+/** Cuántos tickets del archivo juegan solo en la final: los de una diaria ya sorteada. */
 export function ticketsSoloEnLaFinal(fechas: FechaDeArchivoPoceada[]): number {
-    return fechas
-        .filter(juegaSoloEnLaFinal)
-        .reduce((total, fecha) => total + fecha.tickets, 0);
+    return sumarTickets(fechas.filter(juegaSoloEnLaFinal));
+}
+
+/** Cuántos tickets del archivo no participan en ningún sorteo: los vendidos en días sin diaria. */
+export function ticketsQueNoParticipan(
+    fechas: FechaDeArchivoPoceada[],
+): number {
+    return sumarTickets(fechas.filter(noParticipa));
+}
+
+/** "3 tickets no participan en ningún sorteo: se vendieron en días sin diaria." */
+export function avisoDeTicketsQueNoParticipan(cantidad: number): string {
+    return cantidad === 1
+        ? '1 ticket no participa en ningún sorteo: se vendió en un día sin diaria.'
+        : `${numero(cantidad)} tickets no participan en ningún sorteo: se vendieron en días sin diaria.`;
+}
+
+/** Cómo hacer participar a los tickets de los días sin diaria, mientras la final no se sorteó. */
+export function remedioDeDiasSinDiaria(
+    fechas: FechaDeArchivoPoceada[],
+): string {
+    return fechas.filter(noParticipa).length === 1
+        ? 'Si ese día debía tener sorteo, agrega su diaria antes de sortear la final.'
+        : 'Si esos días debían tener sorteo, agrega sus diarias antes de sortear la final.';
+}
+
+/** Lo que pasa al confirmar, para el cierre del diálogo: con días sin diaria, solo participan los demás. */
+export function queHaceConfirmar(noParticipan: number): string {
+    const quienes =
+        noParticipan > 0 ? 'los tickets de los días con diaria' : 'los tickets';
+
+    return `Al confirmar, ${quienes} pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.`;
 }
 
 /** Dónde juegan los tickets de una fecha si se confirma el archivo, para el diálogo de confirmación. */
 export function dondeJuega(fecha: FechaDeArchivoPoceada): string {
+    if (noParticipa(fecha)) {
+        return 'En ningún sorteo';
+    }
+
     return juegaSoloEnLaFinal(fecha)
         ? 'Solo en la final'
         : `En ${fecha.instancia ?? 'su diaria'} y en la final`;
@@ -220,6 +268,55 @@ export function sinTicketsHastaHoy(
                 instancia.fecha_venta > hoy
             ),
     );
+}
+
+/**
+ * Qué falta en las instancias sin tickets: a una diaria, el archivo de su día; a la final, que solo
+ * incluye los días con diaria, sus diarias.
+ */
+export function faltanTickets(sinTickets: InstanciaDelSorteo[]): string[] {
+    const diarias = sinTickets.filter(
+        (instancia) => instancia.tipo !== 'final',
+    );
+    const faltantes: string[] = [];
+
+    if (diarias.length > 0) {
+        faltantes.push(
+            `Sin tickets: ${diarias.map((instancia) => instancia.nombre).join(', ')}. Sube y confirma el archivo con las ventas de su día.`,
+        );
+    }
+
+    if (sinTickets.some((instancia) => instancia.tipo === 'final')) {
+        faltantes.push(
+            'Sin tickets: la final solo incluye los días con diaria. Agrega las diarias de la promoción.',
+        );
+    }
+
+    return faltantes;
+}
+
+/** Tickets confirmados de una fecha de venta (`Y-m-d`), sumando los archivos confirmados. */
+export function ticketsConfirmadosDelDia(
+    archivos: ArchivoPoceada[],
+    fecha: string,
+): number {
+    return archivos
+        .filter((archivo) => archivo.status === 'completada')
+        .flatMap((archivo) => archivo.fechas)
+        .filter((deLaFecha) => deLaFecha.fecha === fecha)
+        .reduce((total, deLaFecha) => total + deLaFecha.tickets, 0);
+}
+
+/** Qué pasa al eliminar una diaria: `fecha` es su fecha de venta, `Y-m-d`. */
+export function avisoDeEliminarDiaria(fecha: string): string {
+    return `Se eliminan la diaria y sus premios asignados. Los tickets vendidos el ${fechaDeVentaTexto(fecha)} dejan de participar: no juegan ninguna diaria ni la final. Esta acción no se puede deshacer.`;
+}
+
+/** Cuántos tickets ya confirmados quedan afuera al eliminar la diaria de su día. */
+export function avisoDeTicketsQueDejanDeParticipar(cantidad: number): string {
+    return cantidad === 1
+        ? '1 ticket confirmado de ese día deja de participar.'
+        : `${numero(cantidad)} tickets confirmados de ese día dejan de participar.`;
 }
 
 /** Mientras uno está en proceso o por confirmar no se puede subir otro. */

@@ -125,7 +125,7 @@ export default function NuevoSorteo() {
                             <h2 className="text-lg font-semibold">Instancias</h2>
                             <p className="text-sm text-muted-foreground">
                                 {esPoceada
-                                    ? 'Una diaria por cada día de venta, con los tickets de ese día, y una final con todos los tickets. Puedes agregar más después.'
+                                    ? 'Una diaria por cada día de venta, con los tickets de ese día, y una final con los tickets de todos esos días. Puedes agregar más después.'
                                     : 'Carga una por cada fecha. Puedes agregar más después.'}
                             </p>
                         </div>
@@ -251,7 +251,7 @@ function TipoYFechaDeVenta({ indice, instancia, errores, onChange }: TipoYFechaD
                         />
                     </>
                 ) : (
-                    <span className="text-sm text-muted-foreground">Con todos los tickets confirmados.</span>
+                    <span className="text-sm text-muted-foreground">Con los tickets confirmados de los días con diaria.</span>
                 )}
             </div>
             <InputError message={errorTipo} />

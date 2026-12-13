@@ -14,13 +14,14 @@ import type { BreadcrumbItem } from '@/types';
 import type { ArchivoPoceada, InstanciaDelSorteo, Modalidad, PadronDelSorteo, SorteoItem } from '@/types/sorteo';
 import { Link, router, usePoll } from '@inertiajs/react';
 import { format } from 'date-fns';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CsvImportForm from '../participantes/components/CsvImportForm';
 import ArchivosPoceada from './components/ArchivosPoceada';
+import EliminarDiariaDialog from './components/EliminarDiariaDialog';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
 import SorteoFormDialog from './components/SorteoFormDialog';
-import { hayQueRefrescar, sinTicketsHastaHoy } from './utils/archivos-poceada';
+import { faltanTickets, hayQueRefrescar, sinTicketsHastaHoy, ticketsConfirmadosDelDia } from './utils/archivos-poceada';
 import { estaPreparando, pasoDeInstancia, TONO_CLASES } from './utils/pasos';
 
 interface DetalleProps {
@@ -69,9 +70,7 @@ function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos
     if (con('sin_premios').length > 0) {
         faltantes.push(`Sin premios: ${nombres(con('sin_premios'))}.`);
     }
-    if (sinTickets.length > 0) {
-        faltantes.push(`Sin tickets: ${nombres(sinTickets)}. Sube y confirma el archivo con las ventas de su día.`);
-    }
+    faltantes.push(...faltanTickets(sinTickets));
     if (sinLista.length > 0) {
         faltantes.push(`Sin lista preparada: ${nombres(sinLista)}.`);
     }
@@ -88,7 +87,7 @@ function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos
 /** Diaria con su día de venta, o final. Vacío en padrón. */
 function tipoDeInstancia(instancia: InstanciaDelSorteo): string | null {
     if (instancia.tipo === 'final') {
-        return 'Final, con todos los tickets';
+        return 'Final, con los tickets de los días con diaria';
     }
 
     return instancia.tipo === 'diaria' && instancia.fecha_venta_texto ? `Diaria, ventas del ${instancia.fecha_venta_texto}` : null;
@@ -98,6 +97,7 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, in
     const [editando, setEditando] = useState(false);
     const [creandoInstancia, setCreandoInstancia] = useState(false);
     const [instanciaEditada, setInstanciaEditada] = useState<InstanciaDelSorteo | null>(null);
+    const [diariaAEliminar, setDiariaAEliminar] = useState<InstanciaDelSorteo | null>(null);
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -347,6 +347,17 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, in
                                                         Editar
                                                     </Button>
                                                 )}
+                                                {instancia.se_puede_eliminar && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20"
+                                                        onClick={() => setDiariaAEliminar(instancia)}
+                                                    >
+                                                        <Trash2 />
+                                                        Eliminar
+                                                    </Button>
+                                                )}
                                                 {acciones(instancia)}
                                             </div>
                                         </li>
@@ -379,6 +390,14 @@ export default function DetalleSorteo({ sorteo, otroActivo, padron, archivos, in
                         sorteoId={sorteo.id}
                         modalidad={modalidad}
                         instancia={instanciaEditada}
+                    />
+                )}
+                {diariaAEliminar && (
+                    <EliminarDiariaDialog
+                        key={diariaAEliminar.id}
+                        diaria={diariaAEliminar}
+                        ticketsConfirmados={diariaAEliminar.fecha_venta ? ticketsConfirmadosDelDia(archivos ?? [], diariaAEliminar.fecha_venta) : 0}
+                        onClose={() => setDiariaAEliminar(null)}
                     />
                 )}
             </PageWrapper>

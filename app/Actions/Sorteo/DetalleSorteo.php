@@ -3,6 +3,7 @@
 namespace App\Actions\Sorteo;
 
 use App\Actions\Action;
+use App\Actions\Instancia\EliminarDiaria;
 use App\Actions\Instancia\SiguientePaso;
 use App\Actions\Poceada\ResumenImportacionPoceada;
 use App\Enums\InstanciaStatus;
@@ -30,6 +31,7 @@ abstract class DetalleSorteo extends Action
                 'ganadores.entregaPremio',
             ])
             ->withCount('participantesSorteo')
+            ->withExists('auditorias')
             ->orderBy('fecha_ejecucion')
             ->orderBy('id')
             ->get();
@@ -83,12 +85,13 @@ abstract class DetalleSorteo extends Action
             'lista_al_dia' => $instancia->estado === InstanciaStatus::Finalizada
                 || $instancia->ganadores->isNotEmpty()
                 || ($sorteo->esPoceada()
-                    ? $instancia->lista_armada_en !== null
+                    ? $instancia->tieneListaPoceadaArmada()
                     : $instancia->import_log_id === $sorteo->ultimoImport?->id),
             'ganadores' => $sorteados->count(),
             'entregas_pendientes' => $sorteados
                 ->filter(fn (Collection $titulares): bool => $titulares->every(fn (Ganador $ganador): bool => $ganador->entregaPremio === null))
                 ->count(),
+            'se_puede_eliminar' => EliminarDiaria::motivo($instancia, $sorteo, $instancia->ganadores->isNotEmpty(), (bool) $instancia->auditorias_exists) === null,
         ];
     }
 }

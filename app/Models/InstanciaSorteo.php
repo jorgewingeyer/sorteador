@@ -25,6 +25,7 @@ class InstanciaSorteo extends Model
         'fecha_venta',
         'lista_armada_en',
         'lista_error',
+        'lista_fechas_de_venta',
     ];
 
     protected $casts = [
@@ -33,6 +34,7 @@ class InstanciaSorteo extends Model
         'tipo' => TipoInstancia::class,
         'fecha_venta' => 'date',
         'lista_armada_en' => 'datetime',
+        'lista_fechas_de_venta' => 'array',
     ];
 
     /**
@@ -64,6 +66,15 @@ class InstanciaSorteo extends Model
         return $this->tipo === TipoInstancia::Final;
     }
 
+    /**
+     * Si la lista de Poceada está armada y al día. La de la final, además, guarda las fechas de venta con
+     * que se armó: una final armada antes de guardarlas se vuelve a armar.
+     */
+    public function tieneListaPoceadaArmada(): bool
+    {
+        return $this->lista_armada_en !== null && (! $this->esFinal() || $this->lista_fechas_de_venta !== null);
+    }
+
     public function participantesSorteo(): HasMany
     {
         return $this->hasMany(ParticipanteSorteo::class);
@@ -72,6 +83,14 @@ class InstanciaSorteo extends Model
     public function ganadores(): HasMany
     {
         return $this->hasMany(Ganador::class);
+    }
+
+    /**
+     * Auditorías de los sorteos de la instancia. Se conservan aunque se reseteen los ganadores.
+     */
+    public function auditorias(): HasMany
+    {
+        return $this->hasMany(SorteoAudit::class);
     }
 
     // Relación directa a los premios asignados a esta instancia (via pivot model)

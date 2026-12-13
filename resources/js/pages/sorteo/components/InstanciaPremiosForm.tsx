@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import instancias from '@/routes/instancias';
 import type { PremioItem } from '@/types/premios';
 import type { PremioConAvance } from '@/types/sorteo';
+import { mostrarError } from '@/lib/mensajes';
 import { router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -43,7 +44,7 @@ export default function InstanciaPremiosForm({ instanciaId, premios, availablePr
         router.delete(instancias.premios.remove.url({ instancia: instanciaId }), {
             data: { premio_id: premio.premio_id, posicion: premio.posicion },
             preserveScroll: true,
-            onError: (errors) => alert(errors.error ?? errors.posicion ?? 'No se pudo quitar el premio.'),
+            onError: (errors) => mostrarError(errors.error ?? errors.posicion ?? 'No se pudo quitar el premio.'),
         });
     };
 

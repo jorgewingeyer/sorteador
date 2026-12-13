@@ -15,8 +15,6 @@ interface SubirArchivoPoceadaProps {
     maxUploadKb: number;
     /** Hay un archivo en proceso o por confirmar: no se puede subir otro. */
     bloqueado: boolean;
-    onEmpezar: () => void;
-    onSubido: () => void;
 }
 
 /** Subida del archivo .txt de un día, con su barra de progreso. */
@@ -24,8 +22,6 @@ export default function SubirArchivoPoceada({
     sorteoId,
     maxUploadKb,
     bloqueado,
-    onEmpezar,
-    onSubido,
 }: SubirArchivoPoceadaProps) {
     const {
         data,
@@ -82,11 +78,7 @@ export default function SubirArchivoPoceada({
 
         post(sorteoRoutes.poceada.importar.url(sorteoId), {
             preserveScroll: true,
-            onStart: onEmpezar,
-            onSuccess: () => {
-                reset('file');
-                onSubido();
-            },
+            onSuccess: () => reset('file'),
         });
     };
 

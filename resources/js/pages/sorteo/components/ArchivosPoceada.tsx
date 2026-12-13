@@ -1,11 +1,9 @@
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import importacionesRoutes from '@/routes/importaciones';
 import type { ArchivoPoceada, SorteoItem } from '@/types/sorteo';
 import { router } from '@inertiajs/react';
-import { CheckCircle2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { contar, hayArchivoSinTerminar } from '../utils/archivos-poceada';
 import { TONO_CLASES } from '../utils/pasos';
 import CargaPoceada from './DesgloseArchivoPoceada';
@@ -19,9 +17,6 @@ interface ArchivosPoceadaProps {
     archivos: ArchivoPoceada[];
     maxUploadKb: number;
 }
-
-/** Cuánto queda a la vista el aviso de una acción que salió bien. */
-const DURACION_DEL_MENSAJE_MS = 6000;
 
 /**
  * Archivos de tickets de un sorteo Estímulo Poceada: subida, desglose de cada carga y su
@@ -37,21 +32,7 @@ export default function ArchivosPoceada({
         id: number;
     } | null>(null);
     const [enviando, setEnviando] = useState(false);
-    const [mensaje, setMensaje] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (!mensaje) {
-            return;
-        }
-
-        const temporizador = setTimeout(
-            () => setMensaje(null),
-            DURACION_DEL_MENSAJE_MS,
-        );
-
-        return () => clearTimeout(temporizador);
-    }, [mensaje]);
 
     // El diálogo muestra siempre la versión más reciente de la carga
     const archivoDeLaAccion = accion
@@ -63,7 +44,6 @@ export default function ArchivosPoceada({
         .reduce((total, archivo) => total + (archivo.resumen.tickets ?? 0), 0);
 
     const abrir = (tipo: AccionSobreArchivo, archivo: ArchivoPoceada) => {
-        setMensaje(null);
         setError(null);
         setAccion({ tipo, id: archivo.id });
     };
@@ -93,14 +73,8 @@ export default function ArchivosPoceada({
             {},
             {
                 preserveScroll: true,
-                onSuccess: () => {
-                    setAccion(null);
-                    setMensaje(
-                        tipo === 'confirmar'
-                            ? 'Archivo confirmado.'
-                            : 'Archivo descartado.',
-                    );
-                },
+                // El aviso de que salió bien lo deja el servidor en la sesión
+                onSuccess: () => setAccion(null),
                 // El diálogo queda abierto con el motivo
                 onError: (errores) =>
                     setError(
@@ -137,26 +111,10 @@ export default function ArchivosPoceada({
                     )}
                 </div>
 
-                {mensaje && (
-                    <Alert
-                        role="status"
-                        className="border-green-500/50 bg-green-50 text-green-900 dark:bg-green-900/20 dark:text-green-100"
-                    >
-                        <CheckCircle2 className="size-4 text-green-600 dark:text-green-400" />
-                        <AlertDescription className="text-current">
-                            {mensaje}
-                        </AlertDescription>
-                    </Alert>
-                )}
-
                 <SubirArchivoPoceada
                     sorteoId={sorteo.id}
                     maxUploadKb={maxUploadKb}
                     bloqueado={hayArchivoSinTerminar(archivos)}
-                    onEmpezar={() => setMensaje(null)}
-                    onSubido={() =>
-                        setMensaje('Archivo recibido: se está procesando.')
-                    }
                 />
                 <p className="text-sm text-muted-foreground">
                     Sube un archivo por día. Cuando termina de procesarse,

@@ -8,6 +8,7 @@ import instancias from '@/routes/instancias';
 import { BreadcrumbItem } from '@/types';
 import type { PremioItem } from '@/types/premios';
 import { AvanceDePremios, GanadorDeInstancia, InstanciaSorteoItem, PasoInstancia, SorteoItem } from '@/types/sorteo';
+import { mostrarError } from '@/lib/mensajes';
 import { router } from '@inertiajs/react';
 import { Pencil, RefreshCcw } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -64,7 +65,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
         if (!confirm("¿Estás seguro de limpiar y recargar participantes? Esto eliminará la lista actual de participantes habilitados para esta instancia.")) return;
         setLoading(true);
         router.post(instancias.clean.url({ instancia: instancia.id }), {}, {
-            onError: (errors) => alert(errors.error ?? "No se pudieron cargar los participantes."),
+            onError: (errors) => mostrarError(errors.error ?? "No se pudieron cargar los participantes."),
             onFinish: () => setLoading(false)
         });
     };

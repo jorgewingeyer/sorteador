@@ -14,6 +14,7 @@ use App\Actions\Sorteo\TurnoDeSorteo;
 use App\Actions\Sorteo\UpdateSorteo;
 use App\Actions\Sorteo\VerificarSorteoPosible;
 use App\Http\Requests\Participantes\ImportRequest;
+use App\Http\Requests\Poceada\ImportarArchivoRequest;
 use App\Http\Requests\Sorteo\IniciarSorteoRequest;
 use App\Http\Requests\Sorteo\RealizarSorteoRequest;
 use App\Http\Requests\Sorteo\ResetearGanadoresRequest;
@@ -70,6 +71,7 @@ class SorteoController extends Controller
             'otroActivo' => Sorteo::where('is_active', true)->whereKeyNot($sorteo->id)->latest('id')->value('nombre'),
             ...DetalleSorteo::execute($sorteo),
             'maxUploadKb' => ImportRequest::maxUploadKb(),
+            'maxUploadKbPoceada' => ImportarArchivoRequest::maxUploadKb(),
         ]);
     }
 
@@ -155,7 +157,7 @@ class SorteoController extends Controller
 
         SorteoEnVivo::mostrar($instancia, $turno, $resultado);
 
-        return response()->json($resultado);
+        return response()->json([...$resultado, ...SorteoEnVivo::datosDeModalidad($instancia, $resultado)]);
     }
 
     /**

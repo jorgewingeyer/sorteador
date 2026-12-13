@@ -2,7 +2,14 @@
 
 namespace App\Http\Requests\Instancia;
 
+use App\Actions\Instancia\VerificarTipoYFechaDeVenta;
+use App\Enums\TipoInstancia;
+use App\Models\InstanciaSorteo;
+use App\Models\Sorteo;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class SaveRequest extends FormRequest
 {
@@ -11,14 +18,73 @@ class SaveRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('tipo') === TipoInstancia::Final->value) {
+            $this->merge(['fecha_venta' => null]);
+        }
+    }
+
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return [
+        $reglas = [
             'nombre' => ['required', 'string', 'max:255'],
             'fecha_ejecucion' => ['required', 'date_format:Y-m-d\TH:i'],
+        ];
+
+        $sorteo = $this->sorteoDeLaInstancia();
+
+        if ($sorteo?->esPoceada()) {
+            $reglas['tipo'] = ['required', Rule::enum(TipoInstancia::class)];
+            $reglas['fecha_venta'] = [
+                'bail',
+                'nullable',
+                'date_format:Y-m-d',
+                'required_if:tipo,'.TipoInstancia::Diaria->value,
+            ];
+
+            if ($this->input('tipo') !== TipoInstancia::Final->value) {
+                $reglas['fecha_venta'][] = function (string $atributo, mixed $valor, Closure $fallar) use ($sorteo): void {
+                    $repetida = $sorteo->instancias()
+                        ->whereDate('fecha_venta', $valor)
+                        ->when($this->instanciaEditada(), fn ($query, $instancia) => $query->whereKeyNot($instancia->id))
+                        ->exists();
+
+                    if ($repetida) {
+                        $fallar(VerificarTipoYFechaDeVenta::FECHA_REPETIDA);
+                    }
+                };
+            }
+        }
+
+        return $reglas;
+    }
+
+    /**
+     * @return array<int, \Closure(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $sorteo = $this->sorteoDeLaInstancia();
+
+                if (! $sorteo?->esPoceada() || $this->input('tipo') !== TipoInstancia::Final->value) {
+                    return;
+                }
+
+                $otraFinal = $sorteo->instancias()
+                    ->where('tipo', TipoInstancia::Final)
+                    ->when($this->instanciaEditada(), fn ($query, $instancia) => $query->whereKeyNot($instancia->id))
+                    ->exists();
+
+                if ($otraFinal) {
+                    $validator->errors()->add('tipo', VerificarTipoYFechaDeVenta::UNA_SOLA_FINAL);
+                }
+            },
         ];
     }
 
@@ -29,6 +95,24 @@ class SaveRequest extends FormRequest
             'nombre.max' => 'El nombre no puede tener más de 255 caracteres.',
             'fecha_ejecucion.required' => 'Elige la fecha y la hora de ejecución.',
             'fecha_ejecucion.date_format' => 'La fecha y la hora no son válidas.',
+            'tipo.required' => 'Elige si la instancia es diaria o final.',
+            'tipo.enum' => 'Elige si la instancia es diaria o final.',
+            'fecha_venta.required_if' => 'Indica la fecha de venta de la diaria.',
+            'fecha_venta.date_format' => 'La fecha de venta no es válida.',
         ];
+    }
+
+    private function instanciaEditada(): ?InstanciaSorteo
+    {
+        $instancia = $this->route('instancia');
+
+        return $instancia instanceof InstanciaSorteo ? $instancia : null;
+    }
+
+    private function sorteoDeLaInstancia(): ?Sorteo
+    {
+        $sorteo = $this->route('sorteo');
+
+        return $sorteo instanceof Sorteo ? $sorteo : $this->instanciaEditada()?->sorteo;
     }
 }

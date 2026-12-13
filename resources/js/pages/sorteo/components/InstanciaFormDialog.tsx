@@ -3,15 +3,18 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import instancias from "@/routes/instancias"
 import sorteo from "@/routes/sorteo"
-import type { InstanciaSorteoItem } from "@/types/sorteo"
+import type { InstanciaSorteoItem, Modalidad, TipoInstancia } from "@/types/sorteo"
 import { useForm } from "@inertiajs/react"
 
 interface InstanciaFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   sorteoId: number
+  /** En Poceada se pide además el tipo y, en una diaria, la fecha de venta. */
+  modalidad?: Modalidad
   /** Si se indica, se edita esa instancia; si no, se crea una nueva. */
   instancia?: InstanciaSorteoItem
   onSaved?: () => void
@@ -21,14 +24,19 @@ interface InstanciaFormDialogProps {
  * El formulario toma sus valores al montarse: quien lo usa debe darle un `key` que cambie
  * con los datos de la instancia.
  */
-export default function InstanciaFormDialog({ open, onOpenChange, sorteoId, instancia, onSaved }: InstanciaFormDialogProps) {
-  const { data, setData, post, patch, processing, errors, reset, clearErrors } = useForm<{
+export default function InstanciaFormDialog({ open, onOpenChange, sorteoId, modalidad, instancia, onSaved }: InstanciaFormDialogProps) {
+  const esPoceada = modalidad === "poceada"
+  const { data, setData, post, patch, transform, processing, errors, reset, clearErrors } = useForm<{
     nombre: string
     fecha_ejecucion: string
+    tipo: TipoInstancia
+    fecha_venta: string
     error?: string
   }>({
     nombre: instancia?.nombre ?? "",
     fecha_ejecucion: instancia?.fecha_ejecucion_input ?? "",
+    tipo: instancia?.tipo ?? "diaria",
+    fecha_venta: instancia?.fecha_venta ?? "",
   })
 
   const handleOpenChange = (next: boolean) => {
@@ -41,6 +49,13 @@ export default function InstanciaFormDialog({ open, onOpenChange, sorteoId, inst
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+
+    // En Poceada se envían siempre el tipo y la fecha de venta (vacía en la final); en padrón, ninguno
+    transform(({ nombre, fecha_ejecucion, tipo, fecha_venta }) =>
+      esPoceada
+        ? { nombre, fecha_ejecucion, tipo, fecha_venta: tipo === "diaria" ? fecha_venta : null }
+        : { nombre, fecha_ejecucion },
+    )
 
     const options = {
       preserveScroll: true,
@@ -64,8 +79,12 @@ export default function InstanciaFormDialog({ open, onOpenChange, sorteoId, inst
           <DialogTitle>{instancia ? "Editar Instancia" : "Crear Nueva Instancia"}</DialogTitle>
           <DialogDescription>
             {instancia
-              ? "Corrige el nombre o la fecha. Los participantes, premios y ganadores no cambian."
-              : "Indica el nombre y cuándo se sortea."}
+              ? esPoceada
+                ? "Corrige sus datos. Si cambias el tipo o la fecha de venta, su lista se vuelve a armar; los premios no cambian."
+                : "Corrige el nombre o la fecha. Los participantes, premios y ganadores no cambian."
+              : esPoceada
+                ? "Indica el nombre, cuándo se sortea y si es una diaria o la final."
+                : "Indica el nombre y cuándo se sortea."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -89,6 +108,38 @@ export default function InstanciaFormDialog({ open, onOpenChange, sorteoId, inst
             <DateTimePicker value={data.fecha_ejecucion} onChange={(value) => setData("fecha_ejecucion", value)} />
             {errors.fecha_ejecucion && <p className="text-sm text-red-500">{errors.fecha_ejecucion}</p>}
           </div>
+          {esPoceada && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="instancia-tipo">Tipo</Label>
+                <Select value={data.tipo} onValueChange={(tipo) => setData("tipo", tipo as TipoInstancia)}>
+                  <SelectTrigger id="instancia-tipo" className="w-full" aria-invalid={Boolean(errors.tipo)}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="diaria">Diaria</SelectItem>
+                    <SelectItem value="final">Final</SelectItem>
+                  </SelectContent>
+                </Select>
+                {errors.tipo && <p className="text-sm text-red-500">{errors.tipo}</p>}
+              </div>
+              {data.tipo === "diaria" ? (
+                <div className="grid gap-2">
+                  <Label htmlFor="instancia-fecha-venta">Fecha de venta</Label>
+                  <Input
+                    id="instancia-fecha-venta"
+                    type="date"
+                    value={data.fecha_venta}
+                    onChange={(e) => setData("fecha_venta", e.target.value)}
+                    aria-invalid={Boolean(errors.fecha_venta)}
+                  />
+                  {errors.fecha_venta && <p className="text-sm text-red-500">{errors.fecha_venta}</p>}
+                </div>
+              ) : (
+                <p className="self-end text-sm text-muted-foreground">La final se sortea con todos los tickets confirmados, después de las diarias.</p>
+              )}
+            </div>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>Cancelar</Button>
             <Button type="submit" disabled={processing}>{instancia ? "Guardar cambios" : "Crear"}</Button>

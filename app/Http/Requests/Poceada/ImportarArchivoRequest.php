@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Http\Requests\Poceada;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
+
+class ImportarArchivoRequest extends FormRequest
+{
+    public const MAX_UPLOAD_KB = 102400;
+
+    /**
+     * Tamaño máximo real: el de la aplicación o el que acepta PHP, el que sea menor.
+     */
+    public static function maxUploadKb(): int
+    {
+        return (int) min(self::MAX_UPLOAD_KB, UploadedFile::getMaxFilesize() / 1024);
+    }
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'file' => ['required', 'file', 'mimetypes:text/plain,application/octet-stream', 'max:'.self::maxUploadKb()],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $limite = 'El archivo no debe superar los '.intdiv(self::maxUploadKb(), 1024).' MB.';
+
+        return [
+            'file.required' => 'El archivo es requerido.',
+            'file.file' => 'Debes subir un archivo válido.',
+            'file.mimetypes' => 'El archivo debe ser de texto (.txt).',
+            'file.max' => $limite,
+            'file.uploaded' => $limite,
+        ];
+    }
+}

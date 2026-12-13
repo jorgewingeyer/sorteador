@@ -124,4 +124,36 @@ class EntregaPremioControllerTest extends TestCase
 
         $this->actingAs(User::factory()->create())->get(route('entregas.evidencia', $entrega))->assertNotFound();
     }
+
+    public function test_it_requires_the_receiver_of_a_ticket_prize(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $ganador = ganadorPoceada();
+
+        $this->post(route('entregas.store'), ['ganador_id' => $ganador->id])
+            ->assertSessionHasErrors([
+                'dni_receptor' => 'Ingresa el DNI de quien recibe el premio.',
+                'nombre_receptor' => 'Ingresa el nombre de quien recibe el premio.',
+            ]);
+
+        $this->assertDatabaseCount('entregas_premios', 0);
+    }
+
+    public function test_it_delivers_a_ticket_prize_with_the_receiver_data(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $ganador = ganadorPoceada();
+
+        $this->post(route('entregas.store'), [
+            'ganador_id' => $ganador->id,
+            'dni_receptor' => '30111222',
+            'nombre_receptor' => 'Portadora Real',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('entregas_premios', [
+            'ganador_id' => $ganador->id,
+            'dni_receptor' => '30111222',
+            'nombre_receptor' => 'Portadora Real',
+        ]);
+    }
 }

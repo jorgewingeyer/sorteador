@@ -1,5 +1,6 @@
 import type { WinnerResult } from '../types';
 import { numeroClasico } from '../utils/numero-clasico';
+import { textosDelGanador } from '../utils/textos-modalidad';
 
 interface WinnerCardProps {
     winner: WinnerResult;
@@ -13,6 +14,7 @@ interface WinnerCardProps {
  * correctamente en cualquier resolución de pantalla.
  */
 export function WinnerCard({ winner, onClose }: WinnerCardProps) {
+    const textos = textosDelGanador(winner.modalidad);
     const numero = numeroClasico(winner.carton_number);
     const fechaFormateada = new Date(winner.timestamp).toLocaleDateString('es-AR', {
         day: '2-digit',
@@ -58,7 +60,7 @@ export function WinnerCard({ winner, onClose }: WinnerCardProps) {
                         textShadow: 'none',
                     }}
                 >
-                    ¡Cartón Ganador!
+                    {textos.titulo}
                 </h2>
 
                 {/* Número de cartón — elemento principal */}
@@ -67,7 +69,7 @@ export function WinnerCard({ winner, onClose }: WinnerCardProps) {
                         className="text-white/50 uppercase tracking-[0.4em] font-bold mb-1"
                         style={{ fontSize: 'clamp(0.75rem, 2vmin, 2rem)' }}
                     >
-                        Número de Cartón
+                        {textos.etiqueta}
                     </p>
                     <p
                         className="font-black text-white leading-none"
@@ -79,6 +81,14 @@ export function WinnerCard({ winner, onClose }: WinnerCardProps) {
                     >
                         {numero.texto}
                     </p>
+                    {winner.punto_venta && (
+                        <p
+                            className="text-white/70 font-semibold mt-3"
+                            style={{ fontSize: 'clamp(0.875rem, 2.5vmin, 2.5rem)' }}
+                        >
+                            {winner.punto_venta}
+                        </p>
+                    )}
                 </div>
 
                 {/* Nombre del ganador y premio */}
@@ -113,10 +123,10 @@ export function WinnerCard({ winner, onClose }: WinnerCardProps) {
                 </p>
 
                 {/* Advertencia múltiples ganadores */}
-                {winner.total_ganadores > 1 && (
+                {winner.total_ganadores > 1 && winner.modalidad !== 'poceada' && (
                     <div className="mb-4 bg-yellow-400/20 border border-yellow-400/40 rounded-full px-6 py-2 animate-pulse">
                         <span className="text-yellow-300 font-bold" style={{ fontSize: 'clamp(0.75rem, 1.8vmin, 1.5rem)' }}>
-                            ⚠️ {winner.total_ganadores} personas comparten este cartón
+                            ⚠️ {winner.total_ganadores} personas comparten este {textos.palabra}
                         </span>
                     </div>
                 )}

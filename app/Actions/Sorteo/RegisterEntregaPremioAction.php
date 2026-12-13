@@ -56,8 +56,8 @@ class RegisterEntregaPremioAction
                 return EntregaPremio::create([
                     'ganador_id' => $ganador->id,
                     'fecha_entrega' => now(),
-                    'dni_receptor' => $data['dni_receptor'] ?? $ganador->inscripto->dni,
-                    'nombre_receptor' => $data['nombre_receptor'] ?? $ganador->inscripto->full_name,
+                    'dni_receptor' => $data['dni_receptor'] ?? $ganador->inscripto?->dni,
+                    'nombre_receptor' => $data['nombre_receptor'] ?? $ganador->inscripto?->full_name,
                     'observaciones' => $data['observaciones'] ?? null,
                     'foto_evidencia_path' => $fotoPath,
                 ]);

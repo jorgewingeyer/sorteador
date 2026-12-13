@@ -1,11 +1,13 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Actions\Poceada\ArmarListaPoceada;
 use App\Enums\InstanciaStatus;
 use App\Models\EntregaPremio;
 use App\Models\Ganador;
 use App\Models\ParticipanteSorteo;
 use App\Models\User;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
@@ -67,4 +69,32 @@ it('resets every sorteo only when asked explicitly', function () {
     $this->postJson(route('sorteo.resetear'), ['sorteo_id' => null])->assertOk();
 
     expect(Ganador::count())->toBe(0);
+});
+
+it('reopens a Poceada daily and rebuilds its list from the confirmed tickets', function () {
+    $sorteo = sorteoPoceada();
+    $carga = cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001', '000000000000000002', '000000000000000003']]);
+    $carga->update(['resumen' => ['por_fecha' => ['2026-12-21' => 3]], 'sha256' => hash('sha256', 'carga')]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    ArmarListaPoceada::execute($diaria->id);
+    sortear($diaria);
+    expect($diaria->refresh()->estado)->toBe(InstanciaStatus::Finalizada);
+
+    $this->postJson(route('sorteo.resetear'), ['sorteo_id' => $sorteo->id])->assertOk();
+
+    expect(Ganador::where('instancia_sorteo_id', $diaria->id)->count())->toBe(0)
+        ->and($diaria->refresh()->estado)->toBe(InstanciaStatus::Pendiente)
+        ->and($diaria->lista_armada_en)->not->toBeNull()
+        ->and(ParticipanteSorteo::where('instancia_sorteo_id', $diaria->id)->count())->toBe(3);
+});
+
+it('clears the list error of the Poceada instances it reopens', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $diaria->update(['lista_error' => 'No se pudo preparar la lista.']);
+
+    $this->postJson(route('sorteo.resetear'), ['sorteo_id' => $sorteo->id])->assertOk();
+
+    expect($diaria->refresh()->lista_error)->toBeNull();
 });

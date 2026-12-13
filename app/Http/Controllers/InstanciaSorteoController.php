@@ -7,8 +7,8 @@ use App\Actions\Instancia\AvanceDePremios;
 use App\Actions\Instancia\RemovePremioFromInstancia;
 use App\Actions\Instancia\SiguientePaso;
 use App\Actions\Instancia\UpdateInstancia;
-use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Premios\GetAllPremios;
+use App\Actions\Sorteo\ReglasDeModalidad;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Http\Requests\Instancia\AddPremioRequest;
 use App\Http\Requests\Instancia\RemovePremioRequest;
@@ -30,6 +30,7 @@ class InstanciaSorteoController extends Controller
             'ganadores' => fn ($query) => $query->orderByDesc('id'),
             'ganadores.premioInstancia.premio',
             'ganadores.inscripto',
+            'ganadores.ticketPoceada',
             'ganadores.entregaPremio',
         ]);
 
@@ -89,6 +90,8 @@ class InstanciaSorteoController extends Controller
             'sorteo_id' => $sorteo->id,
             'nombre' => $validated['nombre'],
             'fecha_ejecucion' => $validated['fecha_ejecucion'],
+            'tipo' => $validated['tipo'] ?? null,
+            'fecha_venta' => $validated['fecha_venta'] ?? null,
         ]);
 
         return redirect()->back()->with('status', 'Instancia creada correctamente.');
@@ -104,7 +107,7 @@ class InstanciaSorteoController extends Controller
     public function clean(InstanciaSorteo $instancia): RedirectResponse
     {
         try {
-            $result = CleanParticipantesAction::execute($instancia->id);
+            $result = ReglasDeModalidad::armarLista($instancia);
 
             return redirect()->back()->with('status', $result['message']);
         } catch (\Exception $e) {

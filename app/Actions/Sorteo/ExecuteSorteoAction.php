@@ -2,11 +2,9 @@
 
 namespace App\Actions\Sorteo;
 
-use App\Actions\Participantes\EnsureLatestImportCompleted;
 use App\Contracts\RandomizerContract;
 use App\Enums\InstanciaStatus;
 use App\Models\Ganador;
-use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
 use App\Models\ParticipanteSorteo;
 use App\Models\PremioInstancia;
@@ -64,7 +62,7 @@ class ExecuteSorteoAction
             throw new Exception("La instancia está programada para el {$instancia->fecha_ejecucion->format('d/m/Y')}. No se puede sortear antes de ese día.");
         }
 
-        $importLogId = EnsureLatestImportCompleted::execute($instancia->sorteo_id)?->id;
+        $origen = ReglasDeModalidad::verificarOrigen($instancia, $sorteo);
 
         $this->descartarGanadores($instancia, $sorteo);
 
@@ -74,9 +72,7 @@ class ExecuteSorteoAction
             throw new Exception('No hay participantes habilitados para este sorteo. Ejecute la limpieza primero.');
         }
 
-        if ($instancia->import_log_id !== $importLogId) {
-            throw new Exception('La lista de participantes se armó con un padrón anterior. Vuelva a limpiar y cargar participantes.');
-        }
+        ReglasDeModalidad::verificarVigencia($instancia, $sorteo, $origen);
 
         // 2. Determinar qué premio se sortea (siguiente disponible según cantidad)
         $premiosConfigurados = PremioInstancia::where('instancia_sorteo_id', $instanciaSorteoId)
@@ -118,29 +114,8 @@ class ExecuteSorteoAction
 
         $cartonGanador = $ganadorSorteo->carton_number;
 
-        // 4. Registrar Ganadores (todos los titulares de ese cartón en el padrón vigente)
-        $inscriptosGanadores = Inscripto::where('sorteo_id', $instancia->sorteo_id)
-            ->where('carton_number', $cartonGanador)
-            ->where('import_log_id', $importLogId)
-            ->get();
-
-        if ($inscriptosGanadores->isEmpty()) {
-            Log::error("Sorteo Error: El cartón {$cartonGanador} salió sorteado pero no se encontró en la tabla de inscriptos (Sorteo ID: {$instancia->sorteo_id}).");
-            throw new Exception("Inconsistencia: El cartón ganador ({$cartonGanador}) no tiene datos de inscripto asociados.");
-        }
-
-        $ganadoresRegistrados = [];
-
-        foreach ($inscriptosGanadores as $inscripto) {
-            $ganadoresRegistrados[] = Ganador::create([
-                'instancia_sorteo_id' => $instanciaSorteoId,
-                'carton_number' => $cartonGanador,
-                'premio_instancia_id' => $premioInstancia->id,
-                'winning_position' => $siguientePosicion,
-                'inscripto_id' => $inscripto->id,
-                'user_id' => Auth::id(),
-            ]);
-        }
+        // 4. Registrar Ganadores (según la modalidad del sorteo)
+        $ganadoresRegistrados = ReglasDeModalidad::registrarGanadores($instancia, $cartonGanador, $premioInstancia, $origen);
 
         // 5. Eliminar al ganador de la tabla de participantes_sorteo para que no vuelva a ganar en esta misma instancia
         // (Si hay más premios en la misma fecha)
@@ -176,7 +151,7 @@ class ExecuteSorteoAction
                 'total_ganadores_registrados' => count($ganadoresRegistrados),
                 'random_index_selected' => $randomIndex,
                 'ganadores_ids' => collect($ganadoresRegistrados)->pluck('id')->toArray(),
-                'import_log_id' => $importLogId,
+                ...ReglasDeModalidad::auditoria($instancia, $sorteo, $origen),
                 'pool_sha256' => $poolHash,
             ],
         ]);
@@ -206,7 +181,7 @@ class ExecuteSorteoAction
     private function descartarGanadores(InstanciaSorteo $instancia, Sorteo $sorteo): void
     {
         $descartados = ParticipanteSorteo::where('instancia_sorteo_id', $instancia->id)
-            ->whereIn('carton_number', $sorteo->ganadores()->pluck('carton_number'))
+            ->whereIn('carton_number', ReglasDeModalidad::cartonesExcluidos($instancia, $sorteo))
             ->delete();
 
         if ($descartados > 0) {

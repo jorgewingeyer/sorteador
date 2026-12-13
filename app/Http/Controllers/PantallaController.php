@@ -18,7 +18,7 @@ class PantallaController extends Controller
         ['sorteo' => $sorteo, 'instancia' => $instancia] = SorteoEnPantalla::execute();
 
         return response()->json([
-            'sorteo' => $sorteo?->only(['id', 'nombre']),
+            'sorteo' => $sorteo ? [...$sorteo->only(['id', 'nombre']), 'modalidad' => $sorteo->modalidad->value] : null,
             'instancia' => $instancia?->only(['id', 'nombre']),
             'en_vivo' => $sorteo ? SorteoEnVivo::estado($sorteo->id) : null,
             'pantalla' => [

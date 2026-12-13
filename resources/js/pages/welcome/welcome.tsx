@@ -10,6 +10,7 @@ import { cargarEscena, moduloDeEscena, normalizarDiseno, type DisenoId } from '.
 import { webgl2Disponible } from './disenos/rendimiento';
 import { useEscena } from './disenos/useEscena';
 import { useSonidoDesbloqueado } from './disenos/useSonidoDesbloqueado';
+import type { Modalidad } from './utils/textos-modalidad';
 import './welcome.css';
 
 interface WelcomeProps {
@@ -19,6 +20,8 @@ interface WelcomeProps {
     /** Diseño de la pantalla al abrirla. Después lo actualiza cada consulta al servidor. */
     diseno?: string | null;
     sonido?: boolean;
+    /** Modalidad al abrir la página. Después la actualiza cada consulta al servidor. */
+    modalidad?: Modalidad;
     /** Cifras del cartón más largo del sorteo activo. */
     cifras?: number;
 }
@@ -31,7 +34,7 @@ interface Vigente {
     escena: Presentador | null;
 }
 
-export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNombre, diseno, sonido = true, cifras = 5 }: WelcomeProps) {
+export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNombre, diseno, sonido = true, modalidad, cifras = 5 }: WelcomeProps) {
     const { auth } = usePage<SharedData>().props;
     const [disenoActivo, setDisenoActivo] = useState<DisenoId>(() => normalizarDiseno(diseno));
     const vigente = useRef<Vigente>({ disenoActivo, disenoRecibido: disenoActivo, fase: 'inicio', escena: null });
@@ -50,7 +53,7 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
         cancelar: () => vigente.current.escena?.cancelar(),
     }));
 
-    const { isDrawing, isLocked, winner, showConfetti, countdown, fase, pantallaRecibida, handleDraw, resetRaffle } = useRaffle({
+    const { isDrawing, isLocked, winner, showConfetti, countdown, fase, pantallaRecibida, modalidadRecibida, handleDraw, resetRaffle } = useRaffle({
         instanciaSorteoId,
         sorteoNombre,
         instanciaNombre,
@@ -98,6 +101,7 @@ export default function Welcome({ instanciaSorteoId, sorteoNombre, instanciaNomb
                 modulo={escena.modulo}
                 raizRef={escena.raizRef}
                 sorteoNombre={sorteoNombre}
+                modalidad={modalidadRecibida ?? modalidad}
                 instanciaNombre={instanciaNombre}
                 countdown={countdown}
                 winner={winner}

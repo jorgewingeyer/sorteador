@@ -15,7 +15,7 @@ export interface LiveDraw {
 }
 
 export interface ScreenState {
-    sorteo: { id: number; nombre: string } | null;
+    sorteo: { id: number; nombre: string; modalidad?: 'padron' | 'poceada' } | null;
     instancia: { id: number; nombre: string } | null;
     en_vivo: LiveDraw | null;
     /** Diseño de la pantalla y si tiene sonido: se aplican sin recargar la página. */

@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { GanadorDeInstancia } from '@/types/sorteo';
+import { agruparCifras } from '../../welcome/disenos/numeros';
+import { fechaDeVenta } from '../utils/ticket-poceada';
 
 interface GanadoresListProps {
     ganadores: GanadorDeInstancia[];
@@ -45,11 +47,27 @@ export default function GanadoresList({ ganadores, onEntregar, onVerEntrega }: G
                             key={ganador.id}
                             className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-t py-4 lg:grid-cols-[8rem_1.2fr_1fr_9rem_7rem]"
                         >
-                            <span className="text-2xl font-bold tabular-nums">{ganador.carton_number}</span>
-                            <div className="order-3 col-span-2 min-w-0 lg:order-none lg:col-span-1">
-                                <div className="font-semibold break-words">{ganador.inscripto?.full_name || 'Desconocido'}</div>
-                                {ganador.inscripto?.dni && <div className="text-sm text-muted-foreground">DNI {ganador.inscripto.dni}</div>}
-                            </div>
+                            {ganador.ticket_poceada ? (
+                                <>
+                                    <span className="text-lg font-bold tabular-nums break-words">
+                                        Ticket {agruparCifras(ganador.carton_number).join(' ')}
+                                    </span>
+                                    <div className="order-3 col-span-2 min-w-0 lg:order-none lg:col-span-1">
+                                        <div className="font-semibold break-words">{ganador.ticket_poceada.punto_venta}</div>
+                                        <div className="text-sm text-muted-foreground">
+                                            Vendido el {fechaDeVenta(ganador.ticket_poceada.vendido_en)}
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="text-2xl font-bold tabular-nums">{ganador.carton_number}</span>
+                                    <div className="order-3 col-span-2 min-w-0 lg:order-none lg:col-span-1">
+                                        <div className="font-semibold break-words">{ganador.inscripto?.full_name || 'Desconocido'}</div>
+                                        {ganador.inscripto?.dni && <div className="text-sm text-muted-foreground">DNI {ganador.inscripto.dni}</div>}
+                                    </div>
+                                </>
+                            )}
                             <span className="order-4 col-span-2 text-sm break-words lg:order-none lg:col-span-1">
                                 {ganador.winning_position ? `${ganador.winning_position}.º ` : ''}
                                 {ganador.premio_instancia?.premio?.nombre || 'Premio'}

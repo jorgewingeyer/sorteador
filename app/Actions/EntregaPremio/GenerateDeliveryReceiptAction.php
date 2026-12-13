@@ -13,22 +13,24 @@ class GenerateDeliveryReceiptAction
     public static function execute(EntregaPremio $entrega): Response
     {
         $entrega->load([
-            'ganador.inscripto.sorteo',
+            'ganador.inscripto',
+            'ganador.ticketPoceada',
             'ganador.instanciaSorteo.sorteo',
             'ganador.premioInstancia.premio',
-            'ganador.user',
         ]);
 
         /** @var Ganador $ganador */
         $ganador = $entrega->ganador;
 
-        $winnerName = $ganador->inscripto ? $ganador->inscripto->full_name : ($ganador->user ? $ganador->user->name : 'N/A');
-        $winnerDni = $ganador->inscripto ? $ganador->inscripto->dni : 'N/A';
-        $winnerPhone = $ganador->inscripto ? $ganador->inscripto->phone : 'N/A';
+        $inscripto = $ganador->inscripto;
+        $ticket = $ganador->ticketPoceada;
 
-        // Get Sorteo from Inscripto or InstanciaSorteo
+        $winnerName = $inscripto ? $inscripto->full_name : ($ticket ? 'Portador del ticket' : 'N/A');
+        $winnerDni = $inscripto ? $inscripto->dni : 'N/A';
+        $winnerPhone = $inscripto ? $inscripto->phone : 'N/A';
+
         /** @var Sorteo $sorteo */
-        $sorteo = $ganador->inscripto ? $ganador->inscripto->sorteo : $ganador->instanciaSorteo->sorteo;
+        $sorteo = $ganador->instanciaSorteo->sorteo;
 
         $data = [
             'entrega' => $entrega,
@@ -39,6 +41,8 @@ class GenerateDeliveryReceiptAction
             'premio' => $ganador->premioInstancia->premio,
             'instancia' => $ganador->instanciaSorteo,
             'sorteo' => $sorteo,
+            'numeroGanador' => $ganador->carton_number,
+            'ticket' => $ticket,
             'logoPath' => public_path('logo-comprobante.png'),
         ];
 

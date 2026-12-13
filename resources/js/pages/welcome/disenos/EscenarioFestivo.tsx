@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils';
 import type { RefObject } from 'react';
 import { Header } from '../components';
 import type { WinnerResult } from '../types';
+import { textosDelGanador } from '../utils/textos-modalidad';
 import type { Tema } from './catalogo';
 import './escenario-festivo.css';
 
@@ -102,8 +103,14 @@ export function EscenarioFestivo({
             {winner && (
                 <div className="win" aria-live="polite">
                     <div className="win-label">
-                        ¡Cartón ganador!
-                        <span className="sr-only"> {winner.carton_number}</span>
+                        {textosDelGanador(winner.modalidad).titulo}
+                        <span className="sr-only">
+                            {' '}
+                            {winner.carton_number}
+                            {winner.punto_venta
+                                ? `, ${winner.punto_venta}`
+                                : ''}
+                        </span>
                     </div>
                     <div className="win-prize">
                         <span>
@@ -113,6 +120,9 @@ export function EscenarioFestivo({
                     </div>
                     <div className="win-date">
                         <span>
+                            {winner.punto_venta
+                                ? `${winner.punto_venta} · `
+                                : ''}
                             {new Date(winner.timestamp).toLocaleDateString(
                                 'es-AR',
                                 {
@@ -123,14 +133,16 @@ export function EscenarioFestivo({
                             )}
                         </span>
                     </div>
-                    {winner.total_ganadores > 1 && (
-                        <div className="win-shared">
-                            <span>
-                                {winner.total_ganadores} personas comparten este
-                                cartón
-                            </span>
-                        </div>
-                    )}
+                    {winner.total_ganadores > 1 &&
+                        winner.modalidad !== 'poceada' && (
+                            <div className="win-shared">
+                                <span>
+                                    {winner.total_ganadores} personas comparten
+                                    este{' '}
+                                    {textosDelGanador(winner.modalidad).palabra}
+                                </span>
+                            </div>
+                        )}
                 </div>
             )}
 

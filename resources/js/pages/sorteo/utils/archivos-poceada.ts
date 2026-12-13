@@ -1,0 +1,315 @@
+import type {
+    ArchivoPoceada,
+    FechaDeArchivoPoceada,
+    InstanciaDelSorteo,
+} from '@/types/sorteo';
+import type { Tono } from './pasos';
+
+const numero = (valor: number) => valor.toLocaleString('es-AR');
+
+/** Caja de aviso en ámbar, para lo que hay que revisar antes de confirmar. */
+export const CAJA_AVISO =
+    'rounded-lg border border-amber-600/50 bg-amber-50 px-4 py-3 text-sm dark:bg-amber-950/30';
+
+/** "1 ticket", "1.234 tickets". */
+export function contar(cantidad: number, uno: string, varios: string): string {
+    return `${numero(cantidad)} ${cantidad === 1 ? uno : varios}`;
+}
+
+/** Estado de una carga en palabras, con el avance mientras se procesa. */
+export function estadoDeArchivo(
+    archivo: Pick<ArchivoPoceada, 'status' | 'procesadas' | 'total_rows'>,
+): { texto: string; tono: Tono } {
+    switch (archivo.status) {
+        case 'procesando':
+            return {
+                texto: `Procesando ${numero(archivo.procesadas)} de ${numero(archivo.total_rows)}`,
+                tono: 'espera',
+            };
+        case 'por_confirmar':
+            return { texto: 'Por confirmar', tono: 'falta' };
+        case 'completada':
+            return { texto: 'Confirmado', tono: 'listo' };
+        case 'descartada':
+            return { texto: 'Descartado', tono: 'neutro' };
+        case 'fallida':
+            return { texto: 'Falló', tono: 'falta' };
+    }
+}
+
+/** Los primeros 12 caracteres del SHA-256: alcanzan para reconocer el archivo. */
+export function shaAbreviado(sha256: string | null): string {
+    return sha256 ? sha256.slice(0, 12) : '—';
+}
+
+/** `Y-m-d` como d/m/Y, sin pasar por la zona horaria. */
+export function fechaDeVentaTexto(fecha: string): string {
+    const [anio, mes, dia] = fecha.split('-');
+
+    return `${dia}/${mes}/${anio}`;
+}
+
+/** Sin una diaria pendiente para su fecha, los tickets juegan solo en la final. */
+export function juegaSoloEnLaFinal(fecha: FechaDeArchivoPoceada): boolean {
+    return fecha.aviso !== 'diaria_pendiente';
+}
+
+/**
+ * Qué pasa con los tickets de una fecha de venta. Mientras el archivo espera confirmación, el aviso
+ * habla de lo que pasa si se confirma.
+ */
+export function avisoDeFecha(
+    fecha: FechaDeArchivoPoceada,
+    porConfirmar: boolean,
+): string {
+    switch (fecha.aviso) {
+        case 'diaria_pendiente':
+            return `Juega en ${fecha.instancia ?? 'su diaria'}`;
+        case 'sin_diaria':
+            return porConfirmar
+                ? 'No hay diaria pendiente para este día: si confirmas, estos tickets juegan solo en la final'
+                : 'No hay diaria para este día: juegan solo en la final';
+        case 'diaria_sorteada':
+            return porConfirmar
+                ? 'La diaria de este día ya se sorteó: si confirmas, estos tickets juegan solo en la final'
+                : `${fecha.instancia ?? 'La diaria de este día'} ya se sorteó`;
+    }
+}
+
+/** Cuántos tickets del archivo juegan solo en la final. */
+export function ticketsSoloEnLaFinal(fechas: FechaDeArchivoPoceada[]): number {
+    return fechas
+        .filter(juegaSoloEnLaFinal)
+        .reduce((total, fecha) => total + fecha.tickets, 0);
+}
+
+/** Dónde juegan los tickets de una fecha si se confirma el archivo, para el diálogo de confirmación. */
+export function dondeJuega(fecha: FechaDeArchivoPoceada): string {
+    return juegaSoloEnLaFinal(fecha)
+        ? 'Solo en la final'
+        : `En ${fecha.instancia ?? 'su diaria'} y en la final`;
+}
+
+export interface Contador {
+    etiqueta: string;
+    valor: number;
+    /** Hay algo que revisar. */
+    destacado: boolean;
+}
+
+/**
+ * Contadores de una carga. Los repetidos van aparte de las líneas con error: el servidor los cuenta
+ * por separado.
+ */
+export function contadoresDeArchivo(
+    archivo: Pick<ArchivoPoceada, 'total_rows' | 'resumen'>,
+): Contador[] {
+    const { resumen } = archivo;
+    const errores = resumen.errores ?? 0;
+    const repetidos = resumen.repetidos ?? 0;
+
+    return [
+        {
+            etiqueta: 'Líneas leídas',
+            valor: archivo.total_rows,
+            destacado: false,
+        },
+        {
+            etiqueta: 'Tickets aceptados',
+            valor: resumen.tickets ?? 0,
+            destacado: false,
+        },
+        {
+            etiqueta: 'Reimpresos aceptados',
+            valor: resumen.reimpresos ?? 0,
+            destacado: false,
+        },
+        {
+            etiqueta: 'Anulados descartados',
+            valor: resumen.anulados ?? 0,
+            destacado: false,
+        },
+        {
+            etiqueta: 'Líneas vacías',
+            valor: resumen.vacias ?? 0,
+            destacado: false,
+        },
+        {
+            etiqueta: 'Líneas con error',
+            valor: errores,
+            destacado: errores > 0,
+        },
+        {
+            etiqueta: 'Tickets repetidos',
+            valor: repetidos,
+            destacado: repetidos > 0,
+        },
+    ];
+}
+
+const MOTIVOS_DE_ERROR: Record<string, string> = {
+    incompleta: 'Línea incompleta',
+    longitud: 'Línea más larga que el registro',
+    fin_de_linea: 'Retorno de carro (\\r) dentro de la línea',
+    estado: 'Estado desconocido',
+    no_numerico: 'Campo con caracteres que no son dígitos',
+    fecha: 'Fecha de venta inválida',
+    hora: 'Hora de venta inválida',
+};
+
+/** Las líneas con error por motivo. Los repetidos no entran: tienen su propio contador. */
+export function erroresPorMotivo(
+    resumen: ArchivoPoceada['resumen'],
+): { motivo: string; cantidad: number }[] {
+    return Object.entries(resumen.errores_por_motivo ?? {})
+        .filter(([codigo]) => codigo !== 'repetido')
+        .map(([codigo, cantidad]) => ({
+            motivo: MOTIVOS_DE_ERROR[codigo] ?? codigo,
+            cantidad,
+        }));
+}
+
+/** Aclara cuántos detalles se guardaron cuando hay más líneas con problemas que detalles. */
+export function avisoDeDetallesRecortados(
+    archivo: Pick<ArchivoPoceada, 'errores' | 'resumen'>,
+): string | null {
+    const total =
+        (archivo.resumen.errores ?? 0) + (archivo.resumen.repetidos ?? 0);
+    const mostrados = lineasConProblemas(archivo).length;
+
+    return mostrados < total
+        ? `Se muestran las primeras ${numero(mostrados)} de ${numero(total)} líneas con problemas.`
+        : null;
+}
+
+const esElFallo = (detalle: ArchivoPoceada['errores'][number]) =>
+    detalle.type === 'exception' || detalle.line === 0;
+
+/** Los detalles de las líneas que no se pudieron cargar, sin el motivo de un fallo. */
+export function lineasConProblemas(
+    archivo: Pick<ArchivoPoceada, 'errores'>,
+): ArchivoPoceada['errores'] {
+    return archivo.errores.filter((detalle) => !esElFallo(detalle));
+}
+
+/** Por qué falló el procesamiento de la carga, o null si no falló. */
+export function motivoDelFallo(
+    archivo: Pick<ArchivoPoceada, 'status' | 'errores'>,
+): string | null {
+    if (archivo.status !== 'fallida') {
+        return null;
+    }
+
+    return archivo.errores.findLast(esElFallo)?.error ?? null;
+}
+
+/**
+ * Las instancias a las que les faltan tickets que ya deberían estar: la final y las diarias cuyo día
+ * de venta es hoy (`Y-m-d`) o anterior. Una diaria de un día que todavía no llegó no puede tenerlos.
+ */
+export function sinTicketsHastaHoy(
+    instancias: InstanciaDelSorteo[],
+    hoy: string,
+): InstanciaDelSorteo[] {
+    return instancias.filter(
+        (instancia) =>
+            instancia.paso === 'sin_tickets' &&
+            !(
+                instancia.tipo === 'diaria' &&
+                instancia.fecha_venta !== null &&
+                instancia.fecha_venta > hoy
+            ),
+    );
+}
+
+/** Mientras uno está en proceso o por confirmar no se puede subir otro. */
+export function hayArchivoSinTerminar(archivos: ArchivoPoceada[]): boolean {
+    return archivos.some(
+        (archivo) =>
+            archivo.status === 'procesando' ||
+            archivo.status === 'por_confirmar',
+    );
+}
+
+/**
+ * Si el panel tiene que seguir consultando al servidor: mientras se procesa un archivo o mientras una
+ * lista se va a armar sola. Con un archivo por confirmar no se arma ninguna, la final no se arma
+ * mientras queden diarias pendientes y una lista cuyo armado falló espera el botón "Preparar lista".
+ */
+export function hayQueRefrescar(
+    archivos: ArchivoPoceada[],
+    pendientes: InstanciaDelSorteo[],
+): boolean {
+    if (archivos.some((archivo) => archivo.status === 'procesando')) {
+        return true;
+    }
+
+    if (archivos.some((archivo) => archivo.status === 'por_confirmar')) {
+        return false;
+    }
+
+    const quedanDiarias = pendientes.some(
+        (instancia) => instancia.tipo === 'diaria',
+    );
+
+    return pendientes.some(
+        (instancia) =>
+            !instancia.lista_al_dia &&
+            !instancia.lista_error &&
+            !(instancia.tipo === 'final' && quedanDiarias),
+    );
+}
+
+/** "100 MB", o en KB si el límite de PHP es menor que 1 MB. */
+export function tamanoMaximo(maxUploadKb: number): string {
+    return maxUploadKb >= 1024
+        ? `${Math.floor(maxUploadKb / 1024)} MB`
+        : `${maxUploadKb} KB`;
+}
+
+/** Revisa el archivo antes de subirlo: de texto y dentro del tamaño máximo. */
+export function problemaDelArchivo(
+    archivo: Pick<File, 'name' | 'type' | 'size'>,
+    maxUploadKb: number,
+): string | null {
+    const esTexto =
+        archivo.name.toLowerCase().endsWith('.txt') ||
+        archivo.type === 'text/plain';
+
+    if (!esTexto) {
+        return 'El archivo debe ser de texto (.txt).';
+    }
+
+    if (archivo.size > maxUploadKb * 1024) {
+        return `El archivo no debe superar los ${tamanoMaximo(maxUploadKb)}.`;
+    }
+
+    return null;
+}
+
+/** Qué pasa con los tickets al descartar la carga, según su estado. */
+export function consecuenciaDeDescartar(
+    archivo: Pick<ArchivoPoceada, 'status' | 'resumen'>,
+): string {
+    const tickets = `Se borran sus tickets (${numero(archivo.resumen.tickets ?? 0)})`;
+
+    switch (archivo.status) {
+        case 'procesando':
+            return 'Se detiene el procesamiento y se borran los tickets ya leídos.';
+        case 'por_confirmar':
+            return `${tickets}: no van a participar.`;
+        case 'completada':
+            return `${tickets}: dejan de participar y las listas de las instancias afectadas se vuelven a armar.`;
+        default:
+            return 'Sus tickets ya se borraron: solo queda registrado como descartado.';
+    }
+}
+
+/** "33 KB" por debajo de 1 MB; con 1 MB o más, "1,5 MB". */
+export function tamanoLegible(bytes: number): string {
+    if (bytes < 1024 * 1024) {
+        return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('es-AR')} KB`;
+    }
+
+    return `${(bytes / 1024 / 1024).toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB`;
+}

@@ -100,7 +100,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
     const descripcion = [
         sorteo.nombre,
         instancia.fecha_ejecucion_input && formatFechaHora(instancia.fecha_ejecucion_input),
-        `${participantsCount.toLocaleString('es-AR')} ${participantsCount === 1 ? 'cartón' : 'cartones'} en juego`,
+        `${participantsCount.toLocaleString('es-AR')} ${sorteo.modalidad === 'poceada' ? (participantsCount === 1 ? 'ticket' : 'tickets') : participantsCount === 1 ? 'cartón' : 'cartones'} en juego`,
     ].filter(Boolean).join(' · ');
 
     return (
@@ -129,7 +129,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                         isFinalizada={isFinalizada}
                         isLocked={isLocked}
                         disabled={loading || isLocked || participantsCount === 0}
-                        motivo={motivoDeEspera(paso, instancia.fecha_ejecucion_input)}
+                        motivo={motivoDeEspera(paso, instancia, sorteo.modalidad)}
                         onExecute={handleExecute}
                     />
                     <GanadoresList ganadores={ganadores} onEntregar={handleEntregar} onVerEntrega={handleVerEntrega} />
@@ -142,10 +142,11 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                 </div>
 
                 <InstanciaFormDialog
-                    key={`${instancia.nombre}-${instancia.fecha_ejecucion_input}`}
+                    key={`${instancia.nombre}-${instancia.fecha_ejecucion_input}-${instancia.tipo}-${instancia.fecha_venta}`}
                     open={showEditModal}
                     onOpenChange={setShowEditModal}
                     sorteoId={sorteo.id}
+                    modalidad={sorteo.modalidad}
                     instancia={instancia}
                 />
 
@@ -162,7 +163,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                     open={showVerEntregaModal}
                     onOpenChange={setShowVerEntregaModal}
                     entrega={selectedGanador?.entrega_premio || null}
-                    ganadorNombre={selectedGanador?.inscripto?.full_name || 'Ganador'}
+                    ganadorNombre={selectedGanador?.ticket_poceada ? 'Portador del ticket' : selectedGanador?.inscripto?.full_name || 'Ganador'}
                 />
             </PageWrapper>
         </AppLayout>

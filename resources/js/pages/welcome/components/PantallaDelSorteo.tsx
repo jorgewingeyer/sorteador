@@ -3,6 +3,7 @@ import type { ModuloDeEscena } from '../disenos/catalogo';
 import { temaDe } from '../disenos/catalogo';
 import { EscenarioFestivo } from '../disenos/EscenarioFestivo';
 import type { WinnerResult } from '../types';
+import type { Modalidad } from '../utils/textos-modalidad';
 import { Confetti } from './Confetti';
 import { CountdownOverlay } from './CountdownOverlay';
 import { DrawButton } from './DrawButton';
@@ -17,6 +18,7 @@ interface PantallaDelSorteoProps {
     modulo: ModuloDeEscena | null;
     raizRef: RefObject<HTMLDivElement | null>;
     sorteoNombre?: string | null;
+    modalidad?: Modalidad;
     instanciaNombre?: string | null;
     countdown: number | null;
     winner: WinnerResult | null;
@@ -34,6 +36,7 @@ export function PantallaDelSorteo({
     modulo,
     raizRef,
     sorteoNombre,
+    modalidad,
     instanciaNombre,
     countdown,
     winner,
@@ -90,7 +93,7 @@ export function PantallaDelSorteo({
                             isAuthenticated={isAuthenticated}
                         />
                     )}
-                    {!isDrawing && <InfoCard />}
+                    {!isDrawing && <InfoCard modalidad={modalidad} />}
                 </main>
             )}
 

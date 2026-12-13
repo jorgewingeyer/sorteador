@@ -3,6 +3,8 @@
 namespace App\Actions\Instancia;
 
 use App\Actions\Action;
+use App\Actions\Poceada\ArmarListaPoceada;
+use App\Actions\Poceada\ConfirmarImportacionPoceada;
 use App\Enums\TipoInstancia;
 use App\Jobs\PrepararListasDeSorteo;
 use App\Models\InstanciaSorteo;
@@ -17,7 +19,11 @@ abstract class UpdateInstancia extends Action
 {
     /**
      * Corrige el nombre y la fecha de una instancia que no finalizó y, en un sorteo Poceada,
-     * su tipo y su fecha de venta. Si estos cambian, la lista armada queda desactualizada y se vuelve a armar.
+     * su tipo y su fecha de venta. Si estos cambian, la lista armada queda desactualizada y se vuelve a armar,
+     * y también la de la final: cambian las fechas de venta que participan de la promoción.
+     *
+     * En Poceada bloquea primero las instancias pendientes y después el sorteo (orden común: instancias,
+     * sorteo, carga), porque puede tener que desactualizar la lista de la final.
      *
      * @param  array{nombre: string, fecha_ejecucion: string, tipo?: string|null, fecha_venta?: string|null}  $data
      *
@@ -28,6 +34,10 @@ abstract class UpdateInstancia extends Action
         $listaDesactualizada = false;
 
         DB::transaction(function () use ($instancia, $data, &$listaDesactualizada): void {
+            if (Sorteo::query()->findOrFail($instancia->sorteo_id)->esPoceada()) {
+                ConfirmarImportacionPoceada::bloquearInstanciasPendientes($instancia->sorteo_id);
+            }
+
             EnsureInstanciaEditable::execute($instancia);
 
             $sorteo = Sorteo::query()->lockForUpdate()->findOrFail($instancia->sorteo_id);
@@ -62,6 +72,10 @@ abstract class UpdateInstancia extends Action
 
             $instancia->update($cambios);
 
+            if ($listaDesactualizada) {
+                ArmarListaPoceada::invalidarListaDeLaFinal($sorteo->id);
+            }
+
             // La fecha habilita el sorteo: queda registro de quién la cambió.
             Log::info("Instancia {$instancia->id} modificada", [
                 'user_id' => Auth::id(),
@@ -71,6 +85,7 @@ abstract class UpdateInstancia extends Action
 
             if ($listaDesactualizada) {
                 PrepararListasDeSorteo::dispatch($sorteo->id, $instancia->id)->afterCommit();
+                ConfirmarImportacionPoceada::despacharArmadoDeListas($sorteo->id);
             }
         });
     }

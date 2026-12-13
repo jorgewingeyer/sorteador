@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
     avisoDeDetallesRecortados,
     avisoDeFecha,
+    avisoDeTicketsQueNoParticipan,
     consecuenciaDeDescartar,
     contadoresDeArchivo,
     dondeJuega,
@@ -17,11 +18,13 @@ import {
     hayQueRefrescar,
     lineasConProblemas,
     motivoDelFallo,
+    noParticipa,
     problemaDelArchivo,
     shaAbreviado,
     sinTicketsHastaHoy,
     tamanoLegible,
     tamanoMaximo,
+    ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
 } from './archivos-poceada';
 
@@ -212,12 +215,12 @@ describe('datos de una carga', () => {
 });
 
 describe('fechas de venta', () => {
-    it('warns, before confirming, which tickets play only in the final', () => {
+    it('warns, before confirming, which tickets play only in the final or in nothing', () => {
         expect(avisoDeFecha(fecha({}), true)).toBe('Juega en Diaria 21/12');
         expect(
             avisoDeFecha(fecha({ aviso: 'sin_diaria', instancia: null }), true),
         ).toBe(
-            'No hay diaria pendiente para este día: si confirmas, estos tickets juegan solo en la final',
+            'No hay diaria para este día: si confirmas, estos tickets no participan en ningún sorteo',
         );
         expect(avisoDeFecha(fecha({ aviso: 'diaria_sorteada' }), true)).toBe(
             'La diaria de este día ya se sorteó: si confirmas, estos tickets juegan solo en la final',
@@ -225,12 +228,13 @@ describe('fechas de venta', () => {
     });
 
     it('describes the dates of a confirmed file without asking to confirm', () => {
+        expect(avisoDeFecha(fecha({}), false)).toBe('Juega en Diaria 21/12');
         expect(
             avisoDeFecha(
                 fecha({ aviso: 'sin_diaria', instancia: null }),
                 false,
             ),
-        ).toBe('No hay diaria para este día: juegan solo en la final');
+        ).toBe('No hay diaria para este día: no participan en ningún sorteo');
         expect(avisoDeFecha(fecha({ aviso: 'diaria_sorteada' }), false)).toBe(
             'Diaria 21/12 ya se sorteó',
         );
@@ -240,24 +244,46 @@ describe('fechas de venta', () => {
         expect(dondeJuega(fecha({}))).toBe('En Diaria 21/12 y en la final');
         expect(
             dondeJuega(fecha({ aviso: 'sin_diaria', instancia: null })),
-        ).toBe('Solo en la final');
+        ).toBe('En ningún sorteo');
         expect(dondeJuega(fecha({ aviso: 'diaria_sorteada' }))).toBe(
             'Solo en la final',
         );
     });
 
-    it('adds up the tickets that play only in the final', () => {
-        expect(
-            ticketsSoloEnLaFinal([
-                fecha({ tickets: 100 }),
-                fecha({ fecha: '2026-12-25', tickets: 7, aviso: 'sin_diaria' }),
-                fecha({
-                    fecha: '2026-12-20',
-                    tickets: 3,
-                    aviso: 'diaria_sorteada',
-                }),
-            ]),
-        ).toBe(10);
+    it('tells apart the dates without a daily', () => {
+        expect(noParticipa(fecha({ aviso: 'sin_diaria' }))).toBe(true);
+        expect(noParticipa(fecha({ aviso: 'diaria_sorteada' }))).toBe(false);
+        expect(noParticipa(fecha({}))).toBe(false);
+    });
+
+    const fechas = [
+        fecha({ tickets: 100 }),
+        fecha({ fecha: '2026-12-25', tickets: 7, aviso: 'sin_diaria' }),
+        fecha({ fecha: '2026-12-19', tickets: 1500, aviso: 'sin_diaria' }),
+        fecha({
+            fecha: '2026-12-20',
+            tickets: 3,
+            aviso: 'diaria_sorteada',
+        }),
+    ];
+
+    it('adds up only the tickets of a drawn daily as playing only in the final', () => {
+        expect(ticketsSoloEnLaFinal(fechas)).toBe(3);
+        expect(ticketsSoloEnLaFinal([fecha({})])).toBe(0);
+    });
+
+    it('adds up the tickets that take part in nothing', () => {
+        expect(ticketsQueNoParticipan(fechas)).toBe(1507);
+        expect(ticketsQueNoParticipan([fecha({})])).toBe(0);
+    });
+
+    it('warns how many tickets take part in nothing', () => {
+        expect(avisoDeTicketsQueNoParticipan(1507)).toBe(
+            '1.507 tickets no participan en ningún sorteo: se vendieron en días sin diaria.',
+        );
+        expect(avisoDeTicketsQueNoParticipan(1)).toBe(
+            '1 ticket no participa en ningún sorteo: se vendió en un día sin diaria.',
+        );
     });
 });
 

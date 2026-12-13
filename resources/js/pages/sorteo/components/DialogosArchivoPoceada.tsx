@@ -12,13 +12,18 @@ import { cn } from '@/lib/utils';
 import type { ArchivoPoceada } from '@/types/sorteo';
 import { AlertTriangle } from 'lucide-react';
 import {
+    avisoDeTicketsQueNoParticipan,
     CAJA_AVISO,
+    CAJA_NO_PARTICIPAN,
     consecuenciaDeDescartar,
     contar,
     dondeJuega,
     fechaDeVentaTexto,
     juegaSoloEnLaFinal,
+    noParticipa,
+    ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
+    TONO_NO_PARTICIPAN,
 } from '../utils/archivos-poceada';
 import { TONO_CLASES } from '../utils/pasos';
 
@@ -108,6 +113,7 @@ export default function DialogoArchivoPoceada({
 /** Repite lo esencial del desglose, para confirmar con eso a la vista. */
 function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
     const soloEnLaFinal = ticketsSoloEnLaFinal(archivo.fechas);
+    const noParticipan = ticketsQueNoParticipan(archivo.fechas);
 
     return (
         <>
@@ -123,7 +129,8 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
             {archivo.fechas.length > 0 && (
                 <ul className="divide-y rounded-md border text-sm">
                     {archivo.fechas.map((fecha) => {
-                        const alerta = juegaSoloEnLaFinal(fecha);
+                        const afuera = noParticipa(fecha);
+                        const alerta = afuera || juegaSoloEnLaFinal(fecha);
 
                         return (
                             <li
@@ -146,7 +153,10 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
                                 <span
                                     className={cn(
                                         alerta && 'font-semibold',
-                                        alerta && TONO_CLASES.falta,
+                                        alerta &&
+                                            (afuera
+                                                ? TONO_NO_PARTICIPAN
+                                                : TONO_CLASES.falta),
                                     )}
                                 >
                                     {dondeJuega(fecha)}
@@ -155,6 +165,23 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
                         );
                     })}
                 </ul>
+            )}
+
+            {noParticipan > 0 && (
+                <div
+                    className={cn(CAJA_NO_PARTICIPAN, 'flex gap-3')}
+                    role="note"
+                >
+                    <AlertTriangle
+                        className={cn(
+                            'mt-0.5 size-4 shrink-0',
+                            TONO_NO_PARTICIPAN,
+                        )}
+                    />
+                    <span className={cn('font-medium', TONO_NO_PARTICIPAN)}>
+                        {avisoDeTicketsQueNoParticipan(noParticipan)}
+                    </span>
+                </div>
             )}
 
             {soloEnLaFinal > 0 && (
@@ -171,8 +198,8 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
                             'ticket juega',
                             'tickets juegan',
                         )}{' '}
-                        solo en la final: no hay una diaria pendiente para su
-                        fecha de venta.
+                        solo en la final: la diaria de su fecha de venta ya se
+                        sorteó.
                     </span>
                 </div>
             )}

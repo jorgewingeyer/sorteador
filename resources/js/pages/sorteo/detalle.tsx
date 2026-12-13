@@ -88,7 +88,7 @@ function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos
 /** Diaria con su día de venta, o final. Vacío en padrón. */
 function tipoDeInstancia(instancia: InstanciaDelSorteo): string | null {
     if (instancia.tipo === 'final') {
-        return 'Final, con todos los tickets';
+        return 'Final, con los tickets de los días con diaria';
     }
 
     return instancia.tipo === 'diaria' && instancia.fecha_venta_texto ? `Diaria, ventas del ${instancia.fecha_venta_texto}` : null;

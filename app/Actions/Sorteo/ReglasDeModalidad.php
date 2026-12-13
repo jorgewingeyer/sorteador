@@ -116,7 +116,12 @@ abstract class ReglasDeModalidad extends Action
 
     /**
      * Datos de la modalidad que se suman a la auditoría del sorteo. En Poceada incluye cuándo se armó la
-     * lista (ISO-8601 con la zona horaria) y las cargas con que se armó.
+     * lista (ISO-8601 con la zona horaria) y las cargas con que se armó; en la final, además, las fechas de
+     * venta (Y-m-d) cuyos tickets entraron en su lista, las de las diarias del sorteo.
+     *
+     * Las fechas de la final son las de su armado: mientras no tiene ganadores, crear o editar una diaria
+     * desactualiza su lista (y no se sortea hasta volver a armarla); con ganadores, ya no se puede
+     * (VerificarTipoYFechaDeVenta).
      *
      * @param  array<string, mixed>  $origen  El que devolvió verificarOrigen
      * @return array<string, mixed>
@@ -131,6 +136,7 @@ abstract class ReglasDeModalidad extends Action
                 'fecha_venta' => $instancia->fecha_venta?->format('Y-m-d'),
                 'lista_armada_en' => $instancia->lista_armada_en?->toIso8601String(),
                 'importaciones' => $origen['importaciones'],
+                ...($instancia->esFinal() ? ['fechas_de_venta' => ArmarListaPoceada::fechasDeVentaDeLasDiarias($instancia->sorteo_id)] : []),
             ],
         };
     }

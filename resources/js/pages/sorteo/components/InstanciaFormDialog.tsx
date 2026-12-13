@@ -136,7 +136,7 @@ export default function InstanciaFormDialog({ open, onOpenChange, sorteoId, moda
                   {errors.fecha_venta && <p className="text-sm text-red-500">{errors.fecha_venta}</p>}
                 </div>
               ) : (
-                <p className="self-end text-sm text-muted-foreground">La final se sortea con todos los tickets confirmados, después de las diarias.</p>
+                <p className="self-end text-sm text-muted-foreground">La final se sortea con los tickets confirmados de los días con diaria, después de las diarias.</p>
               )}
             </div>
           )}

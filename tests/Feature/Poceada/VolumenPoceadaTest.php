@@ -2,7 +2,9 @@
 
 use App\Actions\Poceada\ArmarListaPoceada;
 use App\Enums\ImportStatus;
+use App\Enums\InstanciaStatus;
 use App\Models\ImportLog;
+use App\Models\InstanciaSorteo;
 use Illuminate\Support\Facades\DB;
 
 it('builds and draws a final of 1.2 million tickets in time', function () {
@@ -28,6 +30,10 @@ it('builds and draws a final of 1.2 million tickets in time', function () {
         FROM generate_series(1, 1200000) AS g
     ", [$sorteo->id, $carga->id]);
 
+    foreach (['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'] as $fecha) {
+        diariaPoceada($sorteo, $fecha);
+    }
+    InstanciaSorteo::query()->where('sorteo_id', $sorteo->id)->update(['estado' => InstanciaStatus::Finalizada]);
     $final = finalPoceada($sorteo);
 
     $inicio = hrtime(true);

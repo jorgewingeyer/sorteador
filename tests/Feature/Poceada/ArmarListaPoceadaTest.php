@@ -107,7 +107,7 @@ it('builds a daily list with the confirmed tickets of its sale date, ordered by 
         ->toBe([now()->toDateTimeString()]);
 });
 
-it('builds the final with every confirmed ticket including daily winners', function () {
+it('builds the final with the confirmed tickets of every daily sale date including daily winners', function () {
     $sorteo = sorteoPoceada();
     cargaPoceada($sorteo, [
         '2026-12-21' => ['000000000000000003', '000000000000000001'],
@@ -124,6 +124,8 @@ it('builds the final with every confirmed ticket including daily winners', funct
     ArmarListaPoceada::execute($diaria21->id);
     ganaTicketPoceada($diaria21, '000000000000000001');
     $diaria21->update(['estado' => InstanciaStatus::Finalizada]);
+    diariaPoceada($sorteo, '2026-12-22')->update(['estado' => InstanciaStatus::Finalizada]);
+    diariaPoceada($sorteo, '2026-12-23')->update(['estado' => InstanciaStatus::Finalizada]);
     $final = finalPoceada($sorteo);
 
     expect(ArmarListaPoceada::execute($final->id))->toBe(3)

@@ -57,16 +57,24 @@ abstract class ConfirmarImportacionPoceada extends Action
      */
     public static function bloquearEnOrden(int $sorteoId, int $importId): ImportLog
     {
+        self::bloquearInstanciasPendientes($sorteoId);
+
+        Sorteo::query()->lockForUpdate()->findOrFail($sorteoId);
+
+        return ImportLog::query()->lockForUpdate()->findOrFail($importId);
+    }
+
+    /**
+     * Bloquea las instancias pendientes del sorteo, por id: el primer paso del orden común de bloqueo.
+     */
+    public static function bloquearInstanciasPendientes(int $sorteoId): void
+    {
         InstanciaSorteo::query()
             ->where('sorteo_id', $sorteoId)
             ->where('estado', InstanciaStatus::Pendiente)
             ->orderBy('id')
             ->lockForUpdate()
             ->get(['id']);
-
-        Sorteo::query()->lockForUpdate()->findOrFail($sorteoId);
-
-        return ImportLog::query()->lockForUpdate()->findOrFail($importId);
     }
 
     /**
@@ -126,17 +134,18 @@ abstract class ConfirmarImportacionPoceada extends Action
     }
 
     /**
-     * Limita la consulta a las instancias cuya fecha de venta es una de las dadas (Y-m-d).
+     * Limita la consulta a las filas cuya fecha de venta es una de las dadas (Y-m-d). Compara por día
+     * (whereDate), así sirve igual en PostgreSQL y en SQLite, que guarda las fechas como texto.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<InstanciaSorteo>  $query
+     * @param  \Illuminate\Database\Eloquent\Builder<InstanciaSorteo>|\Illuminate\Database\Query\Builder  $query
      * @param  array<int, string>  $fechas
      */
-    public static function conFechaDeVentaEn($query, array $fechas): void
+    public static function conFechaDeVentaEn($query, array $fechas, string $columna = 'fecha_venta'): void
     {
         $query->whereRaw('1 = 0');
 
         foreach ($fechas as $fecha) {
-            $query->orWhereDate('fecha_venta', $fecha);
+            $query->orWhereDate($columna, $fecha);
         }
     }
 

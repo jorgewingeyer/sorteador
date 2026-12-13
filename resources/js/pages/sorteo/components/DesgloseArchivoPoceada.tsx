@@ -18,7 +18,9 @@ import { AlertTriangle, ChevronRight } from 'lucide-react';
 import {
     avisoDeDetallesRecortados,
     avisoDeFecha,
+    avisoDeTicketsQueNoParticipan,
     CAJA_AVISO,
+    CAJA_NO_PARTICIPAN,
     contadoresDeArchivo,
     contar,
     erroresPorMotivo,
@@ -27,8 +29,11 @@ import {
     juegaSoloEnLaFinal,
     lineasConProblemas,
     motivoDelFallo,
+    noParticipa,
     shaAbreviado,
+    ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
+    TONO_NO_PARTICIPAN,
 } from '../utils/archivos-poceada';
 import { TONO_CLASES } from '../utils/pasos';
 
@@ -181,6 +186,7 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
     const descartada = archivo.status === 'descartada';
     const motivos = erroresPorMotivo(archivo.resumen);
     const soloEnLaFinal = ticketsSoloEnLaFinal(archivo.fechas);
+    const noParticipan = ticketsQueNoParticipan(archivo.fechas);
     const lineas = lineasConProblemas(archivo);
     const recortados = avisoDeDetallesRecortados(archivo);
 
@@ -217,6 +223,26 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                 </p>
             )}
 
+            {porConfirmar && noParticipan > 0 && (
+                <div
+                    className={cn(CAJA_NO_PARTICIPAN, 'flex gap-3')}
+                    role="note"
+                >
+                    <AlertTriangle
+                        className={cn(
+                            'mt-0.5 size-4 shrink-0',
+                            TONO_NO_PARTICIPAN,
+                        )}
+                    />
+                    <span>
+                        <strong className={TONO_NO_PARTICIPAN}>
+                            {avisoDeTicketsQueNoParticipan(noParticipan)}
+                        </strong>{' '}
+                        Revisa la tabla antes de confirmar.
+                    </span>
+                </div>
+            )}
+
             {porConfirmar && soloEnLaFinal > 0 && (
                 <div className={cn(CAJA_AVISO, 'flex gap-3')} role="note">
                     <AlertTriangle
@@ -234,8 +260,8 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                             )}{' '}
                             solo en la final.
                         </strong>{' '}
-                        No hay una diaria pendiente para su fecha de venta.
-                        Revisa la tabla antes de confirmar.
+                        La diaria de su fecha de venta ya se sorteó. Revisa la
+                        tabla antes de confirmar.
                     </span>
                 </div>
             )}
@@ -260,8 +286,10 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                         </TableHeader>
                         <TableBody>
                             {archivo.fechas.map((fecha) => {
+                                const afuera = noParticipa(fecha);
                                 const alerta =
-                                    porConfirmar && juegaSoloEnLaFinal(fecha);
+                                    afuera ||
+                                    (porConfirmar && juegaSoloEnLaFinal(fecha));
 
                                 return (
                                     <TableRow key={fecha.fecha}>
@@ -278,7 +306,10 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                                                 className={cn(
                                                     'px-3 whitespace-normal',
                                                     alerta && 'font-medium',
-                                                    alerta && TONO_CLASES.falta,
+                                                    alerta &&
+                                                        (afuera
+                                                            ? TONO_NO_PARTICIPAN
+                                                            : TONO_CLASES.falta),
                                                 )}
                                             >
                                                 {alerta && (

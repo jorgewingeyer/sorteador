@@ -130,7 +130,7 @@ abstract class ConfirmarImportacionPoceada extends Action
                         $diarias->where('tipo', TipoInstancia::Diaria)->where(fn ($porFecha) => self::conFechaDeVentaEn($porFecha, $fechas));
                     });
             })
-            ->update(['lista_armada_en' => null, 'lista_error' => null]);
+            ->update(['lista_armada_en' => null, 'lista_error' => null, 'lista_fechas_de_venta' => null]);
     }
 
     /**

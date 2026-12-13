@@ -103,7 +103,8 @@ abstract class ArmarListaPoceada extends Action
             })
             ->when(
                 $soloDesactualizadas,
-                fn ($query) => $query->whereNull('lista_armada_en'),
+                fn ($query) => $query->where(fn ($desactualizada) => $desactualizada->whereNull('lista_armada_en')
+                    ->orWhere(fn ($final) => $final->where('tipo', TipoInstancia::Final)->whereNull('lista_fechas_de_venta'))),
                 fn ($query) => $query->whereKey($instanciaId),
             )
             ->orderBy('id')
@@ -158,8 +159,9 @@ abstract class ArmarListaPoceada extends Action
 
     /**
      * Las fechas de venta de las diarias deciden qué tickets van en la final: cuando cambian, la lista de la
-     * final queda desactualizada mientras no tenga ganadores, y se vuelve a armar cuando no quedan diarias
-     * pendientes. Se llama con las instancias pendientes ya bloqueadas (orden común: instancias, sorteo, carga).
+     * final queda desactualizada (sin fecha de armado ni fechas de venta guardadas) mientras no tenga
+     * ganadores, y se vuelve a armar cuando no quedan diarias pendientes. Se llama con las instancias
+     * pendientes ya bloqueadas (orden común: instancias, sorteo, carga).
      */
     public static function invalidarListaDeLaFinal(int $sorteoId): void
     {
@@ -168,7 +170,7 @@ abstract class ArmarListaPoceada extends Action
             ->where('tipo', TipoInstancia::Final)
             ->where('estado', InstanciaStatus::Pendiente)
             ->whereDoesntHave('ganadores')
-            ->update(['lista_armada_en' => null, 'lista_error' => null]);
+            ->update(['lista_armada_en' => null, 'lista_error' => null, 'lista_fechas_de_venta' => null]);
     }
 
     /**
@@ -180,7 +182,7 @@ abstract class ArmarListaPoceada extends Action
             return DB::transaction(function () use ($instanciaId, $soloDesactualizada): bool {
                 $instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaId);
 
-                if (self::motivoParaNoArmar($instancia) !== null || ($soloDesactualizada && $instancia->lista_armada_en !== null)) {
+                if (self::motivoParaNoArmar($instancia) !== null || ($soloDesactualizada && $instancia->tieneListaPoceadaArmada())) {
                     return false;
                 }
 
@@ -234,7 +236,8 @@ abstract class ArmarListaPoceada extends Action
     /**
      * Reemplaza la lista de la instancia bloqueada. Los tickets pasan de tabla a tabla en una sola
      * sentencia, sin traerlos a PHP. Las fechas de venta de la final van como valores, no como un cruce
-     * con las instancias.
+     * con las instancias, y quedan guardadas en la final junto con la fecha de armado: son las que registra
+     * su auditoría. Las diarias guardan null.
      *
      * @throws RuntimeException Si la instancia no es de Poceada, es una diaria sin fecha de venta o la lista no quedó ordenada por número de ticket.
      */
@@ -244,13 +247,15 @@ abstract class ArmarListaPoceada extends Action
 
         DB::table('participantes_sorteo')->where('instancia_sorteo_id', $instancia->id)->delete();
 
+        $fechasDeVenta = $instancia->esFinal() ? self::fechasDeVentaDeLasDiarias($instancia->sorteo_id) : null;
+
         $tickets = DB::table('tickets_poceada')
             ->join('import_logs', 'import_logs.id', '=', 'tickets_poceada.import_log_id')
             ->where('tickets_poceada.sorteo_id', $instancia->sorteo_id)
             ->where('import_logs.status', ImportStatus::Completada)
             ->when(! $instancia->esFinal(), fn (Builder $query) => $query->whereDate('tickets_poceada.fecha_venta', $instancia->fecha_venta?->toDateString()))
-            ->when($instancia->esFinal(), fn (Builder $query) => $query->where(
-                fn (Builder $porFecha) => ConfirmarImportacionPoceada::conFechaDeVentaEn($porFecha, self::fechasDeVentaDeLasDiarias($instancia->sorteo_id), 'tickets_poceada.fecha_venta'),
+            ->when($fechasDeVenta !== null, fn (Builder $query) => $query->where(
+                fn (Builder $porFecha) => ConfirmarImportacionPoceada::conFechaDeVentaEn($porFecha, $fechasDeVenta, 'tickets_poceada.fecha_venta'),
             ))
             ->selectRaw('? as instancia_sorteo_id', [$instancia->id])
             ->addSelect('tickets_poceada.id_ticket')
@@ -263,7 +268,7 @@ abstract class ArmarListaPoceada extends Action
             throw new RuntimeException(self::LISTA_DESORDENADA);
         }
 
-        $instancia->update(['lista_armada_en' => now(), 'lista_error' => null, 'import_log_id' => null]);
+        $instancia->update(['lista_armada_en' => now(), 'lista_error' => null, 'import_log_id' => null, 'lista_fechas_de_venta' => $fechasDeVenta]);
 
         return $cantidad;
     }

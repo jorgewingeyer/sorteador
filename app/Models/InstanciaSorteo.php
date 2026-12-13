@@ -25,6 +25,7 @@ class InstanciaSorteo extends Model
         'fecha_venta',
         'lista_armada_en',
         'lista_error',
+        'lista_fechas_de_venta',
     ];
 
     protected $casts = [
@@ -33,6 +34,7 @@ class InstanciaSorteo extends Model
         'tipo' => TipoInstancia::class,
         'fecha_venta' => 'date',
         'lista_armada_en' => 'datetime',
+        'lista_fechas_de_venta' => 'array',
     ];
 
     /**
@@ -62,6 +64,15 @@ class InstanciaSorteo extends Model
     public function esFinal(): bool
     {
         return $this->tipo === TipoInstancia::Final;
+    }
+
+    /**
+     * Si la lista de Poceada está armada y al día. La de la final, además, guarda las fechas de venta con
+     * que se armó: una final armada antes de guardarlas se vuelve a armar.
+     */
+    public function tieneListaPoceadaArmada(): bool
+    {
+        return $this->lista_armada_en !== null && (! $this->esFinal() || $this->lista_fechas_de_venta !== null);
     }
 
     public function participantesSorteo(): HasMany

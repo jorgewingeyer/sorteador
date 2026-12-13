@@ -110,6 +110,23 @@ export function avisoDeTicketsQueNoParticipan(cantidad: number): string {
         : `${numero(cantidad)} tickets no participan en ningún sorteo: se vendieron en días sin diaria.`;
 }
 
+/** Cómo hacer participar a los tickets de los días sin diaria, mientras la final no se sorteó. */
+export function remedioDeDiasSinDiaria(
+    fechas: FechaDeArchivoPoceada[],
+): string {
+    return fechas.filter(noParticipa).length === 1
+        ? 'Si ese día debía tener sorteo, agrega su diaria antes de sortear la final.'
+        : 'Si esos días debían tener sorteo, agrega sus diarias antes de sortear la final.';
+}
+
+/** Lo que pasa al confirmar, para el cierre del diálogo: con días sin diaria, solo participan los demás. */
+export function queHaceConfirmar(noParticipan: number): string {
+    const quienes =
+        noParticipan > 0 ? 'los tickets de los días con diaria' : 'los tickets';
+
+    return `Al confirmar, ${quienes} pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.`;
+}
+
 /** Dónde juegan los tickets de una fecha si se confirma el archivo, para el diálogo de confirmación. */
 export function dondeJuega(fecha: FechaDeArchivoPoceada): string {
     if (noParticipa(fecha)) {
@@ -251,6 +268,31 @@ export function sinTicketsHastaHoy(
                 instancia.fecha_venta > hoy
             ),
     );
+}
+
+/**
+ * Qué falta en las instancias sin tickets: a una diaria, el archivo de su día; a la final, que solo
+ * incluye los días con diaria, sus diarias.
+ */
+export function faltanTickets(sinTickets: InstanciaDelSorteo[]): string[] {
+    const diarias = sinTickets.filter(
+        (instancia) => instancia.tipo !== 'final',
+    );
+    const faltantes: string[] = [];
+
+    if (diarias.length > 0) {
+        faltantes.push(
+            `Sin tickets: ${diarias.map((instancia) => instancia.nombre).join(', ')}. Sube y confirma el archivo con las ventas de su día.`,
+        );
+    }
+
+    if (sinTickets.some((instancia) => instancia.tipo === 'final')) {
+        faltantes.push(
+            'Sin tickets: la final solo incluye los días con diaria. Agrega las diarias de la promoción.',
+        );
+    }
+
+    return faltantes;
 }
 
 /** Mientras uno está en proceso o por confirmar no se puede subir otro. */

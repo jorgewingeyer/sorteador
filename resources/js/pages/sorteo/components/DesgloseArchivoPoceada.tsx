@@ -30,6 +30,7 @@ import {
     lineasConProblemas,
     motivoDelFallo,
     noParticipa,
+    remedioDeDiasSinDiaria,
     shaAbreviado,
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
@@ -238,7 +239,9 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                         <strong className={TONO_NO_PARTICIPAN}>
                             {avisoDeTicketsQueNoParticipan(noParticipan)}
                         </strong>{' '}
-                        Revisa la tabla antes de confirmar.
+                        {remedioDeDiasSinDiaria(archivo.fechas)}
+                        {soloEnLaFinal === 0 &&
+                            ' Revisa la tabla antes de confirmar.'}
                     </span>
                 </div>
             )}

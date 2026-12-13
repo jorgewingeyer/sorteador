@@ -59,6 +59,7 @@ class ResetearGanadores
                 'import_log_id' => null,
                 'lista_armada_en' => null,
                 'lista_error' => null,
+                'lista_fechas_de_venta' => null,
             ]);
 
             $sorteosPoceada = Sorteo::query()

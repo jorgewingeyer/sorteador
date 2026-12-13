@@ -13,7 +13,7 @@ abstract class VerificarTipoYFechaDeVenta extends Action
 
     public const FECHA_REPETIDA = 'Ya hay otra diaria con esa fecha de venta.';
 
-    public const FINAL_CON_GANADORES = 'La final ya tiene ganadores: ya no se pueden agregar ni cambiar diarias.';
+    public const DIARIAS_CERRADAS = 'La final ya tiene ganadores: ya no se pueden agregar ni cambiar diarias.';
 
     /**
      * Verifica, con el sorteo ya bloqueado, que haya una sola final, que la fecha de venta no se repita y
@@ -31,7 +31,7 @@ abstract class VerificarTipoYFechaDeVenta extends Action
         }
 
         if ($tipo === TipoInstancia::Diaria && (clone $otras)->where('tipo', TipoInstancia::Final)->whereHas('ganadores')->exists()) {
-            throw ValidationException::withMessages(['tipo' => [self::FINAL_CON_GANADORES]]);
+            throw ValidationException::withMessages(['error' => [self::DIARIAS_CERRADAS]]);
         }
 
         if ($tipo === TipoInstancia::Diaria && $fechaVenta !== null && (clone $otras)->whereDate('fecha_venta', $fechaVenta)->exists()) {

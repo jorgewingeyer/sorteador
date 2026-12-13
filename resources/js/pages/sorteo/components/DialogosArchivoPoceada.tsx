@@ -21,6 +21,8 @@ import {
     fechaDeVentaTexto,
     juegaSoloEnLaFinal,
     noParticipa,
+    queHaceConfirmar,
+    remedioDeDiasSinDiaria,
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
     TONO_NO_PARTICIPAN,
@@ -178,8 +180,11 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
                             TONO_NO_PARTICIPAN,
                         )}
                     />
-                    <span className={cn('font-medium', TONO_NO_PARTICIPAN)}>
-                        {avisoDeTicketsQueNoParticipan(noParticipan)}
+                    <span>
+                        <strong className={TONO_NO_PARTICIPAN}>
+                            {avisoDeTicketsQueNoParticipan(noParticipan)}
+                        </strong>{' '}
+                        {remedioDeDiasSinDiaria(archivo.fechas)}
                     </span>
                 </div>
             )}
@@ -205,8 +210,7 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
             )}
 
             <p className="text-sm text-muted-foreground">
-                Al confirmar, los tickets pasan a participar y las listas de las
-                instancias afectadas se vuelven a armar solas.
+                {queHaceConfirmar(noParticipan)}
             </p>
         </>
     );

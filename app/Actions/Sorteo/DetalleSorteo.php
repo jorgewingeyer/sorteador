@@ -83,7 +83,7 @@ abstract class DetalleSorteo extends Action
             'lista_al_dia' => $instancia->estado === InstanciaStatus::Finalizada
                 || $instancia->ganadores->isNotEmpty()
                 || ($sorteo->esPoceada()
-                    ? $instancia->lista_armada_en !== null
+                    ? $instancia->tieneListaPoceadaArmada()
                     : $instancia->import_log_id === $sorteo->ultimoImport?->id),
             'ganadores' => $sorteados->count(),
             'entregas_pendientes' => $sorteados

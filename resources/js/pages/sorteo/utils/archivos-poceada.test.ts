@@ -13,6 +13,7 @@ import {
     dondeJuega,
     erroresPorMotivo,
     estadoDeArchivo,
+    faltanTickets,
     fechaDeVentaTexto,
     hayArchivoSinTerminar,
     hayQueRefrescar,
@@ -20,6 +21,8 @@ import {
     motivoDelFallo,
     noParticipa,
     problemaDelArchivo,
+    queHaceConfirmar,
+    remedioDeDiasSinDiaria,
     shaAbreviado,
     sinTicketsHastaHoy,
     tamanoLegible,
@@ -285,6 +288,26 @@ describe('fechas de venta', () => {
             '1 ticket no participa en ningún sorteo: se vendió en un día sin diaria.',
         );
     });
+
+    it('tells how to make the days without a daily take part', () => {
+        expect(remedioDeDiasSinDiaria(fechas)).toBe(
+            'Si esos días debían tener sorteo, agrega sus diarias antes de sortear la final.',
+        );
+        expect(
+            remedioDeDiasSinDiaria([fecha({ aviso: 'sin_diaria' }), fecha({})]),
+        ).toBe(
+            'Si ese día debía tener sorteo, agrega su diaria antes de sortear la final.',
+        );
+    });
+
+    it('says who takes part when the file is confirmed', () => {
+        expect(queHaceConfirmar(0)).toBe(
+            'Al confirmar, los tickets pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.',
+        );
+        expect(queHaceConfirmar(7)).toBe(
+            'Al confirmar, los tickets de los días con diaria pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.',
+        );
+    });
 });
 
 describe('cargas en curso', () => {
@@ -512,6 +535,24 @@ describe('instancias sin tickets', () => {
         });
 
         expect(sinTicketsHastaHoy([final], hoy)).toEqual([final]);
+    });
+
+    it('asks for the file of each daily and for the dailies of the final', () => {
+        const final = instancia({ id: 5, tipo: 'final', fecha_venta: null });
+
+        expect(
+            faltanTickets([diaria('2026-12-21', 1), diaria('2026-12-22', 2)]),
+        ).toEqual([
+            'Sin tickets: 2026-12-21, 2026-12-22. Sube y confirma el archivo con las ventas de su día.',
+        ]);
+        expect(faltanTickets([diaria('2026-12-21', 1), final])).toEqual([
+            'Sin tickets: 2026-12-21. Sube y confirma el archivo con las ventas de su día.',
+            'Sin tickets: la final solo incluye los días con diaria. Agrega las diarias de la promoción.',
+        ]);
+        expect(faltanTickets([final])).toEqual([
+            'Sin tickets: la final solo incluye los días con diaria. Agrega las diarias de la promoción.',
+        ]);
+        expect(faltanTickets([])).toEqual([]);
     });
 });
 

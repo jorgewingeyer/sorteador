@@ -20,7 +20,7 @@ import CsvImportForm from '../participantes/components/CsvImportForm';
 import ArchivosPoceada from './components/ArchivosPoceada';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
 import SorteoFormDialog from './components/SorteoFormDialog';
-import { hayQueRefrescar, sinTicketsHastaHoy } from './utils/archivos-poceada';
+import { faltanTickets, hayQueRefrescar, sinTicketsHastaHoy } from './utils/archivos-poceada';
 import { estaPreparando, pasoDeInstancia, TONO_CLASES } from './utils/pasos';
 
 interface DetalleProps {
@@ -69,9 +69,7 @@ function loQueFalta(sorteo: SorteoItem, padron: PadronDelSorteo | null, archivos
     if (con('sin_premios').length > 0) {
         faltantes.push(`Sin premios: ${nombres(con('sin_premios'))}.`);
     }
-    if (sinTickets.length > 0) {
-        faltantes.push(`Sin tickets: ${nombres(sinTickets)}. Sube y confirma el archivo con las ventas de su día.`);
-    }
+    faltantes.push(...faltanTickets(sinTickets));
     if (sinLista.length > 0) {
         faltantes.push(`Sin lista preparada: ${nombres(sinLista)}.`);
     }

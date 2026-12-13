@@ -20,15 +20,17 @@ class StoreInstanciaSorteo extends Action
      * Agrega una instancia al sorteo y prepara su lista, si ya hay un padrón.
      *
      * En Poceada, una diaria nueva suma su fecha de venta a la promoción: la lista de la final queda
-     * desactualizada y se vuelve a armar cuando no quedan diarias pendientes. Para eso bloquea primero las
-     * instancias pendientes y después el sorteo (orden común: instancias, sorteo, carga).
+     * desactualizada y se vuelve a armar cuando no quedan diarias pendientes. Para eso, al agregar una diaria
+     * bloquea primero las instancias pendientes y después el sorteo (orden común: instancias, sorteo, carga).
+     * El bloqueo se decide por el tipo pedido, antes de leer el sorteo: en padrón el tipo no llega y, si
+     * llegara, se ignora (bloquear de más no cambia el resultado).
      *
      * @param  array{sorteo_id: int, nombre: string, fecha_ejecucion: string, tipo?: string|null, fecha_venta?: string|null}  $data
      */
     public static function execute(array $data): InstanciaSorteo
     {
         $instancia = DB::transaction(function () use ($data): InstanciaSorteo {
-            if (Sorteo::query()->findOrFail($data['sorteo_id'])->esPoceada()) {
+            if (TipoInstancia::tryFrom($data['tipo'] ?? '') === TipoInstancia::Diaria) {
                 ConfirmarImportacionPoceada::bloquearInstanciasPendientes($data['sorteo_id']);
             }
 

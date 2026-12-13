@@ -171,6 +171,15 @@ describe('motivo de espera', () => {
             'Faltan los tickets del 21/12/2026: sube y confirma el archivo con las ventas de ese día.',
         );
         expect(
+            motivoDeEspera(
+                'sin_tickets',
+                instancia({ fecha_venta_texto: null }),
+                'poceada',
+            ),
+        ).toBe(
+            'Faltan los tickets: la final solo incluye los días con diaria. Agrega las diarias de la promoción y confirma los archivos de esos días.',
+        );
+        expect(
             motivoDeEspera('archivo_por_confirmar', instancia({}), 'poceada'),
         ).toBe(
             'Hay un archivo por confirmar: revísalo y confírmalo o descártalo en el detalle del sorteo.',

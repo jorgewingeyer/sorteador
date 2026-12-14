@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\ArchivosPoceadaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PantallaAjustesController;
 use App\Http\Controllers\ParticipantesController;
 use App\Http\Controllers\PremioController;
 use App\Http\Controllers\PremiosDelSorteoController;
@@ -22,7 +24,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('instancias')->name('instancias.')->group(function () {
         Route::get('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'show'])->name('show');
         Route::patch('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'update'])->name('update');
+        Route::delete('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'destroy'])->name('destroy');
         Route::post('{instancia}/clean', [\App\Http\Controllers\InstanciaSorteoController::class, 'clean'])->name('clean');
+        Route::post('{instancia}/cerrar', [\App\Http\Controllers\InstanciaSorteoController::class, 'cerrar'])->name('cerrar');
         Route::post('{instancia}/premios/add', [\App\Http\Controllers\InstanciaSorteoController::class, 'addPremio'])->name('premios.add');
         Route::delete('{instancia}/premios/remove', [\App\Http\Controllers\InstanciaSorteoController::class, 'removePremio'])->name('premios.remove');
     });
@@ -38,6 +42,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('sorteo/{sorteo}/toggle-status', [SorteoController::class, 'toggleStatus'])->name('sorteo.toggleStatus');
     Route::post('sorteo/{sorteo}/toggle-visibility', [SorteoController::class, 'toggleVisibility'])->name('sorteo.toggleVisibility');
 
+    // Archivos de Poceada
+    Route::post('sorteo/{sorteo}/archivos-poceada', [ArchivosPoceadaController::class, 'store'])->name('sorteo.poceada.importar');
+    Route::post('importaciones/{importLog}/confirmar', [ArchivosPoceadaController::class, 'confirmar'])->name('importaciones.confirmar');
+    Route::post('importaciones/{importLog}/descartar', [ArchivosPoceadaController::class, 'descartar'])->name('importaciones.descartar');
+
     // Premios
     Route::get('premios', [PremioController::class, 'index'])->name('premios');
     Route::post('premios', [PremioController::class, 'store'])->name('premios.store');
@@ -48,6 +57,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('participantes/list', [ParticipantesController::class, 'list'])->name('participantes.list');
     Route::get('participantes/stats', [ParticipantesController::class, 'stats'])->name('participantes.stats');
     Route::get('participantes/logs', [ParticipantesController::class, 'logs'])->name('participantes.logs');
+
+    // Pantalla
+    Route::get('pantalla', [PantallaAjustesController::class, 'edit'])->name('pantalla.edit');
+    Route::put('pantalla', [PantallaAjustesController::class, 'update'])->name('pantalla.update');
+    Route::get('pantalla/vista-previa/{diseno}', [PantallaAjustesController::class, 'vistaPrevia'])->name('pantalla.vista-previa');
 
     // Entregas
     Route::post('entregas', [\App\Http\Controllers\EntregaPremioController::class, 'store'])->name('entregas.store');

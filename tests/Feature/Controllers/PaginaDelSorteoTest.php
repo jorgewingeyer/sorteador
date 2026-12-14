@@ -2,12 +2,14 @@
 
 use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
+use App\Enums\DisenoPantalla;
 use App\Enums\ImportStatus;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
@@ -257,3 +259,139 @@ it('requires a session', function (string $metodo, string $ruta) {
     ['get', 'sorteo.premios.edit'],
     ['put', 'sorteo.premios.update'],
 ]);
+
+it('creates a sorteo with its own screen design', function () {
+    $this->post(route('sorteo.store'), ['nombre' => 'Navidad', 'diseno' => 'navidad-esferas'])->assertSessionHasNoErrors();
+
+    expect(Sorteo::sole()->diseno)->toBe(DisenoPantalla::NavidadEsferas);
+});
+
+it('creates a sorteo that uses the general design', function () {
+    $this->post(route('sorteo.store'), ['nombre' => 'Común'])->assertSessionHasNoErrors();
+
+    expect(Sorteo::sole()->diseno)->toBeNull();
+});
+
+it('changes the design of a sorteo, keeps it when not sent and logs it', function () {
+    Log::spy();
+    $sorteo = crearSorteo()->sorteo;
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Sorteo Test', 'diseno' => 'navidad-luces'])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBe(DisenoPantalla::NavidadLuces);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Otro nombre'])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBe(DisenoPantalla::NavidadLuces);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Otro nombre', 'diseno' => null])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBeNull();
+
+    Log::shouldHaveReceived('info')->withArgs(fn (string $mensaje, array $contexto = []) => $mensaje === "Sorteo {$sorteo->id} modificado"
+        && $contexto['antes']['diseno'] === null
+        && $contexto['despues']['diseno'] === 'navidad-luces');
+});
+
+it('rejects an unknown design for a sorteo', function () {
+    $this->post(route('sorteo.store'), ['nombre' => 'Navidad', 'diseno' => 'carnaval'])
+        ->assertSessionHasErrors(['diseno' => 'Elige un diseño de la lista.']);
+    $this->patch(route('sorteo.update', crearSorteo()->sorteo), ['nombre' => 'Sorteo Test', 'diseno' => 'carnaval'])
+        ->assertSessionHasErrors(['diseno' => 'Elige un diseño de la lista.']);
+});
+
+it('sends the design with the sorteo', function () {
+    $sorteo = crearSorteo()->sorteo;
+    $sorteo->update(['diseno' => DisenoPantalla::NavidadRegalo]);
+
+    $this->get(route('sorteo.show', $sorteo))->assertInertia(fn (AssertableInertia $page) => $page->where('sorteo.diseno', 'navidad-regalo'));
+});
+
+it('creates and edits a sorteo with any design', function (DisenoPantalla $diseno) {
+    $this->post(route('sorteo.store'), ['nombre' => 'Con diseño', 'diseno' => $diseno->value])->assertSessionHasNoErrors();
+    expect(Sorteo::sole()->diseno)->toBe($diseno);
+
+    $sorteo = crearSorteo()->sorteo;
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Sorteo Test', 'diseno' => $diseno->value])->assertSessionHasNoErrors();
+    expect($sorteo->fresh()->diseno)->toBe($diseno);
+})->with(fn () => DisenoPantalla::cases());
+
+it('sends the imports of a Poceada sorteo to its page', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']], ImportStatus::PorConfirmar);
+    diariaPoceada($sorteo, '2026-12-21');
+    finalPoceada($sorteo);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sorteo.modalidad', 'poceada')
+            ->where('padron', null)
+            ->has('archivos', 1)
+            ->where('archivos.0.status', 'por_confirmar')
+            ->where('instancias.0.tipo', 'diaria')
+            ->where('instancias.0.fecha_venta', '2026-12-21')
+            ->where('instancias.0.fecha_venta_texto', '21/12/2026')
+            ->where('instancias.0.lista_al_dia', false)
+            ->where('instancias.1.tipo', 'final')
+            ->where('instancias.1.fecha_venta', null)
+            ->where('instancias.1.fecha_venta_texto', null)
+            ->has('maxUploadKbPoceada'));
+});
+
+it('sends why the list of a Poceada instance could not be prepared', function () {
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $diaria->update(['lista_error' => 'No se pudo preparar la lista.']);
+    finalPoceada($sorteo);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('instancias.0.lista_error', 'No se pudo preparar la lista.')
+            ->where('instancias.0.lista_al_dia', false)
+            ->where('instancias.1.lista_error', null));
+});
+
+it('marks a Poceada list as up to date once it was built', function () {
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $diaria->update(['lista_armada_en' => now()]);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('instancias.0.lista_al_dia', true));
+});
+
+it('sends no Poceada imports and a null tipo for a padron sorteo', function () {
+    $caso = crearSorteo();
+    crearImport($caso->sorteo, ['1001'], 'a');
+
+    $this->get(route('sorteo.show', $caso->sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sorteo.modalidad', 'padron')
+            ->where('archivos', null)
+            ->where('instancias.0.tipo', null)
+            ->where('instancias.0.fecha_venta', null)
+            ->whereNot('padron', null));
+});
+
+it('warns on the sorteo page when the queue is not processing', function () {
+    config(['queue.default' => 'database']);
+    $sorteo = Sorteo::create(['nombre' => 'S', 'instancias_por_sorteo' => 1]);
+    $haceDiezMinutos = now()->subMinutes(10)->getTimestamp();
+    DB::table('jobs')->insert([
+        'queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null,
+        'available_at' => $haceDiezMinutos, 'created_at' => $haceDiezMinutos,
+    ]);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('cola.pendientes', 1)
+            ->where('cola.demorada', true)
+            ->where('cola.fallidos_ultimas_24h', 0));
+});
+
+it('reports a queue at day on the sorteo page', function () {
+    $sorteo = Sorteo::create(['nombre' => 'S', 'instancias_por_sorteo' => 1]);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('cola.demorada', false)
+            ->where('cola.mas_antiguo_desde', null));
+});

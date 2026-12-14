@@ -60,7 +60,8 @@ export default function TwoFactorRecoveryCodes({
                     Códigos de recuperación
                 </CardTitle>
                 <CardDescription>
-                    Sirven para entrar si pierdes el teléfono. Guárdalos en un lugar seguro.
+                    Sirven para entrar si pierdes el teléfono. Guárdalos en un
+                    lugar seguro.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -144,8 +145,8 @@ export default function TwoFactorRecoveryCodes({
 
                                 <div className="text-xs text-muted-foreground select-none">
                                     <p id="regenerate-warning">
-                                        Cada código sirve una sola vez. Si necesitas
-                                        más, presiona{' '}
+                                        Cada código sirve una sola vez. Si
+                                        necesitas más, presiona{' '}
                                         <span className="font-bold">
                                             Generar otros
                                         </span>

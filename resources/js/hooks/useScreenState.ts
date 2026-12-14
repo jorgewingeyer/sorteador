@@ -1,12 +1,14 @@
-import { useEffect, useRef } from 'react';
 import type { WinnerResult } from '@/pages/welcome/types';
 import { onScreenNudge } from '@/pages/welcome/utils/draw-sync';
 import { pantalla } from '@/routes/api';
+import { useEffect, useRef } from 'react';
 
 /** Sorteo en curso o recién realizado, tal como lo ven todas las pantallas. */
 export interface LiveDraw {
     id: string;
     instancia_sorteo_id: number;
+    /** La instancia que se sortea, que puede no ser la que la pantalla muestra en el inicio. */
+    instancia_nombre: string | null;
     transcurrido_ms: number;
     /** Duración del turno: mientras no se cumpla, nadie más puede sortear. */
     segundos: number;
@@ -15,9 +17,15 @@ export interface LiveDraw {
 }
 
 export interface ScreenState {
-    sorteo: { id: number; nombre: string } | null;
+    sorteo: {
+        id: number;
+        nombre: string;
+        modalidad?: 'padron' | 'poceada';
+    } | null;
     instancia: { id: number; nombre: string } | null;
     en_vivo: LiveDraw | null;
+    /** Diseño de la pantalla y si tiene sonido: se aplican sin recargar la página. */
+    pantalla?: { diseno: string; sonido: boolean };
 }
 
 const POLL_MS = 1000;
@@ -49,7 +57,9 @@ export function useScreenState(onState: (state: ScreenState) => void): void {
                 });
 
                 if (response.ok && isActive) {
-                    latestHandler.current((await response.json()) as ScreenState);
+                    latestHandler.current(
+                        (await response.json()) as ScreenState,
+                    );
                 }
             } catch {
                 // Sin conexión: se vuelve a intentar en la próxima consulta

@@ -1,7 +1,10 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Actions\Poceada\ArmarListaPoceada;
+use App\Enums\DisenoPantalla;
 use App\Enums\InstanciaStatus;
+use App\Models\AjustesPantalla;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\PremioInstancia;
@@ -39,7 +42,7 @@ beforeEach(function () {
 it('tells any screen what is being drawn, without login or session', function () {
     pantalla()
         ->assertJson([
-            'sorteo' => ['id' => $this->caso->sorteo->id, 'nombre' => 'Sorteo Test'],
+            'sorteo' => ['id' => $this->caso->sorteo->id, 'nombre' => 'Sorteo Test', 'modalidad' => 'padron'],
             'instancia' => ['id' => $this->instancia->id, 'nombre' => 'Instancia 1'],
             'en_vivo' => null,
         ])
@@ -68,7 +71,9 @@ it('shows the winner on the screen without personal data', function () {
     $respuesta = pantalla();
 
     expect($respuesta->json('en_vivo.id'))->toBe($inicio['id'])
-        ->and(array_keys($respuesta->json('en_vivo.ganador')))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp'])
+        ->and(array_keys($respuesta->json('en_vivo.ganador')))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta'])
+        ->and($respuesta->json('en_vivo.ganador.modalidad'))->toBe('padron')
+        ->and($respuesta->json('en_vivo.ganador.punto_venta'))->toBeNull()
         ->and($respuesta->json('en_vivo.ganador.carton_number'))->toBe('1001');
 });
 
@@ -82,7 +87,7 @@ it('cancels the countdown on the screen when the draw is rejected', function () 
     $inicio = iniciarEnVivo($this->instancia);
     $this->caso->sorteo->inscriptos()->delete();
 
-    terminarEnVivo($this->instancia, $inicio['turno'])->assertServerError();
+    terminarEnVivo($this->instancia, $inicio['turno'])->assertUnprocessable();
 
     expect(pantalla()->json('en_vivo.id'))->toBe($inicio['id'])
         ->and(pantalla()->json('en_vivo.cancelado'))->toBeTrue()
@@ -130,7 +135,7 @@ it('follows the active sorteo and its next pending instance', function () {
 
     $otro->sorteo->update(['is_active' => false]);
 
-    pantalla()->assertExactJson(['sorteo' => null, 'instancia' => null, 'en_vivo' => null]);
+    pantalla()->assertExactJson(['sorteo' => null, 'instancia' => null, 'en_vivo' => null, 'pantalla' => ['diseno' => 'clasico', 'sonido' => true]]);
 });
 
 it('blocks the other instances of the same sorteo, because they share the screen', function () {
@@ -171,3 +176,62 @@ it('does not start a countdown that cannot end in a draw', function (Closure $pr
     'sin participantes' => [fn ($caso) => $caso->instancia->participantesSorteo()->delete(), 'No hay participantes'],
     'sin premios' => [fn ($caso) => $caso->instancia->premiosInstancia()->delete(), 'No hay más premios'],
 ]);
+
+it('tells the screens which design and sound to use', function () {
+    pantalla()->assertJsonPath('pantalla', ['diseno' => 'clasico', 'sonido' => true]);
+
+    AjustesPantalla::factory()->create(['diseno' => DisenoPantalla::NavidadEsferas, 'sonido' => false]);
+    pantalla()->assertJsonPath('pantalla', ['diseno' => 'navidad-esferas', 'sonido' => false]);
+
+    $this->caso->sorteo->update(['diseno' => DisenoPantalla::NavidadRegalo]);
+    pantalla()->assertJsonPath('pantalla.diseno', 'navidad-regalo');
+});
+
+it('sends the design even without an active sorteo', function () {
+    $this->caso->sorteo->update(['is_active' => false]);
+
+    pantalla()
+        ->assertJsonPath('sorteo', null)
+        ->assertJsonPath('pantalla', ['diseno' => 'clasico', 'sonido' => true]);
+});
+
+it('sends any design to the screens', function (DisenoPantalla $diseno) {
+    $this->caso->sorteo->update(['diseno' => null]);
+    AjustesPantalla::factory()->create(['diseno' => $diseno]);
+
+    pantalla()->assertJsonPath('pantalla.diseno', $diseno->value);
+})->with(fn () => DisenoPantalla::cases());
+
+it('shows the point of sale and no personal data for a ticket winner', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000777']]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    ArmarListaPoceada::execute($diaria->id);
+    fijarIndiceSorteado(0);
+
+    $inicio = iniciarEnVivo($diaria);
+    terminarEnVivo($diaria, $inicio['turno'])->assertOk();
+
+    $ganador = pantalla()->json('en_vivo.ganador');
+
+    expect($ganador['carton_number'])->toBe('000000000000000777')
+        ->and($ganador['modalidad'])->toBe('poceada')
+        ->and($ganador['punto_venta'])->toBe('Zona 1 · Agencia 002 · Subagencia 04')
+        ->and(array_keys($ganador))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta']);
+});
+
+it('tells the screens the modalidad of the active sorteo', function () {
+    $sorteo = sorteoPoceada();
+
+    pantalla()->assertJsonPath('sorteo.modalidad', 'poceada')->assertJsonPath('sorteo.id', $sorteo->id);
+});
+
+it('names the instance being drawn during the countdown and with the winner', function () {
+    $inicio = iniciarEnVivo($this->instancia);
+
+    expect(pantalla()->json('en_vivo.instancia_nombre'))->toBe($this->instancia->nombre);
+
+    terminarEnVivo($this->instancia, $inicio['turno'])->assertOk();
+
+    expect(pantalla()->json('en_vivo.instancia_nombre'))->toBe($this->instancia->nombre);
+});

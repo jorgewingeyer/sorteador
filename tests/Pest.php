@@ -11,6 +11,8 @@ use App\Models\Premio;
 use App\Models\PremioInstancia;
 use App\Models\Sorteo;
 
+require_once __DIR__.'/Support/LineasPoceada.php';
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -22,9 +24,16 @@ use App\Models\Sorteo;
 |
 */
 
-pest()->extend(Tests\TestCase::class)
-    ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
-    ->in('Feature');
+pest()->extend(Tests\TestCase::class)->in('Feature');
+
+/*
+ * RefreshDatabase envuelve cada prueba en una transacción que nunca se confirma. Las pruebas de concurrencia
+ * (sus procesos hijos no verían esos datos) y las de migraciones (arman el esquema ellas mismas) no la usan.
+ */
+pest()->use(Illuminate\Foundation\Testing\RefreshDatabase::class)->in(...array_values(array_filter(
+    glob(__DIR__.'/Feature/*') ?: [],
+    fn (string $ruta): bool => ! in_array(basename($ruta), ['Concurrencia', 'Migraciones'], true),
+)));
 
 /*
 |--------------------------------------------------------------------------
@@ -111,7 +120,8 @@ function crearImport(Sorteo $sorteo, array $cartones, string $prefijoDni = 'dni'
 }
 
 /**
- * Reemplaza el azar por un índice fijo, solo para que el test sea determinista.
+ * Reemplaza el azar por un índice fijo, solo para que el test sea determinista. Falla si el sorteo pide un
+ * rango que no empieza en 0 o que no contiene el índice: así un error en el rango no pasa inadvertido.
  */
 function fijarIndiceSorteado(int $indice): void
 {
@@ -121,6 +131,10 @@ function fijarIndiceSorteado(int $indice): void
 
         public function randomInt(int $min, int $max): int
         {
+            if ($min !== 0 || $this->indice < 0 || $this->indice > $max) {
+                throw new LogicException("El índice fijado ({$this->indice}) no está en el rango pedido [{$min}, {$max}]: el sorteo pide un índice de la lista, desde 0.");
+            }
+
             return $this->indice;
         }
     });

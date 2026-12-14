@@ -14,14 +14,18 @@ export interface WinnerResult {
     premio: string;
     posicion_sorteo: number;
     total_ganadores: number;
-    
+    /** Modalidad del sorteo; el padrón es la de siempre. */
+    modalidad?: 'padron' | 'poceada';
+    /** Punto de venta del ticket ganador (solo Poceada). */
+    punto_venta?: string | null;
+
     // Información de depuración
     debug_info?: {
         total_registros: number;
         total_cartones_unicos: number;
         duplicados_ignorados: number;
     };
-    
+
     // Campos heredados o compatibles (opcionales si se eliminan del backend)
     winner?: Participante & { ganador_en?: number; premio?: string }; // Deprecated
     total_participants?: number;

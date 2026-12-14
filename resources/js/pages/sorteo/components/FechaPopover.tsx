@@ -1,6 +1,10 @@
 import { DateTimePicker } from '@/components/DateTimePicker';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import { formatFechaHora } from '@/lib/fechas';
 import { cn } from '@/lib/utils';
 import { CalendarIcon } from 'lucide-react';
@@ -13,7 +17,12 @@ interface FechaPopoverProps {
     invalid?: boolean;
 }
 
-export default function FechaPopover({ value, onChange, label, invalid = false }: FechaPopoverProps) {
+export default function FechaPopover({
+    value,
+    onChange,
+    label,
+    invalid = false,
+}: FechaPopoverProps) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -22,18 +31,30 @@ export default function FechaPopover({ value, onChange, label, invalid = false }
                 <Button
                     type="button"
                     variant="outline"
-                    aria-label={value ? `${label}: ${formatFechaHora(value)}` : label}
+                    aria-label={
+                        value ? `${label}: ${formatFechaHora(value)}` : label
+                    }
                     aria-invalid={invalid}
-                    className={cn('w-full justify-start font-normal', !value && 'text-muted-foreground')}
+                    className={cn(
+                        'w-full justify-start font-normal',
+                        !value && 'text-muted-foreground',
+                    )}
                 >
                     <CalendarIcon />
                     {value ? formatFechaHora(value) : 'Elegir fecha y hora'}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="max-h-[80vh] w-auto max-w-[95vw] space-y-3 overflow-y-auto sm:min-w-md">
+            <PopoverContent
+                align="start"
+                className="max-h-[80vh] w-auto max-w-[95vw] space-y-3 overflow-y-auto sm:min-w-md"
+            >
                 <DateTimePicker value={value} onChange={onChange} />
                 <div className="flex justify-end">
-                    <Button type="button" size="sm" onClick={() => setOpen(false)}>
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setOpen(false)}
+                    >
                         Listo
                     </Button>
                 </div>

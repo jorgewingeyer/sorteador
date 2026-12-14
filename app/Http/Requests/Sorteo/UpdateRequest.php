@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\Sorteo;
 
+use App\Enums\DisenoPantalla;
+use App\Enums\ModalidadSorteo;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateRequest extends FormRequest
 {
@@ -19,6 +22,8 @@ class UpdateRequest extends FormRequest
         return [
             'nombre' => ['required', 'string', 'min:3', 'max:255'],
             'descripcion' => ['nullable', 'string'],
+            'diseno' => ['sometimes', 'nullable', Rule::enum(DisenoPantalla::class)],
+            'modalidad' => ['sometimes', Rule::enum(ModalidadSorteo::class)],
         ];
     }
 
@@ -28,6 +33,8 @@ class UpdateRequest extends FormRequest
             'nombre.required' => 'El nombre es requerido',
             'nombre.min' => 'El nombre debe tener al menos 3 caracteres',
             'nombre.max' => 'El nombre no puede tener más de 255 caracteres',
+            'diseno.enum' => 'Elige un diseño de la lista.',
+            'modalidad.enum' => 'Elige una modalidad de la lista.',
         ];
     }
 }

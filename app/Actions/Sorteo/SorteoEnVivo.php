@@ -30,6 +30,7 @@ abstract class SorteoEnVivo extends Action
         self::guardar($instancia->sorteo_id, [
             'id' => self::id($turno),
             'instancia_sorteo_id' => $instancia->id,
+            'instancia_nombre' => $instancia->nombre,
             'inicio_ms' => now()->getTimestampMs(),
             'ganador' => null,
             'cancelado' => false,
@@ -44,10 +45,30 @@ abstract class SorteoEnVivo extends Action
     public static function mostrar(InstanciaSorteo $instancia, string $turno, array $resultado): void
     {
         self::cambiar($instancia, $turno, [
-            'ganador' => array_intersect_key($resultado, array_flip([
-                'carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp',
-            ])),
+            'ganador' => [
+                ...array_intersect_key($resultado, array_flip([
+                    'carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp',
+                ])),
+                ...self::datosDeModalidad($instancia, $resultado),
+            ],
         ]);
+    }
+
+    /**
+     * Lo que la pantalla necesita para nombrar al ganador según la modalidad: la de las pantallas
+     * que siguen el sorteo y la de la que lo realiza salen de acá.
+     *
+     * @param  array<string, mixed>  $resultado  Respuesta de ExecuteSorteoAction
+     * @return array{modalidad: string, punto_venta: string|null}
+     */
+    public static function datosDeModalidad(InstanciaSorteo $instancia, array $resultado): array
+    {
+        $ticket = $instancia->sorteo->esPoceada() ? ($resultado['ganadores'][0]->ticketPoceada ?? null) : null;
+
+        return [
+            'modalidad' => $instancia->sorteo->modalidad->value,
+            'punto_venta' => $ticket?->puntoDeVenta(),
+        ];
     }
 
     /**
@@ -59,7 +80,10 @@ abstract class SorteoEnVivo extends Action
     }
 
     /**
-     * @return array{id: string, instancia_sorteo_id: int, transcurrido_ms: int, segundos: int, ganador: array<string, mixed>|null, cancelado: bool}|null
+     * El nombre de la instancia es el de la que se está sorteando, que puede no ser la próxima pendiente
+     * que la pantalla muestra en reposo.
+     *
+     * @return array{id: string, instancia_sorteo_id: int, instancia_nombre: string|null, transcurrido_ms: int, segundos: int, ganador: array<string, mixed>|null, cancelado: bool}|null
      */
     public static function estado(int $sorteoId): ?array
     {
@@ -72,6 +96,7 @@ abstract class SorteoEnVivo extends Action
         return [
             'id' => $enVivo['id'],
             'instancia_sorteo_id' => $enVivo['instancia_sorteo_id'],
+            'instancia_nombre' => $enVivo['instancia_nombre'] ?? null,
             'transcurrido_ms' => (int) (now()->getTimestampMs() - $enVivo['inicio_ms']),
             'segundos' => TurnoDeSorteo::SEGUNDOS,
             'ganador' => $enVivo['ganador'],

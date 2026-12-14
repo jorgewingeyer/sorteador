@@ -16,10 +16,16 @@ export function CountdownOverlay({ value }: CountdownOverlayProps) {
     return (
         <div
             className="fixed inset-0 z-[55] flex flex-col items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, #063565 0%, #084B8A 25%, #042242 50%, #084B8A 75%, #063565 100%)' }}
+            style={{
+                background:
+                    'linear-gradient(135deg, #063565 0%, #084B8A 25%, #042242 50%, #084B8A 75%, #063565 100%)',
+            }}
         >
             {/* El key fuerza el remontaje en cada cambio de valor, re-disparando la animación */}
-            <div key={value} className="animate-in zoom-in-75 fade-in duration-300 flex flex-col items-center gap-4">
+            <div
+                key={value}
+                className="flex animate-in flex-col items-center gap-4 duration-300 zoom-in-75 fade-in"
+            >
                 <span
                     style={{
                         fontSize: 'clamp(10rem, 45vmin, 45rem)',
@@ -37,7 +43,7 @@ export function CountdownOverlay({ value }: CountdownOverlayProps) {
 
                 {!isGo && (
                     <p
-                        className="text-white/40 uppercase tracking-[0.5em] font-bold"
+                        className="font-bold tracking-[0.5em] text-white/40 uppercase"
                         style={{ fontSize: 'clamp(0.75rem, 2vmin, 1.75rem)' }}
                     >
                         Preparando sorteo...
@@ -46,7 +52,7 @@ export function CountdownOverlay({ value }: CountdownOverlayProps) {
 
                 {isGo && (
                     <p
-                        className="text-yellow-300/80 uppercase tracking-[0.4em] font-bold"
+                        className="font-bold tracking-[0.4em] text-yellow-300/80 uppercase"
                         style={{ fontSize: 'clamp(0.875rem, 2.5vmin, 2rem)' }}
                     >
                         ¡Sorteo en curso!

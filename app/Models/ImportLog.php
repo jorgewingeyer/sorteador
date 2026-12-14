@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ImportStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ImportLog extends Model
 {
@@ -21,6 +22,13 @@ class ImportLog extends Model
         'processed_chunks',
         'error_log',
         'user_id',
+        'sha256',
+        'archivo',
+        'resumen',
+        'confirmada_en',
+        'descartada_en',
+        'confirmada_por',
+        'descartada_por',
     ];
 
     protected $hidden = [
@@ -31,6 +39,9 @@ class ImportLog extends Model
         'processed_chunks' => 'array',
         'error_log' => 'array',
         'status' => ImportStatus::class,
+        'resumen' => 'array',
+        'confirmada_en' => 'datetime',
+        'descartada_en' => 'datetime',
     ];
 
     public function sorteo(): BelongsTo
@@ -41,6 +52,14 @@ class ImportLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return HasMany<TicketPoceada, $this>
+     */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(TicketPoceada::class);
     }
 
     /**

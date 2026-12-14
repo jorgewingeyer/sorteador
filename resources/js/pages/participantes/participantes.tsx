@@ -1,11 +1,18 @@
-import AppLayout from "@/layouts/app-layout";
-import PageWrapper from "@/components/PageWrapper";
-import { BreadcrumbItem } from "@/types";
-import ImportCSV from "./components/importcsv";
-import ParticipantesList, { ParticipanteListResponse } from "./components/participantesList";
-import ImportLogsList from "./components/ImportLogsList";
-import SelectSorteo from "./components/SelectSorteo";
-import { SorteoItem } from "@/types/sorteo";
+import PageSection from '@/components/PageSection';
+import PageWrapper from '@/components/PageWrapper';
+import { ResetWinnersDialog } from '@/components/ResetWinnersDialog';
+import { Button } from '@/components/ui/button';
+import AppLayout from '@/layouts/app-layout';
+import sorteoRoutes from '@/routes/sorteo';
+import { BreadcrumbItem } from '@/types';
+import { SorteoItem } from '@/types/sorteo';
+import { Link } from '@inertiajs/react';
+import ImportCSV from './components/importcsv';
+import ImportLogsList from './components/ImportLogsList';
+import ParticipantesList, {
+    ParticipanteListResponse,
+} from './components/participantesList';
+import SelectSorteo from './components/SelectSorteo';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -22,7 +29,13 @@ interface Props {
     maxUploadKb: number;
 }
 
-export default function Participantes({ sorteoId, sorteo, sorteos, participantes, maxUploadKb }: Props) {
+export default function Participantes({
+    sorteoId,
+    sorteo,
+    sorteos,
+    participantes,
+    maxUploadKb,
+}: Props) {
     if (!sorteoId) {
         return (
             <AppLayout breadcrumbs={breadcrumbs}>
@@ -34,13 +47,55 @@ export default function Participantes({ sorteoId, sorteo, sorteos, participantes
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <PageWrapper
-                title={sorteo?.nombre ? `Participantes: ${sorteo.nombre}` : "Participantes"}
+                title={
+                    sorteo?.nombre
+                        ? `Participantes: ${sorteo.nombre}`
+                        : 'Participantes'
+                }
                 description="Mantén un registro de todos los participantes en tu sorteo."
             >
-                <ImportCSV initialSorteoId={sorteoId} maxUploadKb={maxUploadKb} />
-                <ImportLogsList sorteoId={sorteoId} />
-                <ParticipantesList initialSorteoId={sorteoId} initialData={participantes} sorteos={sorteos} />
+                {sorteo?.modalidad === 'poceada' ? (
+                    <PageSection
+                        title="Archivos de la Poceada"
+                        description="Este sorteo es de modalidad Estímulo Poceada."
+                        size="large"
+                    >
+                        <div className="space-y-3 text-sm">
+                            <p className="text-muted-foreground">
+                                No tiene padrón: sus archivos de tickets se
+                                suben, se revisan y se confirman desde la página
+                                del sorteo.
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link
+                                        href={sorteoRoutes.show.url(sorteo.id)}
+                                    >
+                                        Ir a la página del sorteo
+                                    </Link>
+                                </Button>
+                                <ResetWinnersDialog
+                                    sorteos={sorteos}
+                                    defaultSorteoId={sorteo.id}
+                                />
+                            </div>
+                        </div>
+                    </PageSection>
+                ) : (
+                    <>
+                        <ImportCSV
+                            initialSorteoId={sorteoId}
+                            maxUploadKb={maxUploadKb}
+                        />
+                        <ImportLogsList sorteoId={sorteoId} />
+                        <ParticipantesList
+                            initialSorteoId={sorteoId}
+                            initialData={participantes}
+                            sorteos={sorteos}
+                        />
+                    </>
+                )}
             </PageWrapper>
         </AppLayout>
-    )
+    );
 }

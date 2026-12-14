@@ -1,0 +1,31 @@
+/* Base de las escenas 3D: un fondo en CSS (si la escena no pinta el suyo) y el lienzo encima. */
+.escenario-festivo .e3d-fondo {
+    position: absolute;
+    inset: 0;
+}
+.escenario-festivo[data-theme='urna'] .e3d-fondo {
+    background: radial-gradient(
+        ellipse 120% 90% at 50% 18%,
+        #5a2491 0%,
+        #2e0f55 40%,
+        #14062b 75%,
+        #08020f 100%
+    );
+}
+.escenario-festivo[data-theme='bolillero'] .e3d-fondo {
+    background: radial-gradient(
+        ellipse 110% 90% at 50% 22%,
+        #5b3416 0%,
+        #2e1809 45%,
+        #140a04 80%,
+        #080402 100%
+    );
+}
+.escenario-festivo .e3d-lienzo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    display: block;
+}

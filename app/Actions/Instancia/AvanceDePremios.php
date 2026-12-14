@@ -3,7 +3,6 @@
 namespace App\Actions\Instancia;
 
 use App\Actions\Action;
-use App\Models\Ganador;
 use App\Models\InstanciaSorteo;
 use App\Models\PremioInstancia;
 
@@ -25,10 +24,7 @@ abstract class AvanceDePremios extends Action
      */
     public static function execute(InstanciaSorteo $instancia): array
     {
-        $sorteadosPorPremio = $instancia->ganadores()
-            ->get(['premio_instancia_id', 'carton_number'])
-            ->groupBy('premio_instancia_id')
-            ->map(fn ($ganadores): int => $ganadores->unique(fn (Ganador $ganador): string => $ganador->carton_number)->count());
+        $sorteadosPorPremio = collect(CupoDePremios::cartonesPorPremio($instancia));
 
         $premios = $instancia->premiosInstancia()->with('premio')->orderBy('posicion')->get()
             ->map(fn (PremioInstancia $asignado): array => [

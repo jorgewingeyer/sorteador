@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Actions\Sorteo\TurnoDeSorteo;
 use App\Models\Ganador;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -37,7 +38,7 @@ it('lets an authenticated user run the sorteo and records who did it', function 
 
     realizarSorteo($this->caso->instancia->id, $turno)
         ->assertOk()
-        ->assertJson(['status' => 'success', 'total_ganadores' => 1]);
+        ->assertJson(['status' => 'success', 'total_ganadores' => 1, 'modalidad' => 'padron', 'punto_venta' => null]);
 
     expect(Ganador::sole()->user_id)->toBe($this->user->id);
 });
@@ -103,7 +104,7 @@ it('releases the turn when the draw is rejected', function () {
     $turno = pedirTurno($this->caso->instancia->id)->json('turno');
     $this->caso->sorteo->update(['is_active' => false]);
 
-    realizarSorteo($this->caso->instancia->id, $turno)->assertServerError();
+    realizarSorteo($this->caso->instancia->id, $turno)->assertUnprocessable();
 
     $this->caso->sorteo->update(['is_active' => true]);
     pedirTurno($this->caso->instancia->id)->assertOk();
@@ -137,4 +138,66 @@ it('rejects an instance that does not exist', function () {
 
 it('has a single way to run a sorteo', function () {
     expect(Route::has('instancias.execute'))->toBeFalse();
+});
+
+it('tells the screen that draws the ticket wording and the point of sale', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000777']]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    App\Actions\Poceada\ArmarListaPoceada::execute($diaria->id);
+    $this->actingAs($this->user);
+    $turno = pedirTurno($diaria->id)->assertOk()->json('turno');
+
+    realizarSorteo($diaria->id, $turno)
+        ->assertOk()
+        ->assertJson([
+            'carton_number' => '000000000000000777',
+            'modalidad' => 'poceada',
+            'punto_venta' => 'Zona 1 · Agencia 002 · Subagencia 04',
+        ]);
+});
+
+it('keeps the turn while a slow draw runs past the countdown', function () {
+    $this->actingAs($this->user);
+    $respuesta = pedirTurno($this->caso->instancia->id);
+    $turno = $respuesta->json('turno');
+
+    expect(TurnoDeSorteo::usar($this->caso->instancia, $turno))->toBeTrue();
+
+    // Mientras el sorteo se realiza, aunque pase la cuenta regresiva, nadie más puede tomar el turno
+    $this->travel($respuesta->json('segundos') + 30)->seconds();
+
+    expect(TurnoDeSorteo::enCurso($this->caso->sorteo->id))->toBeTrue();
+
+    $this->actingAs(User::factory()->create());
+    pedirTurno($this->caso->instancia->id)->assertConflict();
+
+    $this->travel(TurnoDeSorteo::SEGUNDOS_DE_EJECUCION)->seconds();
+
+    expect(TurnoDeSorteo::enCurso($this->caso->sorteo->id))->toBeFalse();
+});
+
+it('frees the sorteo a few seconds after the result, not when the countdown would have ended', function () {
+    $this->actingAs($this->user);
+    $respuesta = pedirTurno($this->caso->instancia->id);
+    $this->travel($respuesta->json('segundos') - 1)->seconds();
+
+    realizarSorteo($this->caso->instancia->id, $respuesta->json('turno'))->assertOk();
+
+    $this->travel(TurnoDeSorteo::SEGUNDOS_DE_PRESENTACION - 1)->seconds();
+    pedirTurno($this->caso->instancia->id)->assertConflict();
+
+    $this->travel(2)->seconds();
+    pedirTurno($this->caso->instancia->id)->assertOk();
+});
+
+it('does not extend a turn that another draw took after it expired', function () {
+    $this->actingAs($this->user);
+    $viejo = pedirTurno($this->caso->instancia->id)->json('turno');
+    $this->travel(TurnoDeSorteo::SEGUNDOS + 1)->seconds();
+    $nuevo = pedirTurno($this->caso->instancia->id)->assertOk()->json('turno');
+
+    TurnoDeSorteo::terminar($this->caso->instancia, $viejo);
+
+    expect(TurnoDeSorteo::usar($this->caso->instancia, $nuevo))->toBeTrue();
 });

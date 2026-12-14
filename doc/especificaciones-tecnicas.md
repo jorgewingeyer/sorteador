@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `eba63fd` de la rama `main` |
+| Código fuente | Commit `e638ebc` de la rama `main` |
 | PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
 | Laravel Framework | 13.46.0 |
 | Laravel Fortify | 1.45.0 |
@@ -65,7 +65,7 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Services/Randomizer/CryptographicRandomizer.php` | Generador (`random_int`) | `8ffb6e147a98842b6d4128a38fc69b8bd150649caab1b262aace620f7f8fd481` |
 | `app/Providers/AppServiceProvider.php` | Asocia el contrato con el generador | `c8ac52ecd7c85516a00b0126821a7ae9faa6c176f18935e0382848de230feed0` |
 | `app/Actions/Sorteo/ExecuteSorteoAction.php` | Procedimiento del sorteo (sección 7) | `7bef33ecf22278e4f95f5e6944be2c97f392a49728ab1d39cbcea7cd71676744` |
-| `app/Actions/Sorteo/ReglasDeModalidad.php` | Reglas de cada modalidad: origen, exclusiones, vigencia de la lista y registro del ganador | `ad45bff3b071bef73ced289ede99767e7663a2d5d8ea2f8b876d3d7036500235` |
+| `app/Actions/Sorteo/ReglasDeModalidad.php` | Reglas de cada modalidad: origen, exclusiones, vigencia de la lista y registro del ganador | `752b47213949308c0dab257af488959814e5ce9711daba5edecd56bf34be5dd2` |
 | `app/Actions/Sorteo/VerificarSorteoPosible.php` | Revisión previa al turno | `4b2c2434283d7b44a1f795e038443209253f24662eda26db7390271307cbaec3` |
 | `app/Actions/Sorteo/TurnoDeSorteo.php` | Turno (sección 8) | `372d47c9a2ca8c29af65cbda9a6f7c2bcc53b6eda59a3fbb6bdabd1ec77f8bd1` |
 | `app/Http/Controllers/SorteoController.php` | Pedidos de turno y de sorteo | `935795f43f23b418e393580b659b70bb4634b8de172ebee23fa66c413590002a` |
@@ -79,7 +79,7 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Actions/Poceada/LeerLineaPoceada.php` | Estímulo Poceada: lectura de cada línea | `c63e4cbdfd496d34a28cdcb5ebdbfbb83ee07eace9f47089c79470b8868863ed` |
 | `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `b06631063e49fa97330ad07ec52bf6554f11a06d904e5cc885cbcc714ba7d82d` |
 | `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `96bff426ce4e93b57214fdf6e81cc64b66bf3a26707f2141dfb7f72e10a05d60` |
-| `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `9c480a1abc65937a19d567ef0805c6566e57409571498c39dffd5855523395af` |
+| `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `7d612be7f5d66409d078dc50f0d629017bb2f0f0cc7651c7428e6a0672478640` |
 | `app/Actions/Poceada/DescartarImportacionPoceada.php` | Estímulo Poceada: descarte | `6f0d81efa8ec96f94372d148c59be6246fbd15b8812d3bb806d9bbb79fdeab83` |
 | `app/Actions/Poceada/ArmarListaPoceada.php` | Estímulo Poceada: lista de la instancia | `ec61a5a0e3f1367741993998de6a888fd13a10027fc0f827acc0e9655cc43089` |
 | `app/Jobs/PrepararListasDeSorteo.php` | Trabajo de la cola que arma las listas | `562ade2358b90c8d791d2549443605a2367a6ea7bd497f34d9cba517f5ab90b6` |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `4398ad8d932443c9715d7046ae6208da3016602e6f2a9824c8a37d85a20c12fd`.
+En el commit indicado el resultado es `39c4cda765fcc26ef31d3f2e2a5cb99fa630c14872e552959c6e6d2f21214eec`.
 
 ## 3. Arquitectura
 

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Sorteo;
 
 use App\Models\Sorteo;
 use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ResetearGanadoresRequest extends FormRequest
@@ -17,7 +18,7 @@ class ResetearGanadoresRequest extends FormRequest
      * Se resetea un sorteo por vez, con confirmación escrita: hay que escribir el nombre exacto del sorteo
      * (sin contar espacios al principio ni al final) y el motivo, que queda registrado.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {

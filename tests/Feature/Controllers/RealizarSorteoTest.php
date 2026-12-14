@@ -1,10 +1,12 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Actions\Poceada\ArmarListaPoceada;
 use App\Actions\Sorteo\TurnoDeSorteo;
 use App\Models\Ganador;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     $this->caso = crearSorteo(cantidades: [3], cartones: ['1001', '1002', '1003', '1004', '1005']);
@@ -15,12 +17,12 @@ beforeEach(function () {
 /**
  * Pide turno para sortear la instancia y devuelve la respuesta.
  */
-function pedirTurno(int $instanciaId): Illuminate\Testing\TestResponse
+function pedirTurno(int $instanciaId): TestResponse
 {
     return test()->postJson(route('api.sorteo.iniciar'), ['instancia_sorteo_id' => $instanciaId]);
 }
 
-function realizarSorteo(int $instanciaId, ?string $turno): Illuminate\Testing\TestResponse
+function realizarSorteo(int $instanciaId, ?string $turno): TestResponse
 {
     return test()->postJson(route('api.sorteo.realizar'), ['instancia_sorteo_id' => $instanciaId, 'turno' => $turno]);
 }
@@ -144,7 +146,7 @@ it('tells the screen that draws the ticket wording and the point of sale', funct
     $sorteo = sorteoPoceada();
     cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000777']]);
     $diaria = diariaPoceada($sorteo, '2026-12-21');
-    App\Actions\Poceada\ArmarListaPoceada::execute($diaria->id);
+    ArmarListaPoceada::execute($diaria->id);
     $this->actingAs($this->user);
     $turno = pedirTurno($diaria->id)->assertOk()->json('turno');
 

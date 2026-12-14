@@ -18,6 +18,7 @@ use App\Http\Requests\Instancia\RemovePremioRequest;
 use App\Http\Requests\Instancia\SaveRequest;
 use App\Http\Resources\InstanciaSorteoResource;
 use App\Http\Resources\Premios\PremioResource;
+use App\Http\Resources\SorteoResource;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Illuminate\Database\QueryException;
@@ -57,7 +58,7 @@ class InstanciaSorteoController extends Controller
 
         return Inertia::render('sorteo/instancia', [
             'instancia' => (new InstanciaSorteoResource($instancia))->resolve(),
-            'sorteo' => (new \App\Http\Resources\SorteoResource($instancia->sorteo))->resolve(),
+            'sorteo' => (new SorteoResource($instancia->sorteo))->resolve(),
             'participantsCount' => $participantsCount,
             'avance' => AvanceDePremios::execute($instancia),
             'paso' => SiguientePaso::execute($instancia, $instancia->sorteo, $instancia->sorteo->ultimoImport)->value,

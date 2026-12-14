@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ArchivosPoceadaController;
 use App\Http\Controllers\Auth\CambioDeContrasenaController;
+use App\Http\Controllers\CuentasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PantallaAjustesController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\ParticipantesController;
 use App\Http\Controllers\PremioController;
 use App\Http\Controllers\PremiosDelSorteoController;
 use App\Http\Controllers\SorteoController;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -75,6 +77,14 @@ Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function ()
     Route::post('entregas', [\App\Http\Controllers\EntregaPremioController::class, 'store'])->name('entregas.store');
     Route::get('entregas/{entrega}/download-receipt', [\App\Http\Controllers\EntregaPremioController::class, 'downloadReceipt'])->name('entregas.downloadReceipt');
     Route::get('entregas/{entrega}/evidencia', [\App\Http\Controllers\EntregaPremioController::class, 'evidencia'])->name('entregas.evidencia');
+
+    Route::middleware('can:administrar,'.User::class)->prefix('cuentas')->name('cuentas.')->group(function () {
+        Route::get('/', [CuentasController::class, 'index'])->name('index');
+        Route::post('/', [CuentasController::class, 'store'])->name('store');
+        Route::post('{cuenta}/restablecer', [CuentasController::class, 'restablecer'])->name('restablecer');
+        Route::post('{cuenta}/desactivar', [CuentasController::class, 'desactivar'])->name('desactivar');
+        Route::post('{cuenta}/reactivar', [CuentasController::class, 'reactivar'])->name('reactivar');
+    });
 });
 
 require __DIR__.'/settings.php';

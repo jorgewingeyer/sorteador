@@ -25,6 +25,16 @@ class User extends Authenticatable
     ];
 
     /**
+     * Los mismos valores por defecto que la base, para que una cuenta recién creada los tenga sin releerla.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'es_administrador' => false,
+        'debe_cambiar_contrasena' => false,
+    ];
+
+    /**
      * The attributes that should be hidden for serialization.
      *
      * @var list<string>

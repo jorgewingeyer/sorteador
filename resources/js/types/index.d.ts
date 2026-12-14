@@ -41,6 +41,11 @@ export interface User {
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
+    /** El administrador de cuentas: el único que ve la sección Cuentas. */
+    es_administrador: boolean;
+    /** Tiene una contraseña generada por el sistema y debe cambiarla antes de usar el panel. */
+    debe_cambiar_contrasena: boolean;
+    desactivada_en: string | null;
     created_at: string;
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...

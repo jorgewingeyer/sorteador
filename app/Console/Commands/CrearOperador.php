@@ -2,24 +2,23 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\Cuentas\CrearCuenta;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Da de alta a un operador del panel con una contraseña aleatoria, que se muestra una sola vez.
+ * Da de alta a un operador del panel con una contraseña aleatoria, que se muestra una sola vez y que el
+ * operador cambia al ingresar. Queda en el registro de acciones, sin usuario, con origen consola.
  *
- * El registro está cerrado: este es el camino para crear cuentas fuera del entorno de desarrollo.
+ * Las cuentas las crea el administrador desde el panel; este comando es el respaldo del equipo técnico. Con
+ * --administrador crea al administrador en una instalación nueva, si todavía no hay uno.
  */
 class CrearOperador extends Command
 {
-    /**
-     * Largo de la contraseña generada: letras mayúsculas, minúsculas y números.
-     */
-    private const LARGO_DE_LA_CONTRASENA = 24;
-
     /**
      * The name and signature of the console command.
      *
@@ -27,7 +26,8 @@ class CrearOperador extends Command
      */
     protected $signature = 'operadores:crear
         {email : Correo con el que el operador ingresa al panel}
-        {nombre : Nombre completo del operador}';
+        {nombre : Nombre completo del operador}
+        {--administrador : Crea al administrador de cuentas, si todavía no hay uno}';
 
     /**
      * The console command description.
@@ -64,19 +64,22 @@ class CrearOperador extends Command
             return self::FAILURE;
         }
 
-        $contrasena = Str::password(self::LARGO_DE_LA_CONTRASENA, symbols: false);
+        $administrador = (bool) $this->option('administrador');
 
-        $operador = new User([
-            'name' => $datos['nombre'],
-            'email' => $datos['email'],
-            'password' => $contrasena,
-        ]);
-        $operador->forceFill(['email_verified_at' => now()])->save();
+        try {
+            ['cuenta' => $operador, 'contrasena' => $contrasena] = CrearCuenta::execute($datos['email'], $datos['nombre'], null, $administrador);
+        } catch (ValidationException $e) {
+            foreach ($e->validator->errors()->all() as $error) {
+                $this->error($error);
+            }
 
-        $this->info("Operador creado: {$operador->name} <{$operador->email}>");
+            return self::FAILURE;
+        }
+
+        $this->info(($administrador ? 'Administrador creado' : 'Operador creado').": {$operador->name} <{$operador->email}>");
         $this->line("Contraseña: {$contrasena}");
-        $this->warn('Entrégala al operador por un medio seguro: no se vuelve a mostrar ni queda guardada en ningún registro.');
-        $this->line('Al ingresar, el operador puede cambiarla en Ajustes > Contraseña y activar la verificación en dos pasos.');
+        $this->warn('Entrégala por un medio seguro: no se vuelve a mostrar ni queda guardada en ningún registro.');
+        $this->line('Al ingresar tendrá que cambiarla. Después puede activar la verificación en dos pasos en Ajustes.');
 
         return self::SUCCESS;
     }

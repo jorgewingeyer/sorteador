@@ -7,7 +7,8 @@ use Illuminate\Http\UploadedFile;
 
 class ImportarArchivoRequest extends FormRequest
 {
-    public const MAX_UPLOAD_KB = 102400;
+    /** 300 MB: un archivo de la Poceada puede llegar a unos 175 MB (1,5 millones de tickets). */
+    public const MAX_UPLOAD_KB = 307200;
 
     /**
      * Tamaño máximo real: el de la aplicación o el que acepta PHP, el que sea menor.

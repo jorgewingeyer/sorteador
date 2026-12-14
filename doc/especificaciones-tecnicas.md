@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `571481e` de la rama `main` |
+| Código fuente | Commit `1740e9e` de la rama `main` |
 | PHP | 8.2 o posterior. Desarrollo y ensayos: 8.4.18 |
 | Laravel Framework | 12.75.0 |
 | Laravel Fortify | 1.32.1 |
@@ -77,8 +77,8 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Actions/Participantes/CleanParticipantesAction.php` | Padrón: lista de la instancia | `097ab550fcb6197fd9f1cb170723a1477527cb2dfd35d5df3e57192afabfb26f` |
 | `app/Actions/Participantes/PrepararListas.php` | Armado automático de listas | `0f4640fbf9ee06b3be972cc3d1dc605e3e53f5ac5527cb8744028c45df2f91fe` |
 | `app/Actions/Poceada/LeerLineaPoceada.php` | Estímulo Poceada: lectura de cada línea | `c63e4cbdfd496d34a28cdcb5ebdbfbb83ee07eace9f47089c79470b8868863ed` |
-| `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `cb1038cfeda03e7cd5086367744d1c5b5889072b1a08aa46648203354dc06864` |
-| `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `827e4d04f260aca9ce30e5dece138488253f116c28e7965220f62ea3e8410032` |
+| `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `b06631063e49fa97330ad07ec52bf6554f11a06d904e5cc885cbcc714ba7d82d` |
+| `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `96bff426ce4e93b57214fdf6e81cc64b66bf3a26707f2141dfb7f72e10a05d60` |
 | `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `9c480a1abc65937a19d567ef0805c6566e57409571498c39dffd5855523395af` |
 | `app/Actions/Poceada/DescartarImportacionPoceada.php` | Estímulo Poceada: descarte | `6f0d81efa8ec96f94372d148c59be6246fbd15b8812d3bb806d9bbb79fdeab83` |
 | `app/Actions/Poceada/ArmarListaPoceada.php` | Estímulo Poceada: lista de la instancia | `ec61a5a0e3f1367741993998de6a888fd13a10027fc0f827acc0e9655cc43089` |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `d5077c6b145b3ad68ea34027224bb8d837e284911fae572a0be31ee8c9852b93`.
+En el commit indicado el resultado es `8368f4e57fb722afc31f975c858724c1c81f69ef2b88a5c3180ee05c7dc94a1e`.
 
 ## 3. Arquitectura
 

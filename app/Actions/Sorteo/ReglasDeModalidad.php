@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
@@ -151,7 +152,7 @@ abstract class ReglasDeModalidad extends Action
      *
      * @throws RuntimeException Si la instancia ya finalizó o el origen de los participantes no está completo.
      * @throws Exception Si en Poceada la instancia finalizó, tiene ganadores, es la final con diarias pendientes, hay un archivo sin terminar o la lista ya está al día.
-     * @throws \Illuminate\Validation\ValidationException Si hay un sorteo en curso.
+     * @throws ValidationException Si hay un sorteo en curso.
      */
     public static function armarLista(InstanciaSorteo $instancia): array
     {

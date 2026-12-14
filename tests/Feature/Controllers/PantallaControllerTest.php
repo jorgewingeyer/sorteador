@@ -9,6 +9,7 @@ use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\PremioInstancia;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
 
 /**
  * Inicia un sorteo desde la administración y devuelve la respuesta.
@@ -23,12 +24,12 @@ function iniciarEnVivo(InstanciaSorteo $instancia): array
         ->json();
 }
 
-function terminarEnVivo(InstanciaSorteo $instancia, string $turno): Illuminate\Testing\TestResponse
+function terminarEnVivo(InstanciaSorteo $instancia, string $turno): TestResponse
 {
     return test()->postJson(route('api.sorteo.realizar'), ['instancia_sorteo_id' => $instancia->id, 'turno' => $turno]);
 }
 
-function pantalla(): Illuminate\Testing\TestResponse
+function pantalla(): TestResponse
 {
     return test()->getJson(route('api.pantalla'))->assertOk();
 }

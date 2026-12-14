@@ -3,6 +3,7 @@
 use App\Actions\Instancia\UpdateInstancia;
 use App\Actions\Instancia\VerificarTipoYFechaDeVenta;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
+use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Enums\ModalidadSorteo;
 use App\Enums\TipoInstancia;
@@ -89,7 +90,7 @@ it('refuses to change the modality once a file was loaded', function () {
 
 it('lets the modality change when the only file was discarded', function () {
     $sorteo = sorteoPoceada();
-    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']], App\Enums\ImportStatus::Descartada);
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']], ImportStatus::Descartada);
 
     $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Poceada Test', 'modalidad' => 'padron'])
         ->assertSessionHasNoErrors();

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Participantes\GetAllParticipantes;
+use App\Actions\Participantes\GetParticipantesStats;
 use App\Actions\Participantes\ImportParticipantesFromCSV;
 use App\Http\Requests\Participantes\ImportRequest;
+use App\Http\Resources\SorteoResource;
 use App\Models\ImportLog;
+use App\Models\Sorteo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,10 +26,10 @@ class ParticipantesController extends Controller
         $sorteoId = $request->query('sorteo_id');
         $sorteo = null;
         if ($sorteoId) {
-            $sorteo = \App\Models\Sorteo::find($sorteoId);
+            $sorteo = Sorteo::find($sorteoId);
         }
 
-        $sorteos = \App\Models\Sorteo::query()
+        $sorteos = Sorteo::query()
             ->whereNull('hidden_at')
             ->when($sorteo, fn ($query) => $query->orWhere('id', $sorteo->id))
             ->orderBy('created_at', 'desc')
@@ -39,7 +42,7 @@ class ParticipantesController extends Controller
 
         return Inertia::render('participantes/participantes', [
             'sorteoId' => $sorteoId,
-            'sorteo' => $sorteo ? (new \App\Http\Resources\SorteoResource($sorteo))->resolve() : null,
+            'sorteo' => $sorteo ? (new SorteoResource($sorteo))->resolve() : null,
             'sorteos' => $sorteos,
             'participantes' => $participantes,
             'maxUploadKb' => ImportRequest::maxUploadKb(),
@@ -101,7 +104,7 @@ class ParticipantesController extends Controller
      */
     public function stats(Request $request): JsonResponse
     {
-        return \App\Actions\Participantes\GetParticipantesStats::execute([
+        return GetParticipantesStats::execute([
             'sorteo_id' => (int) $request->query('sorteo_id', 0),
         ]);
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArchivosPoceadaController;
+use App\Http\Controllers\Auth\CambioDeContrasenaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PantallaAjustesController;
@@ -12,7 +13,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware('auth')->group(function () {
+    Route::get('cambiar-contrasena', [CambioDeContrasenaController::class, 'edit'])->name('contrasena.cambiar');
+    Route::put('cambiar-contrasena', [CambioDeContrasenaController::class, 'update'])
+        ->middleware('throttle:6,1')
+        ->name('contrasena.actualizar');
+});
+
+Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     // Sorteos
     Route::get('sorteo', [SorteoController::class, 'index'])->name('sorteo');

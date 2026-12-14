@@ -20,6 +20,11 @@ abstract class DesactivarCuenta extends Action
     public const YA_DESACTIVADA = 'La cuenta ya está desactivada.';
 
     /**
+     * Lo que ve la persona de una cuenta desactivada al ingresar o en su próximo pedido.
+     */
+    public const AVISO_AL_INGRESAR = 'La cuenta está desactivada. Consulta con el administrador.';
+
+    /**
      * @throws ValidationException Si es la del administrador o ya está desactivada.
      */
     public static function execute(User $cuenta, User $autor): void

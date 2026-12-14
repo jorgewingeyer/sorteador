@@ -2,12 +2,16 @@
 
 namespace App\Providers;
 
+use App\Actions\Cuentas\DesactivarCuenta;
 use App\Actions\Fortify\CreateNewUser;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Fortify;
 
@@ -37,6 +41,30 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::createUsersUsing(CreateNewUser::class);
+
+        Fortify::authenticateUsing(self::cuentaQueIngresa(...));
+    }
+
+    /**
+     * La cuenta con ese correo y esa contraseña, o null. Una cuenta desactivada no ingresa: se le avisa solo
+     * si la contraseña es correcta, para no revelar a cualquiera qué cuentas existen. Vale también para las
+     * cuentas con verificación en dos pasos, antes de pedir el código.
+     *
+     * @throws ValidationException Si la cuenta está desactivada.
+     */
+    private static function cuentaQueIngresa(Request $request): ?User
+    {
+        $cuenta = User::query()->where('email', Str::lower(trim((string) $request->input(Fortify::username()))))->first();
+
+        if ($cuenta === null || ! Hash::check((string) $request->input('password'), $cuenta->password)) {
+            return null;
+        }
+
+        if ($cuenta->estaDesactivada()) {
+            throw ValidationException::withMessages([Fortify::username() => [DesactivarCuenta::AVISO_AL_INGRESAR]]);
+        }
+
+        return $cuenta;
     }
 
     /**

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\CerrarSesionDeCuentaDesactivada;
+use App\Http\Middleware\ExigirCambioDeContrasena;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -28,10 +30,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->authenticateSessions();
 
+        $middleware->alias([
+            'contrasena.vigente' => ExigirCambioDeContrasena::class,
+        ]);
+
         // Al principio del grupo, para que también lleven los encabezados las redirecciones de `auth`.
         $middleware->web(prepend: [
             AddSecurityHeaders::class,
         ], append: [
+            CerrarSesionDeCuentaDesactivada::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

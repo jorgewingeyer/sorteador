@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Rama `main`. Commit: a completar al congelar la versión que se presente |
+| Código fuente | Commit `b43775d` de la rama `main` |
 | PHP | 8.2 o posterior. Desarrollo y ensayos: 8.4.18 |
 | Laravel Framework | 12.75.0 |
 | Laravel Fortify | 1.32.1 |
@@ -57,7 +57,7 @@ Datos del servidor de producción, a completar por el responsable:
 | Responsable técnico | |
 | Commit publicado y fecha | |
 
-Archivos que deciden quién participa y quién gana, con su SHA-256 en la versión presentada:
+Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit indicado:
 
 | Archivo | Función | SHA-256 |
 |---|---|---|
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En la versión presentada el resultado es `cd2d97554ea06c034b58e52bcdac0270a3b8012359b6d7ec4614cb5382977b3d`.
+En el commit indicado el resultado es `cd2d97554ea06c034b58e52bcdac0270a3b8012359b6d7ec4614cb5382977b3d`.
 
 ## 3. Arquitectura
 

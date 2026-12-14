@@ -109,6 +109,35 @@ it('processes a file into tickets waiting for confirmation', function () {
     ]);
 });
 
+it('stores every field of each ticket', function () {
+    Carbon::setTestNow('2026-12-21 22:30:15');
+    $sorteo = sorteoPoceada();
+
+    $import = ImportarArchivoPoceada::execute(archivoPoceada([
+        lineaPoceada(['id_ticket' => '123456789012345678', 'estado' => 'R', 'fecha' => '22122026', 'hora' => '235958']),
+        lineaPoceada(['zona' => '9', 'agencia' => '120', 'subagencia' => '07', 'terminal' => '000000000099', 'nro_sorteo' => '99999', 'id_transaccion' => '9999999999', 'id_ticket' => '000000000000000007', 'importe' => '999999999', 'cantidad' => '12']),
+    ]), $sorteo);
+
+    $filas = DB::table('tickets_poceada')->orderBy('linea')->get()
+        ->map(fn (object $fila): array => collect((array) $fila)->except('id')->map(fn ($valor) => $valor === null ? null : (string) $valor)->all())
+        ->all();
+
+    expect($filas)->toBe([
+        [
+            'sorteo_id' => (string) $sorteo->id, 'import_log_id' => (string) $import->id, 'id_ticket' => '123456789012345678',
+            'fecha_venta' => '2026-12-22', 'vendido_en' => '2026-12-22 23:59:58', 'zona' => '1', 'agencia' => '2', 'subagencia' => '4',
+            'terminal' => '000010141072', 'nro_sorteo' => '2400', 'id_transaccion' => '0000000001', 'importe_centavos' => '150000',
+            'cantidad_apuestas' => '1', 'estado' => 'R', 'linea' => '1', 'created_at' => '2026-12-21 22:30:15',
+        ],
+        [
+            'sorteo_id' => (string) $sorteo->id, 'import_log_id' => (string) $import->id, 'id_ticket' => '000000000000000007',
+            'fecha_venta' => '2026-12-21', 'vendido_en' => '2026-12-21 10:15:00', 'zona' => '9', 'agencia' => '120', 'subagencia' => '7',
+            'terminal' => '000000000099', 'nro_sorteo' => '99999', 'id_transaccion' => '9999999999', 'importe_centavos' => '999999999',
+            'cantidad_apuestas' => '12', 'estado' => null, 'linea' => '2', 'created_at' => '2026-12-21 22:30:15',
+        ],
+    ]);
+});
+
 it('splits large files in blocks of 10,000 lines', function () {
     Queue::fake();
 
@@ -144,6 +173,146 @@ it('splits large files in blocks of 10,000 lines', function () {
         ->and(TicketPoceada::count())->toBe(10001)
         ->and(TicketPoceada::query()->where('id_ticket', '000000000000010000')->value('linea'))->toBe(10000)
         ->and(TicketPoceada::query()->where('id_ticket', '000000000000010001')->value('linea'))->toBe(10001);
+});
+
+/**
+ * Bloques de un recorrido línea por línea con ImportarArchivoPoceada::leerLinea, como referencia.
+ *
+ * @return list<array{0: int, 1: int, 2: int}>
+ */
+function bloquesDeReferencia(string $contenido): array
+{
+    $stream = fopen('php://memory', 'w+b');
+    fwrite($stream, $contenido);
+    rewind($stream);
+
+    $bloques = [];
+    $total = 0;
+    $offset = 0;
+
+    while (($linea = ImportarArchivoPoceada::leerLinea($stream)) !== null) {
+        if ($total % ImportarArchivoPoceada::LINEAS_POR_BLOQUE === 0) {
+            $bloques[] = [$offset, $total + 1, 0];
+        }
+
+        $bloques[count($bloques) - 1][2]++;
+        $total++;
+        $offset += $linea[1];
+    }
+
+    fclose($stream);
+
+    return $bloques;
+}
+
+/**
+ * Archivo subido comprimido con gzip, con el nombre del original, como lo envía el navegador.
+ */
+function archivoComprimido(string $contenido, string $nombre = 'AQP.txt'): UploadedFile
+{
+    return UploadedFile::fake()->createWithContent($nombre, gzencode($contenido));
+}
+
+it('locates the blocks like a line by line reading, compressed or not', function (Closure $contenido, bool $comprimido) {
+    Queue::fake();
+    $contenido = $contenido();
+    $archivo = $comprimido ? archivoComprimido($contenido) : UploadedFile::fake()->createWithContent('AQP.txt', $contenido);
+
+    $import = ImportarArchivoPoceada::execute($archivo, sorteoPoceada());
+
+    $bloques = bloquesDeReferencia($contenido);
+    expect(Queue::pushed(ProcesarBloquePoceada::class)->map(fn (ProcesarBloquePoceada $bloque): array => [
+        $bloque->offset, $bloque->primeraLinea, $bloque->lineas,
+    ])->values()->all())->toBe($bloques)
+        ->and($import->total_rows)->toBe(array_sum(array_column($bloques, 2)))
+        ->and($import->file_size)->toBe(strlen($contenido))
+        ->and($import->sha256)->toBe(hash('sha256', $contenido))
+        ->and(Storage::disk('local')->get($import->archivo))->toBe($contenido);
+})->with([
+    'exactamente 10.000 líneas' => fn (): string => str_repeat("x\n", 10000),
+    '10.000 líneas y una sin fin de línea' => fn (): string => str_repeat("x\n", 10000).'y',
+    'líneas de largos distintos, vacías incluidas' => fn (): string => implode("\n", array_map(fn (int $i): string => str_repeat('a', $i % 50), range(1, 25000))),
+    'CRLF y una línea vacía al final' => fn (): string => str_repeat("abc\r\n", 20000)."\r\n",
+    'solo retorno de carro' => fn (): string => str_repeat("abc\r", 30000),
+    'una línea más larga que lo que se lee de una vez' => fn (): string => str_repeat('z', 3_000_000)."\n".str_repeat("x\n", 10000),
+    'un salto en el borde de una lectura' => fn (): string => str_repeat('a', (1 << 20) - 1)."\n".str_repeat("b\n", 19999).'c',
+])->with(['sin comprimir' => false, 'comprimido' => true]);
+
+it('accepts a file compressed by the browser and keeps the original', function () {
+    $sorteo = sorteoPoceada();
+    $contenido = implode("\r\n", lineasConTicketsCorrelativos(1, 3))."\r\n";
+
+    $import = ImportarArchivoPoceada::execute(archivoComprimido($contenido), $sorteo);
+
+    $import->refresh();
+    expect($import->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($import->file_name)->toBe('AQP.txt')
+        ->and($import->file_size)->toBe(strlen($contenido))
+        ->and($import->sha256)->toBe(hash('sha256', $contenido))
+        ->and($import->archivo)->toBe("poceada/{$sorteo->id}/{$import->sha256}.txt")
+        ->and($import->imported_rows)->toBe(3)
+        ->and(Storage::disk('local')->get($import->archivo))->toBe($contenido);
+});
+
+it('treats the same file as already loaded whether it came compressed or not', function () {
+    $sorteo = sorteoPoceada();
+    $contenido = implode("\r\n", lineasConTicketsCorrelativos(1, 2))."\r\n";
+    ImportarArchivoPoceada::execute(UploadedFile::fake()->createWithContent('AQP.txt', $contenido), $sorteo);
+    ImportLog::query()->update(['status' => ImportStatus::Completada]);
+
+    expect(rechazoDeCargaPoceada(archivoComprimido($contenido), $sorteo)['file'][0])->toStartWith('Este archivo ya está cargado');
+});
+
+it('rejects a compressed file that is damaged, cut or has more than one part', function (Closure $comprimido) {
+    $contenido = implode("\r\n", lineasConTicketsCorrelativos(1, 200))."\r\n";
+    $sorteo = sorteoPoceada();
+
+    expect(rechazoDeCargaPoceada(UploadedFile::fake()->createWithContent('AQP.txt', $comprimido($contenido)), $sorteo))
+        ->toBe(['file' => [ImportarArchivoPoceada::COMPRIMIDO_DANADO]])
+        ->and(ImportLog::count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'dañado' => function (string $contenido): string {
+        $gz = gzencode($contenido);
+        $gz[intdiv(strlen($gz), 2)] = chr(ord($gz[intdiv(strlen($gz), 2)]) ^ 0xFF);
+
+        return $gz;
+    },
+    'cortado' => fn (string $contenido): string => substr(gzencode($contenido), 0, -20),
+    'sin el final' => fn (string $contenido): string => substr(gzencode($contenido), 0, -4),
+    'dos partes' => fn (string $contenido): string => gzencode($contenido).gzencode($contenido),
+]);
+
+it('rejects a compressed file that exceeds 300 MB once decompressed', function () {
+    $ruta = tempnam(sys_get_temp_dir(), 'poceada');
+    $salida = fopen($ruta, 'wb');
+    $compresor = deflate_init(ZLIB_ENCODING_GZIP);
+    $megabyte = str_repeat("0\n", 1 << 19);
+
+    for ($i = 0; $i < 301; $i++) {
+        fwrite($salida, deflate_add($compresor, $megabyte, ZLIB_NO_FLUSH));
+    }
+
+    fwrite($salida, deflate_add($compresor, '', ZLIB_FINISH));
+    fclose($salida);
+
+    try {
+        $errores = rechazoDeCargaPoceada(new UploadedFile($ruta, 'AQP.txt', null, null, true), sorteoPoceada());
+    } finally {
+        @unlink($ruta);
+    }
+
+    expect($errores)->toBe(['file' => ['El archivo no debe superar los 300 MB.']])
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('leaves no temporary file when an upload is rejected', function () {
+    $sorteo = sorteoPoceada();
+    $archivo = archivoPoceada(lineasConTicketsCorrelativos(1, 2));
+    $import = ImportarArchivoPoceada::execute($archivo, $sorteo);
+
+    expect(rechazoDeCargaPoceada(archivoPoceada(lineasConTicketsCorrelativos(3, 4)), $sorteo))->not->toBeNull()
+        ->and(Storage::disk('local')->allFiles())->toBe([$import->refresh()->archivo]);
 });
 
 it('reads the last line when the file has no trailing newline', function (string $separador) {
@@ -190,6 +359,31 @@ it('rejects a ticket already loaded by another import', function () {
         ])
         ->and($import->error_log)->toBe([['line' => 1, 'error' => 'Ticket repetido: ya está cargado en este sorteo.']])
         ->and($import->tickets()->pluck('id_ticket')->all())->toBe(['000000000000000002']);
+});
+
+it('sets apart a ticket already loaded at the start of a full block', function (int $posicion) {
+    $sorteo = sorteoPoceada();
+    $anterior = cargaPoceada($sorteo, ['2026-12-20' => [str_pad((string) $posicion, 18, '0', STR_PAD_LEFT)]]);
+
+    $import = ImportarArchivoPoceada::execute(archivoPoceada(lineasConTicketsCorrelativos(1, 10000)), $sorteo);
+
+    $import->refresh();
+    expect($import->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($import->imported_rows)->toBe(9999)
+        ->and($import->resumen['repetidos'])->toBe(1)
+        ->and($import->resumen['ya_cargados_en'])->toBe([$anterior->id => 1])
+        ->and($import->error_log)->toBe([['line' => $posicion, 'error' => 'Ticket repetido: ya está cargado en este sorteo.']])
+        ->and($import->tickets()->count())->toBe(9999);
+})->with(['primera línea' => 1, 'mitad' => 5000, 'última línea' => 10000]);
+
+it('does not hide an error other than a repeated ticket', function () {
+    Queue::fake();
+    $import = ImportarArchivoPoceada::execute(archivoPoceada(lineasConTicketsCorrelativos(1, 3)), sorteoPoceada());
+    DB::statement('alter table tickets_poceada rename column terminal to terminal_anterior');
+
+    expect(fn () => Queue::pushed(ProcesarBloquePoceada::class)->first()->handle())->toThrow(PDOException::class)
+        ->and($import->refresh()->status)->toBe(ImportStatus::Procesando)
+        ->and($import->processed_chunks)->toBe([]);
 });
 
 it('points to the first line of a ticket repeated in another block of the same file', function () {
@@ -313,7 +507,7 @@ it('locks the sorteo before the import inside the block', function () {
 
     $sorteo = $consultas->search(fn (string $consulta): bool => str_contains($consulta, 'from "sorteos"'));
     $carga = $consultas->search(fn (string $consulta, int $indice): bool => $indice > $sorteo && str_contains($consulta, 'from "import_logs"'));
-    $insercion = $consultas->search(fn (string $consulta): bool => str_starts_with($consulta, 'insert into "tickets_poceada"'));
+    $insercion = $consultas->search(fn (string $consulta): bool => str_starts_with($consulta, 'insert into "tickets_poceada"') || str_starts_with($consulta, 'copy tickets_poceada'));
 
     expect($sorteo)->toBeInt()
         ->and($carga)->toBeGreaterThan($sorteo)

@@ -130,7 +130,7 @@ Solo en sorteos de modalidad **Estímulo Poceada**. Los archivos se cargan en la
 
 ### Subir y confirmar el archivo del día
 
-1. Elegir el archivo de texto y presionar **Subir archivo**. No cerrar la página ni usar otra acción hasta que termine la subida.
+1. Elegir el archivo de texto y presionar **Subir archivo**. El sistema lo comprime antes de enviarlo (el botón muestra **Comprimiendo...** y después **Subiendo...**). No cerrar la página ni usar otra acción hasta que termine la subida.
 2. Esperar mientras se procesa. La página se actualiza sola.
 3. Revisar el desglose: cantidad de tickets, anulados, reimpresos, líneas con error y repetidos, y, para cada fecha de venta, dónde juegan sus tickets.
 4. Presionar **Confirmar**, revisar el resumen y presionar **Confirmar archivo**. Si algo no corresponde, presionar **Descartar** y subir el archivo correcto.
@@ -333,6 +333,7 @@ La cuenta del administrador no se puede desactivar ni restablecer desde esta sec
 | El turno venció o ya se usó. | Presionar **Ejecutar Sorteo** otra vez |
 | Esta instancia de sorteo ya ha finalizado. | No quedan premios; abrir la instancia siguiente |
 | No se pudo completar la operación por una falla del servidor. | No se registró ningún resultado. Volver a intentarlo y, si se repite, avisar al equipo técnico |
+| El archivo comprimido está dañado o incompleto: vuelve a subirlo. | Volver a subir el archivo; si se repite, avisar al equipo técnico |
 | La cola de trabajos no avanza... | Avisar al equipo técnico: los archivos y las listas no se van a procesar hasta que se resuelva |
 | Tu sesión venció. | Volver a iniciar sesión |
 

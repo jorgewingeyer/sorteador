@@ -2,6 +2,7 @@
 
 use App\Actions\Sistema\EstadoDeLaCola;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -75,6 +76,47 @@ it('does not count a job in progress as waiting until it can be retried', functi
     config(['queue.connections.database.retry_after' => 20]);
 
     expect(EstadoDeLaCola::execute())->toMatchArray(['pendientes' => 1, 'demorada' => true]);
+});
+
+it('does not report a delay while the worker is processing other jobs', function () {
+    trabajoEnCola(600, tomadoHaceSegundos: 2);
+    trabajoEnCola(600);
+    trabajoEnCola(600);
+
+    expect(EstadoDeLaCola::execute())->toMatchArray([
+        'pendientes' => 3,
+        'mas_antiguo_desde' => now()->subMinutes(10)->toIso8601String(),
+        'demorada' => false,
+    ]);
+});
+
+it('does not report a delay while a long job is in progress', function () {
+    trabajoEnCola(900, tomadoHaceSegundos: 500);
+    trabajoEnCola(900);
+
+    expect(EstadoDeLaCola::execute()['demorada'])->toBeFalse();
+});
+
+it('does not report a delay between two jobs when the worker took or finished one in the last three minutes', function (int $segundos, bool $demorada) {
+    trabajoEnCola(600);
+    Cache::put(EstadoDeLaCola::CLAVE_DE_ACTIVIDAD, now()->getTimestamp() - $segundos);
+
+    expect(EstadoDeLaCola::execute()['demorada'])->toBe($demorada);
+})->with([
+    'hace un segundo' => [1, false],
+    'hace tres minutos justos' => [180, false],
+    'hace más de tres minutos' => [181, true],
+]);
+
+it('records the activity of the worker when it processes a job', function () {
+    dispatch(fn () => null);
+
+    expect(Cache::get(EstadoDeLaCola::CLAVE_DE_ACTIVIDAD))->toBeNull();
+
+    $this->artisan('queue:work', ['connection' => 'database', '--once' => true])->assertSuccessful();
+
+    expect(DB::table('jobs')->count())->toBe(0)
+        ->and(Cache::get(EstadoDeLaCola::CLAVE_DE_ACTIVIDAD))->toBe(now()->getTimestamp());
 });
 
 it('counts the jobs that failed in the last 24 hours', function () {

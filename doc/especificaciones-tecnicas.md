@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `ab866dbaf431b276ef36ac64e5acd15f7e3c6dc38de681e2394f326305e934f5`.
+En el commit indicado el resultado es `d5077c6b145b3ad68ea34027224bb8d837e284911fae572a0be31ee8c9852b93`.
 
 ## 3. Arquitectura
 
@@ -498,7 +498,7 @@ La vista previa (`GET /pantalla/vista-previa/{diseño}`) exige sesión iniciada.
 | Archivo de Estímulo Poceada que falla al procesarse | La carga queda fallida, con el motivo, y sus tickets no participan. Se vuelven a armar las listas que la esperaban. El archivo se sube de nuevo |
 | Lista de Estímulo Poceada que no se puede armar | El motivo queda en la instancia y el panel lo muestra. Se reintenta desde el panel |
 | Instancia que no puede completar sus premios | Se cierra a mano (sección 10) |
-| Cola detenida | En padrón, las importaciones y las listas automáticas esperan, y un sorteo con la lista armada no se ve afectado. En Estímulo Poceada los archivos quedan en proceso y las listas sin armar, y no se puede sortear. El panel avisa si un trabajo espera hace más de 3 minutos o si hubo trabajos fallidos en las últimas 24 horas. Las listas se pueden armar sin la cola con `php artisan poceada:preparar-listas <sorteo>` |
+| Cola detenida | En padrón, las importaciones y las listas automáticas esperan, y un sorteo con la lista armada no se ve afectado. En Estímulo Poceada los archivos quedan en proceso y las listas sin armar, y no se puede sortear. El panel avisa si la cola no avanza (un trabajo espera hace más de 3 minutos, ninguno está en proceso y en ese lapso no se tomó ni terminó ninguno) o si hubo trabajos fallidos en las últimas 24 horas. Las listas se pueden armar sin la cola con `php artisan poceada:preparar-listas <sorteo>` |
 
 Los archivos de Estímulo Poceada son la evidencia de cada auditoría de esa modalidad: los respaldos deben incluir `storage/app/private` además de la base de datos. `php artisan poceada:depurar-archivos` borra los archivos de cargas descartadas o fallidas que ya no hacen falta para ninguna verificación; con `--dry-run` solo informa.
 
@@ -573,7 +573,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.4.18 y PostgreSQL 18.1.
 
-La suite automática tiene 830 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 836 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|

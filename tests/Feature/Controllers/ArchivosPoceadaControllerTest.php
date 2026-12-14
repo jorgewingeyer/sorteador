@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ImportStatus;
+use App\Http\Requests\Poceada\ImportarArchivoRequest;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
 use App\Models\User;
@@ -52,6 +53,33 @@ it('rejects a file that is not text', function () {
     $this->post(route('sorteo.poceada.importar', sorteoPoceada()), ['file' => $archivo])
         ->assertSessionHasErrors('file');
 });
+
+it('allows Poceada files of up to 300 MB, or less if PHP accepts less', function () {
+    expect(ImportarArchivoRequest::MAX_UPLOAD_KB)->toBe(300 * 1024)
+        ->and(ImportarArchivoRequest::maxUploadKb())->toBe(min(300 * 1024, intdiv(UploadedFile::getMaxFilesize(), 1024)));
+});
+
+it('rejects a Poceada file larger than the limit', function () {
+    $this->actingAs(User::factory()->create());
+    $maximoKb = ImportarArchivoRequest::maxUploadKb();
+    $archivo = UploadedFile::fake()->createWithContent('AQP.txt', lineaPoceada()."\r\n")->size($maximoKb + 1);
+
+    $this->post(route('sorteo.poceada.importar', sorteoPoceada()), ['file' => $archivo])
+        ->assertSessionHasErrors(['file' => 'El archivo no debe superar los '.intdiv($maximoKb, 1024).' MB.']);
+
+    expect(ImportLog::count())->toBe(0);
+});
+
+it('accepts a Poceada file larger than 100 MB', function () {
+    $this->actingAs(User::factory()->create());
+    $sorteo = sorteoPoceada();
+    $archivo = UploadedFile::fake()->createWithContent('AQP.txt', lineaPoceada()."\r\n")->size(180 * 1024);
+
+    $this->post(route('sorteo.poceada.importar', $sorteo), ['file' => $archivo])
+        ->assertSessionHasNoErrors();
+
+    expect(ImportLog::where('sorteo_id', $sorteo->id)->sole()->status)->toBe(ImportStatus::PorConfirmar);
+})->skip(fn (): bool => UploadedFile::getMaxFilesize() < 180 * 1024 * 1024, 'PHP no acepta archivos de 180 MB en este entorno (upload_max_filesize).');
 
 it('does not upload a Poceada file to a padron sorteo', function () {
     $this->actingAs(User::factory()->create());

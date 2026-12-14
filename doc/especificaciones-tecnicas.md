@@ -164,6 +164,8 @@ Como cada cartón figura una sola vez, tener más de un titular o aparecer varia
 
 Cada archivo es de texto, con un ticket por línea en campos de ancho fijo. El registro ocupa 103 caracteres; después solo se admiten espacios de relleno, hasta 1.024 caracteres. Se aceptan fin de línea `\r\n` o `\n` y la marca BOM de UTF-8.
 
+El archivo puede ocupar hasta 300 MB. PHP (`upload_max_filesize` y `post_max_size`) y el servidor web (`client_max_body_size`) deben aceptar al menos 310 MB; si aceptan menos, rige el límite menor, que la zona de carga indica.
+
 El archivo se guarda sin modificar en el almacenamiento privado, con su SHA-256 como nombre, y se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Se rechaza al subirlo si:
 
 - el sorteo no es de modalidad Estímulo Poceada;

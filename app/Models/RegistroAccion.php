@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Acción del panel que cambia resultados o listas ya armadas, registrada en la base: quién la hizo,
- * cuándo, sobre qué sorteo e instancia, con qué motivo y el detalle de lo que cambió.
+ * Acción del panel que cambia resultados o listas ya armadas, o que da de alta, restablece, desactiva o
+ * reactiva una cuenta, registrada en la base: quién la hizo, cuándo, sobre qué sorteo, instancia o cuenta,
+ * con qué motivo y el detalle de lo que cambió.
  */
 class RegistroAccion extends Model
 {
@@ -20,6 +21,14 @@ class RegistroAccion extends Model
 
     public const DIARIA_ELIMINADA = 'diaria_eliminada';
 
+    public const CUENTA_CREADA = 'cuenta_creada';
+
+    public const CONTRASENA_RESTABLECIDA = 'contrasena_restablecida';
+
+    public const CUENTA_DESACTIVADA = 'cuenta_desactivada';
+
+    public const CUENTA_REACTIVADA = 'cuenta_reactivada';
+
     protected $table = 'registro_acciones';
 
     protected $fillable = [
@@ -27,6 +36,7 @@ class RegistroAccion extends Model
         'user_id',
         'sorteo_id',
         'instancia_sorteo_id',
+        'cuenta_id',
         'motivo',
         'detalle',
     ];
@@ -41,6 +51,14 @@ class RegistroAccion extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Cuenta sobre la que se actuó, en el alta, el restablecimiento, la desactivación o la reactivación.
+     */
+    public function cuenta(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cuenta_id');
     }
 
     public function sorteo(): BelongsTo

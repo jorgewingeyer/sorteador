@@ -47,6 +47,18 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'es_administrador' => 'boolean',
+            'debe_cambiar_contrasena' => 'boolean',
+            'desactivada_en' => 'datetime',
         ];
+    }
+
+    /**
+     * Una cuenta desactivada no puede ingresar; se conserva porque ganadores, entregas y registros
+     * guardan quién hizo cada cosa.
+     */
+    public function estaDesactivada(): bool
+    {
+        return $this->desactivada_en !== null;
     }
 }

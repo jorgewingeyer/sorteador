@@ -56,4 +56,34 @@ class UserFactory extends Factory
             'two_factor_confirmed_at' => null,
         ]);
     }
+
+    /**
+     * El administrador de cuentas: hay uno solo.
+     */
+    public function administrador(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'es_administrador' => true,
+        ]);
+    }
+
+    /**
+     * Una cuenta desactivada por el administrador.
+     */
+    public function desactivada(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'desactivada_en' => now(),
+        ]);
+    }
+
+    /**
+     * Una cuenta que tiene que cambiar la contraseña al ingresar.
+     */
+    public function debeCambiarContrasena(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'debe_cambiar_contrasena' => true,
+        ]);
+    }
 }

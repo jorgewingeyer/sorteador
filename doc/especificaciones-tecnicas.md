@@ -168,7 +168,7 @@ El archivo puede ocupar hasta 300 MB. PHP (`upload_max_filesize` y `post_max_siz
 
 La zona de carga envía el archivo comprimido con gzip, si el navegador lo permite; si no, lo envía sin comprimir. Al recibirlo, el servidor lo descomprime y lo recorre una sola vez: lo copia al almacenamiento privado, calcula su SHA-256 y ubica los bloques. Lo que se guarda, su SHA-256 y su tamaño son los del archivo original sin comprimir, con su SHA-256 como nombre. El límite de 300 MB rige también para el archivo descomprimido.
 
-El archivo se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Los tickets de cada bloque se guardan de una vez (en PostgreSQL, con `COPY`). Si alguno ya está cargado en el sorteo, el índice único de sorteo y número de ticket rechaza el bloque entero: se deshace ese intento y el bloque se guarda apartando los repetidos.
+El archivo se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Los tickets de cada bloque se guardan de una vez: en PostgreSQL con PHP 8.4 o posterior, con `COPY`; si no, con `INSERT`. Si alguno ya está cargado en el sorteo, el índice único de sorteo y número de ticket rechaza el bloque entero: se deshace ese intento y el bloque se guarda apartando los repetidos.
 
 Se rechaza al subirlo si:
 
@@ -597,8 +597,8 @@ Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de 
 
 | Etapa | Duración |
 |---|---|
-| Armado de la lista | 16,0 a 18,9 s |
-| Sorteo | 2,0 a 3,0 s |
+| Armado de la lista | 15,0 a 17,4 s |
+| Sorteo | 2,0 a 2,8 s |
 
 ## 15. Limitaciones conocidas
 

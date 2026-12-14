@@ -1,9 +1,11 @@
 <?php
 
+use App\Actions\Poceada\ArmarListaPoceada;
 use App\Actions\Poceada\ConfirmarImportacionPoceada;
 use App\Actions\Poceada\DescartarImportacionPoceada;
 use App\Actions\Poceada\ImportarArchivoPoceada;
 use App\Actions\Poceada\ResumenImportacionPoceada;
+use App\Actions\Sorteo\ResetearGanadores;
 use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Jobs\PrepararListasDeSorteo;
@@ -198,29 +200,91 @@ it('discards a processing import', function () {
     expect($carga->refresh()->status)->toBe(ImportStatus::Descartada);
 });
 
-it('refuses to discard an import whose daily already has winners', function () {
+it('refuses to discard an import that took part in a draw', function () {
     Queue::fake();
     $sorteo = sorteoPoceada();
     $diaria = diariaPoceada($sorteo, '2026-12-22');
     $carga = cargaPoceadaConResumen($sorteo, ['2026-12-22' => ['1'], '2026-12-21' => ['2']], ImportStatus::Completada);
-    darGanadorPoceada($diaria, $carga);
+    ArmarListaPoceada::execute($diaria->id);
+    sortear($diaria);
 
     expect(erroresDe(fn () => DescartarImportacionPoceada::execute($carga)))
-        ->toBe(['error' => ['No se puede descartar: la diaria del 22/12/2026 ya tiene ganadores.']])
+        ->toBe(['error' => ['No se puede descartar: el archivo intervino en un sorteo ya realizado (Sorteo diario 2026-12-22) y su auditoría lo cita.']])
         ->and($carga->refresh()->status)->toBe(ImportStatus::Completada)
         ->and(TicketPoceada::count())->toBe(2);
-    Queue::assertNothingPushed();
 });
 
-it('refuses to discard an import once the final has winners', function () {
+it('discards an import with early sales of a daily drawn before it was confirmed', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria22 = diariaPoceada($sorteo, '2026-12-22');
+    $primera = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], ImportStatus::Completada);
+    ArmarListaPoceada::execute($diaria21->id);
+    sortear($diaria21);
+
+    // El archivo del 22 trae ventas anticipadas del 21: no entró en la lista de esa diaria ni en su auditoría.
+    $segunda = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['2'], '2026-12-22' => ['3']], ImportStatus::Completada);
+
+    expect(DescartarImportacionPoceada::motivoParaNoDescartar($segunda))->toBeNull()
+        ->and(DescartarImportacionPoceada::motivoParaNoDescartar($primera))->toContain('Sorteo diario 2026-12-21');
+
+    DescartarImportacionPoceada::execute($segunda);
+
+    expect($segunda->refresh()->status)->toBe(ImportStatus::Descartada)
+        ->and(TicketPoceada::pluck('id_ticket')->all())->toBe(['1'])
+        ->and($diaria22->refresh()->lista_armada_en)->toBeNull();
+});
+
+it('lets discard an import cited only by audits annulled by a reset', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $carga = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], ImportStatus::Completada);
+    ArmarListaPoceada::execute($diaria->id);
+    sortear($diaria);
+    ResetearGanadores::execute($sorteo->id, 'Sorteo de prueba');
+
+    expect(DescartarImportacionPoceada::motivoParaNoDescartar($carga))->toBeNull();
+});
+
+it('refuses to discard an import holding the ticket of a winner', function () {
     $sorteo = sorteoPoceada();
     $final = finalPoceada($sorteo);
     $carga = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], ImportStatus::Completada);
     darGanadorPoceada($final, $carga);
 
-    expect(DescartarImportacionPoceada::motivoParaNoDescartar($carga))
-        ->toBe('No se puede descartar: la final ya tiene ganadores.');
+    expect(DescartarImportacionPoceada::motivoParaNoDescartar($carga))->toBe(DescartarImportacionPoceada::CON_GANADORES)
+        ->and(erroresDe(fn () => DescartarImportacionPoceada::execute($carga)))->toBe(['error' => [DescartarImportacionPoceada::CON_GANADORES]])
+        ->and(TicketPoceada::count())->toBe(1);
 });
+
+it('refuses to discard an import whose tickets a later import skipped as repeated', function () {
+    $sorteo = sorteoPoceada();
+    $primera = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1', '2']], ImportStatus::Completada);
+    $segunda = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['3']], ImportStatus::Completada);
+    $segunda->update(['file_name' => 'AQP-corregido.txt', 'resumen' => [...$segunda->resumen, 'ya_cargados_en' => [$primera->id => 2]]]);
+
+    expect(DescartarImportacionPoceada::motivoParaNoDescartar($primera))
+        ->toBe('No se puede descartar: el archivo "AQP-corregido.txt" trae 2 tickets de este que se omitieron como repetidos. Descarta primero ese archivo.')
+        ->and(DescartarImportacionPoceada::motivoParaNoDescartar($segunda))->toBeNull();
+
+    $segunda->update(['status' => ImportStatus::Descartada]);
+
+    expect(DescartarImportacionPoceada::motivoParaNoDescartar($primera))->toBeNull();
+});
+
+it('refuses to discard a confirmed import while another one is processing or waiting', function (ImportStatus $estado) {
+    $sorteo = sorteoPoceada();
+    $confirmada = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], ImportStatus::Completada);
+    $otra = cargaPoceadaConResumen($sorteo, ['2026-12-22' => ['2']], $estado);
+
+    expect(DescartarImportacionPoceada::motivoParaNoDescartar($confirmada))->toBe(DescartarImportacionPoceada::OTRA_SIN_TERMINAR)
+        ->and(DescartarImportacionPoceada::motivoParaNoDescartar($otra))->toBeNull();
+})->with([
+    'en proceso' => [ImportStatus::Procesando],
+    'por confirmar' => [ImportStatus::PorConfirmar],
+]);
 
 it('refuses to discard twice', function () {
     $carga = cargaPoceadaConResumen(sorteoPoceada(), ['2026-12-21' => ['1']], ImportStatus::PorConfirmar);
@@ -251,16 +315,39 @@ it('describes each sale date with its daily instance', function () {
     $sorteo = sorteoPoceada();
     diariaPoceada($sorteo, '2026-12-21');
     $sorteada = diariaPoceada($sorteo, '2026-12-22');
-    $carga = cargaPoceadaConResumen($sorteo, ['2026-12-25' => ['3'], '2026-12-21' => ['1'], '2026-12-22' => ['2']], ImportStatus::PorConfirmar);
+    diariaPoceada($sorteo, '2026-12-24');
+    finalPoceada($sorteo)->update(['fecha_venta' => '2026-12-26']);
+    $carga = cargaPoceadaConResumen($sorteo, [
+        '2026-12-26' => ['6'],
+        '2026-12-25' => ['5'],
+        '2026-12-23' => ['4'],
+        '2026-12-20' => ['3'],
+        '2026-12-21' => ['1'],
+        '2026-12-22' => ['2'],
+    ], ImportStatus::PorConfirmar);
     darGanadorPoceada($sorteada, $carga);
 
     $fechas = ResumenImportacionPoceada::execute($sorteo)[0]['fechas'];
 
     expect(collect($fechas)->pluck('aviso', 'fecha')->all())
-        ->toBe(['2026-12-21' => 'diaria_pendiente', '2026-12-22' => 'diaria_sorteada', '2026-12-25' => 'sin_diaria'])
-        ->and(collect($fechas)->pluck('instancia', 'fecha')->all())
-        ->toBe(['2026-12-21' => 'Sorteo diario 2026-12-21', '2026-12-22' => 'Sorteo diario 2026-12-22', '2026-12-25' => null])
-        ->and($fechas[0]['tickets'])->toBe(1);
+        ->toBe([
+            '2026-12-20' => 'fuera_de_promocion',
+            '2026-12-21' => 'diaria_pendiente',
+            '2026-12-22' => 'diaria_sorteada',
+            '2026-12-23' => 'sin_diaria',
+            '2026-12-25' => 'fuera_de_promocion',
+            '2026-12-26' => 'final',
+        ])
+        ->and(collect($fechas)->pluck('instancia', 'fecha')->only(['2026-12-21', '2026-12-22', '2026-12-23'])->all())
+        ->toBe(['2026-12-21' => 'Sorteo diario 2026-12-21', '2026-12-22' => 'Sorteo diario 2026-12-22', '2026-12-23' => null])
+        ->and($fechas[1]['tickets'])->toBe(1);
+});
+
+it('marks every sale date as out of the promotion while the sorteo has no dailies', function () {
+    $sorteo = sorteoPoceada();
+    cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1']], ImportStatus::PorConfirmar);
+
+    expect(ResumenImportacionPoceada::execute($sorteo)[0]['fechas'][0]['aviso'])->toBe('fuera_de_promocion');
 });
 
 it('lists imports newest first with their permissions and without per-date queries', function () {
@@ -355,10 +442,11 @@ it('evaluates the breakdown with a fixed number of queries however many imports 
 
     expect($contar())->toBe($conUna)
         ->and($resumen[3]['puede_descartar'])->toBeFalse()
-        ->and($resumen[3]['motivo_no_descartar'])->toBe('No se puede descartar: la diaria del 21/12/2026 ya tiene ganadores.')
-        ->and($resumen[2]['motivo_no_descartar'])->toBe('No se puede descartar: la diaria del 21/12/2026 ya tiene ganadores.')
-        ->and($resumen[1]['puede_descartar'])->toBeTrue()
-        ->and($resumen[0]['puede_confirmar'])->toBeTrue();
+        ->and($resumen[3]['motivo_no_descartar'])->toBe(DescartarImportacionPoceada::CON_GANADORES)
+        ->and($resumen[2]['motivo_no_descartar'])->toBe(DescartarImportacionPoceada::OTRA_SIN_TERMINAR)
+        ->and($resumen[1]['puede_descartar'])->toBeFalse()
+        ->and($resumen[0]['puede_confirmar'])->toBeTrue()
+        ->and($resumen[0]['puede_descartar'])->toBeTrue();
 });
 
 it('keeps a committed confirmation or discard when the list job cannot be queued', function (string $accion, ImportStatus $estado, ImportStatus $esperado) {

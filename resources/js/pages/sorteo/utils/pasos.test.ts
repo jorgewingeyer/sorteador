@@ -45,6 +45,7 @@ const TODOS_LOS_PASOS: PasoInstancia[] = [
     'lista',
     'programada',
     'diarias_pendientes',
+    'por_cerrar',
     'finalizada',
 ];
 
@@ -244,5 +245,46 @@ describe('paso de un sorteo', () => {
                 'poceada',
             ).texto,
         ).toBe('Hay un archivo por confirmar');
+    });
+});
+
+describe('instancias sin participantes y listas con error', () => {
+    it('asks to close an instance left without participants', () => {
+        expect(pasoDeInstancia(instancia({ paso: 'por_cerrar' }))).toEqual({
+            texto: 'Sin participantes: falta cerrarla',
+            tono: 'falta',
+        });
+        expect(motivoDeEspera('por_cerrar', instancia({}))).toContain(
+            'Cerrar instancia',
+        );
+    });
+
+    it('shows why a Poceada list could not be prepared', () => {
+        expect(
+            motivoDeEspera(
+                'sin_lista',
+                instancia({ lista_error: 'No hay tickets para el 21/12.' }),
+                'poceada',
+            ),
+        ).toBe('No hay tickets para el 21/12.');
+        expect(motivoDeEspera('sin_lista', instancia({}), 'poceada')).toBe(
+            'La lista se está preparando: mientras tanto no se puede sortear. Esta página se actualiza sola.',
+        );
+    });
+
+    it('explains the tickets of the final with its extra day', () => {
+        expect(
+            motivoDeEspera(
+                'sin_tickets',
+                instancia({
+                    tipo: 'final',
+                    fecha_venta: '2026-12-26',
+                    fecha_venta_texto: '26/12/2026',
+                }),
+                'poceada',
+            ),
+        ).toBe(
+            'Faltan los tickets: la final solo incluye los días con diaria y su día adicional. Agrega las diarias de la promoción y confirma los archivos de esos días.',
+        );
     });
 });

@@ -13,6 +13,7 @@ use App\Models\InstanciaSorteo;
 use App\Models\ParticipanteSorteo;
 use App\Models\Premio;
 use App\Models\PremioInstancia;
+use App\Models\RegistroAccion;
 use App\Models\Sorteo;
 use App\Models\SorteoAudit;
 use App\Models\User;
@@ -114,7 +115,7 @@ it('refuses to delete a daily that cannot be deleted', function (Closure $prepar
         $diaria = diariaPoceada($sorteo, '2026-12-13');
         confirmarCargaParaEliminar($sorteo, ['2026-12-13' => [ticketParaEliminar(1)]]);
         sortear($diaria);
-        ResetearGanadores::execute($sorteo->id);
+        ResetearGanadores::execute($sorteo->id, 'Sorteo de prueba');
 
         return $diaria->refresh();
     }, EliminarDiaria::CON_AUDITORIA],
@@ -125,7 +126,7 @@ it('keeps the audit of a daily whose winners were reset', function () {
     $diaria = diariaPoceada($sorteo, '2026-12-13');
     confirmarCargaParaEliminar($sorteo, ['2026-12-13' => [ticketParaEliminar(1)]]);
     sortear($diaria);
-    ResetearGanadores::execute($sorteo->id);
+    ResetearGanadores::execute($sorteo->id, 'Sorteo de prueba');
 
     expect($diaria->refresh()->estado)->toBe(InstanciaStatus::Pendiente)
         ->and(Ganador::where('instancia_sorteo_id', $diaria->id)->exists())->toBeFalse()
@@ -239,4 +240,20 @@ it('returns not found for a daily that no longer exists', function () {
     $this->actingAs(User::factory()->create())
         ->delete(route('instancias.destroy', $diaria->id))
         ->assertNotFound();
+});
+
+it('records in the database who deleted the daily and its data', function () {
+    $this->actingAs($operador = User::factory()->create());
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-13');
+
+    EliminarDiaria::execute($diaria);
+
+    $registro = RegistroAccion::sole();
+
+    expect($registro->tipo)->toBe(RegistroAccion::DIARIA_ELIMINADA)
+        ->and($registro->user_id)->toBe($operador->id)
+        ->and($registro->sorteo_id)->toBe($sorteo->id)
+        ->and($registro->instancia_sorteo_id)->toBeNull()
+        ->and($registro->detalle)->toMatchArray(['instancia_id' => $diaria->id, 'nombre' => 'Sorteo diario 2026-12-13', 'fecha_venta' => '2026-12-13']);
 });

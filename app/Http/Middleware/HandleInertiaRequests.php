@@ -6,6 +6,7 @@ use App\Enums\DisenoPantalla;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Laravel\Fortify\Fortify;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -17,6 +18,21 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    /**
+     * Los avisos de Fortify llegan a la sesión como claves; el aviso verde muestra su texto.
+     *
+     * @var array<string, string>
+     */
+    private const AVISOS_DE_FORTIFY = [
+        Fortify::TWO_FACTOR_AUTHENTICATION_ENABLED => 'Escanea el código QR e ingresa el código de tu aplicación para terminar de activar la verificación en dos pasos.',
+        Fortify::TWO_FACTOR_AUTHENTICATION_CONFIRMED => 'Verificación en dos pasos activada.',
+        Fortify::TWO_FACTOR_AUTHENTICATION_DISABLED => 'Verificación en dos pasos desactivada.',
+        Fortify::RECOVERY_CODES_GENERATED => 'Se generaron nuevos códigos de recuperación.',
+        Fortify::VERIFICATION_LINK_SENT => 'Te enviamos un nuevo enlace de verificación.',
+        Fortify::PASSWORD_UPDATED => 'Contraseña actualizada.',
+        Fortify::PROFILE_INFORMATION_UPDATED => 'Perfil actualizado.',
+    ];
 
     /**
      * Determines the current asset version.
@@ -56,6 +72,8 @@ class HandleInertiaRequests extends Middleware
      * El resultado de la última acción, guardado en la sesión por el controlador con `with('status')`
      * (o `with('success')`) si salió bien, o con `with('error')` si no se pudo completar.
      *
+     * Las claves de Fortify se traducen solo acá: la sesión las conserva para las páginas que las comparan.
+     *
      * @return array{success: string|null, error: string|null}
      */
     private static function mensajesDeResultado(Request $request): array
@@ -65,9 +83,10 @@ class HandleInertiaRequests extends Middleware
         }
 
         $session = $request->session();
+        $exito = $session->get('status') ?? $session->get('success');
 
         return [
-            'success' => $session->get('status') ?? $session->get('success'),
+            'success' => is_string($exito) ? (self::AVISOS_DE_FORTIFY[$exito] ?? $exito) : $exito,
             'error' => $session->get('error'),
         ];
     }

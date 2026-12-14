@@ -18,9 +18,13 @@ class SaveRequest extends FormRequest
         return true;
     }
 
+    /**
+     * En la final, la fecha de venta es opcional: el día cuyas ventas, además de las de los días con
+     * diaria, juegan la final (por ejemplo, el día de la final). Vacía, no hay día adicional.
+     */
     protected function prepareForValidation(): void
     {
-        if ($this->input('tipo') === TipoInstancia::Final->value) {
+        if ($this->input('tipo') === TipoInstancia::Final->value && blank($this->input('fecha_venta'))) {
             $this->merge(['fecha_venta' => null]);
         }
     }
@@ -46,18 +50,16 @@ class SaveRequest extends FormRequest
                 'required_if:tipo,'.TipoInstancia::Diaria->value,
             ];
 
-            if ($this->input('tipo') !== TipoInstancia::Final->value) {
-                $reglas['fecha_venta'][] = function (string $atributo, mixed $valor, Closure $fallar) use ($sorteo): void {
-                    $repetida = $sorteo->instancias()
-                        ->whereDate('fecha_venta', $valor)
-                        ->when($this->instanciaEditada(), fn ($query, $instancia) => $query->whereKeyNot($instancia->id))
-                        ->exists();
+            $reglas['fecha_venta'][] = function (string $atributo, mixed $valor, Closure $fallar) use ($sorteo): void {
+                $otra = $sorteo->instancias()
+                    ->whereDate('fecha_venta', $valor)
+                    ->when($this->instanciaEditada(), fn ($query, $instancia) => $query->whereKeyNot($instancia->id))
+                    ->first();
 
-                    if ($repetida) {
-                        $fallar(VerificarTipoYFechaDeVenta::FECHA_REPETIDA);
-                    }
-                };
-            }
+                if ($otra !== null) {
+                    $fallar(VerificarTipoYFechaDeVenta::mensajeDeFechaOcupada($otra->tipo));
+                }
+            };
         }
 
         return $reglas;

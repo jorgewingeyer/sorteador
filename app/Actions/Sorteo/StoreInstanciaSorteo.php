@@ -36,8 +36,10 @@ class StoreInstanciaSorteo extends Action
 
             $sorteo = Sorteo::query()->lockForUpdate()->findOrFail($data['sorteo_id']);
 
+            ExigirSinSorteoEnCurso::execute($sorteo->id);
+
             $tipo = $sorteo->esPoceada() ? TipoInstancia::tryFrom($data['tipo'] ?? '') : null;
-            $fechaVenta = $tipo === TipoInstancia::Diaria ? ($data['fecha_venta'] ?? null) : null;
+            $fechaVenta = $tipo !== null ? ($data['fecha_venta'] ?? null) : null;
 
             VerificarTipoYFechaDeVenta::execute($sorteo, $tipo, $fechaVenta);
 

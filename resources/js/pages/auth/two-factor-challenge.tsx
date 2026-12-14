@@ -33,8 +33,7 @@ export default function TwoFactorChallenge() {
 
         return {
             title: 'Código de verificación',
-            description:
-                'Ingresa el código de tu aplicación de verificación.',
+            description: 'Ingresa el código de tu aplicación de verificación.',
             toggleText: 'ingresar con un código de recuperación',
         };
     }, [showRecoveryInput]);

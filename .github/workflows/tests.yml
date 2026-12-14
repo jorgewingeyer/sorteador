@@ -2,21 +2,24 @@ name: tests
 
 on:
   push:
-    branches:
-      - develop
-      - main
+    branches: [dev, main]
   pull_request:
-    branches:
-      - develop
-      - main
+    branches: [dev, main]
 
 jobs:
   ci:
+    name: tests (PostgreSQL ${{ matrix.postgres }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # 14: la versión que declara la especificación. 18: la de los ensayos locales.
+        postgres: ['14', '18']
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_DB: testing
           POSTGRES_USER: postgres
@@ -38,6 +41,7 @@ jobs:
         with:
           php-version: 8.4
           tools: composer:v2
+          extensions: pcntl, posix, pdo_pgsql, pdo_sqlite
           coverage: xdebug
 
       - name: Setup Node
@@ -52,20 +56,40 @@ jobs:
       - name: Install Dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
-      - name: Build Assets
-        run: npm run build
-
       - name: Copy Environment File
         run: cp .env.example .env
 
       - name: Generate Application Key
         run: php artisan key:generate
 
+      # La compilación genera también las rutas tipadas de Wayfinder (resources/js/routes y actions), que
+      # no están en el repositorio y que la verificación de tipos necesita.
+      - name: Build Assets
+        run: npm run build
+
+      - name: Check Types
+        run: npm run types
+
+      - name: Frontend Tests
+        run: npm run test:js
+
       - name: Tests
         run: ./vendor/bin/pest
 
       - name: Tests on PostgreSQL
         run: ./vendor/bin/pest
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: testing
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+
+      # Grupos que solo corren en PostgreSQL y que phpunit.xml deja afuera de la corrida normal: sorteos
+      # simultáneos en varios procesos y actualización de una base con datos de producción.
+      - name: Concurrency and Migration Tests on PostgreSQL
+        run: ./vendor/bin/pest --group=concurrencia --group=migraciones
         env:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1

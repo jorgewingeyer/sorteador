@@ -43,10 +43,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
     return (
         <div className="px-4 py-6">
-            <Heading
-                title="Ajustes"
-                description="Tu perfil y tu cuenta"
-            />
+            <Heading title="Ajustes" description="Tu perfil y tu cuenta" />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">
                 <aside className="w-full max-w-xl lg:w-48">

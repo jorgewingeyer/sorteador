@@ -26,7 +26,10 @@ export default function Premios() {
                 title="Premios"
                 description="Catálogo de premios. Se asignan desde la página de cada sorteo."
                 action={
-                    <Button className="mt-4 sm:mt-0" onClick={() => setCreando(true)}>
+                    <Button
+                        className="mt-4 sm:mt-0"
+                        onClick={() => setCreando(true)}
+                    >
                         <Plus />
                         Nuevo premio
                     </Button>

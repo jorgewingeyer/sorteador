@@ -75,6 +75,14 @@ class InstanciaSorteo extends Model
         return $this->lista_armada_en !== null && (! $this->esFinal() || $this->lista_fechas_de_venta !== null);
     }
 
+    /**
+     * Si la lista de Poceada hay que armarla: no está al día o su último armado falló.
+     */
+    public function necesitaArmarListaPoceada(): bool
+    {
+        return ! $this->tieneListaPoceadaArmada() || $this->lista_error !== null;
+    }
+
     public function participantesSorteo(): HasMany
     {
         return $this->hasMany(ParticipanteSorteo::class);

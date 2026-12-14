@@ -2,7 +2,6 @@
 
 use App\Actions\Participantes\CleanParticipantesAction;
 use App\Enums\InstanciaStatus;
-use App\Models\EntregaPremio;
 use App\Models\Ganador;
 use App\Models\Inscripto;
 use App\Models\Sorteo;
@@ -117,24 +116,15 @@ it('keeps the opened sorteo in the selector although it is hidden', function () 
             ->where('sorteo.nombre', 'Viejo'));
 });
 
-it('does not reset the winners of hidden sorteos when resetting all', function () {
+it('no longer resets every sorteo at once, so hidden sorteos keep their winners', function () {
     ocultar($this->viejo)->assertOk();
 
-    $this->postJson(route('sorteo.resetear'), ['sorteo_id' => null])
-        ->assertOk()
-        ->assertJson(['ganadores_reseteados' => 0]);
+    $this->postJson(route('sorteo.resetear'), ['sorteo_id' => null, 'confirmacion' => 'x', 'motivo' => 'Reseteo general'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('sorteo_id');
 
     expect(Ganador::count())->toBe(1)
         ->and($this->caso->instancia->refresh()->estado)->toBe(InstanciaStatus::Finalizada);
-});
-
-it('can reset all although a hidden sorteo has delivered prizes', function () {
-    EntregaPremio::create(['ganador_id' => Ganador::sole()->id]);
-    ocultar($this->viejo)->assertOk();
-
-    $this->postJson(route('sorteo.resetear'), ['sorteo_id' => null])->assertOk();
-
-    expect(EntregaPremio::count())->toBe(1);
 });
 
 it('logs who hid the sorteo', function () {

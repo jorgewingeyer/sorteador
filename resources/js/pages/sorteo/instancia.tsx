@@ -4,15 +4,22 @@ import { useDrawTurn } from '@/hooks/useDrawTurn';
 import { useScreenState } from '@/hooks/useScreenState';
 import AppLayout from '@/layouts/app-layout';
 import { formatFechaHora } from '@/lib/fechas';
+import { mostrarError } from '@/lib/mensajes';
 import instancias from '@/routes/instancias';
 import { BreadcrumbItem } from '@/types';
 import type { PremioItem } from '@/types/premios';
-import { AvanceDePremios, GanadorDeInstancia, InstanciaSorteoItem, PasoInstancia, SorteoItem } from '@/types/sorteo';
-import { mostrarError } from '@/lib/mensajes';
-import { router } from '@inertiajs/react';
-import { Pencil, RefreshCcw } from 'lucide-react';
-import { useRef, useState } from 'react';
+import {
+    AvanceDePremios,
+    GanadorDeInstancia,
+    InstanciaSorteoItem,
+    PasoInstancia,
+    SorteoItem,
+} from '@/types/sorteo';
+import { router, usePoll } from '@inertiajs/react';
+import { Lock, Pencil, RefreshCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { COUNTDOWN_MS, sleep } from '../welcome/utils/countdown';
+import CerrarInstanciaDialog from './components/CerrarInstanciaDialog';
 import EntregaPremioModal from './components/EntregaPremioModal';
 import GanadoresList from './components/GanadoresList';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
@@ -29,17 +36,64 @@ interface InstanciaPageProps {
     paso: PasoInstancia;
     ganadores: GanadorDeInstancia[];
     premios: PremioItem[];
+    /** Ya sorteó y no puede seguir: no le quedan participantes o premios. */
+    sePuedeCerrar: boolean;
 }
 
-export default function InstanciaPage({ instancia, sorteo, participantsCount, avance, paso, ganadores, premios }: InstanciaPageProps) {
+/** Lo que se recarga al cambiar el estado de la instancia, sin pedir otra vez el catálogo de premios. */
+const PROPS_DE_LA_INSTANCIA = [
+    'instancia',
+    'participantsCount',
+    'avance',
+    'paso',
+    'ganadores',
+    'sePuedeCerrar',
+];
+
+/** Cada cuánto se consulta mientras se prepara la lista de Poceada. */
+const POLL_PREPARANDO_MS = 3000;
+
+export default function InstanciaPage({
+    instancia,
+    sorteo,
+    participantsCount,
+    avance,
+    paso,
+    ganadores,
+    premios,
+    sePuedeCerrar,
+}: InstanciaPageProps) {
     const [loading, setLoading] = useState(false);
     const { isLocked, applyLive, takeTurn, draw } = useDrawTurn(instancia.id);
     const lastShownDrawId = useRef<string | null>(null);
     const isFinalizada = instancia.estado === 'finalizada';
-    const [selectedGanador, setSelectedGanador] = useState<GanadorDeInstancia | null>(null);
+    const [selectedGanador, setSelectedGanador] =
+        useState<GanadorDeInstancia | null>(null);
     const [showEntregaModal, setShowEntregaModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showVerEntregaModal, setShowVerEntregaModal] = useState(false);
+    const [showCerrar, setShowCerrar] = useState(false);
+    const esPoceada = sorteo.modalidad === 'poceada';
+
+    // En Poceada la lista se prepara sola en la cola: mientras tanto se espera, y si falló se ofrece reintentar
+    const listaPendiente = esPoceada && !isFinalizada && paso === 'sin_lista';
+    const preparandoLista = listaPendiente && !instancia.lista_error;
+    const puedePrepararLista = listaPendiente && Boolean(instancia.lista_error);
+    const motivo = motivoDeEspera(paso, instancia, sorteo.modalidad);
+
+    const { start: seguirLaLista, stop: dejarDeSeguirLaLista } = usePoll(
+        POLL_PREPARANDO_MS,
+        { only: PROPS_DE_LA_INSTANCIA },
+        { autoStart: false },
+    );
+
+    useEffect(() => {
+        if (preparandoLista) {
+            seguirLaLista();
+        } else {
+            dejarDeSeguirLaLista();
+        }
+    }, [preparandoLista, seguirLaLista, dejarDeSeguirLaLista]);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Sorteos', href: '/sorteo' },
@@ -47,7 +101,7 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
         { title: instancia.nombre, href: `/instancias/${instancia.id}` },
     ];
 
-    const reloadWinners = () => router.reload({ only: ['instancia', 'participantsCount', 'avance', 'paso', 'ganadores'] });
+    const reloadWinners = () => router.reload({ only: PROPS_DE_LA_INSTANCIA });
 
     // Sigue los sorteos iniciados desde cualquier pantalla: bloquea el botón y suma al ganador sin refrescar
     useScreenState((state) => {
@@ -55,23 +109,48 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
 
         applyLive(state.en_vivo);
 
-        if (state.en_vivo?.ganador && state.en_vivo.id !== lastShownDrawId.current) {
+        if (
+            state.en_vivo?.ganador &&
+            state.en_vivo.id !== lastShownDrawId.current
+        ) {
             lastShownDrawId.current = state.en_vivo.id;
             reloadWinners();
         }
     });
 
     const handleClean = () => {
-        if (!confirm("¿Estás seguro de limpiar y recargar participantes? Esto eliminará la lista actual de participantes habilitados para esta instancia.")) return;
+        if (
+            !esPoceada &&
+            !confirm(
+                '¿Estás seguro de limpiar y recargar participantes? Esto eliminará la lista actual de participantes habilitados para esta instancia.',
+            )
+        )
+            return;
         setLoading(true);
-        router.post(instancias.clean.url({ instancia: instancia.id }), {}, {
-            onError: (errors) => mostrarError(errors.error ?? "No se pudieron cargar los participantes."),
-            onFinish: () => setLoading(false)
-        });
+        router.post(
+            instancias.clean.url({ instancia: instancia.id }),
+            {},
+            {
+                preserveScroll: true,
+                onError: (errors) =>
+                    mostrarError(
+                        errors.error ??
+                            (esPoceada
+                                ? 'No se pudo preparar la lista.'
+                                : 'No se pudieron cargar los participantes.'),
+                    ),
+                onFinish: () => setLoading(false),
+            },
+        );
     };
 
     const handleExecute = async () => {
-        if (!confirm("¿Estás seguro de ejecutar el sorteo? Se seleccionarán ganadores aleatoriamente.")) return;
+        if (
+            !confirm(
+                '¿Estás seguro de ejecutar el sorteo? Se seleccionarán ganadores aleatoriamente.',
+            )
+        )
+            return;
         setLoading(true);
 
         try {
@@ -79,11 +158,15 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
             const turn = await takeTurn();
             await sleep(COUNTDOWN_MS);
             await draw(turn.turno);
-            reloadWinners();
         } catch (error) {
-            const message = error instanceof Error ? error.message : "Ocurrió un error al ejecutar el sorteo.";
-            alert(message);
+            mostrarError(
+                error instanceof Error
+                    ? error.message
+                    : 'Ocurrió un error al ejecutar el sorteo.',
+            );
         } finally {
+            // Aunque falle (por ejemplo, se cortó la conexión después de sortear), muestra lo que quedó registrado
+            reloadWinners();
             setLoading(false);
         }
     };
@@ -100,9 +183,12 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
 
     const descripcion = [
         sorteo.nombre,
-        instancia.fecha_ejecucion_input && formatFechaHora(instancia.fecha_ejecucion_input),
+        instancia.fecha_ejecucion_input &&
+            formatFechaHora(instancia.fecha_ejecucion_input),
         `${participantsCount.toLocaleString('es-AR')} ${sorteo.modalidad === 'poceada' ? (participantsCount === 1 ? 'ticket' : 'tickets') : participantsCount === 1 ? 'cartón' : 'cartones'} en juego`,
-    ].filter(Boolean).join(' · ');
+    ]
+        .filter(Boolean)
+        .join(' · ');
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -112,14 +198,61 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                 action={
                     !isFinalizada && (
                         <div className="mt-4 flex flex-wrap gap-2 sm:mt-0">
-                            <Button variant="outline" onClick={() => setShowEditModal(true)}>
+                            <Button
+                                variant="outline"
+                                onClick={() => setShowEditModal(true)}
+                            >
                                 <Pencil />
                                 Editar
                             </Button>
-                            <Button variant="outline" onClick={handleClean} disabled={loading || isLocked}>
-                                <RefreshCcw />
-                                Limpiar y Cargar Participantes
-                            </Button>
+                            {esPoceada ? (
+                                <Button
+                                    variant="outline"
+                                    onClick={handleClean}
+                                    disabled={
+                                        loading ||
+                                        isLocked ||
+                                        !puedePrepararLista
+                                    }
+                                    title={
+                                        puedePrepararLista
+                                            ? undefined
+                                            : preparandoLista
+                                              ? 'La lista se está preparando.'
+                                              : 'La lista ya está preparada y al día.'
+                                    }
+                                >
+                                    <RefreshCcw
+                                        className={
+                                            preparandoLista
+                                                ? 'animate-spin'
+                                                : undefined
+                                        }
+                                    />
+                                    {preparandoLista
+                                        ? 'Preparando la lista…'
+                                        : 'Preparar lista'}
+                                </Button>
+                            ) : (
+                                <Button
+                                    variant="outline"
+                                    onClick={handleClean}
+                                    disabled={loading || isLocked}
+                                >
+                                    <RefreshCcw />
+                                    Limpiar y Cargar Participantes
+                                </Button>
+                            )}
+                            {sePuedeCerrar && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setShowCerrar(true)}
+                                    disabled={loading || isLocked}
+                                >
+                                    <Lock />
+                                    Cerrar instancia
+                                </Button>
+                            )}
                         </div>
                     )
                 }
@@ -129,11 +262,20 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                         avance={avance}
                         isFinalizada={isFinalizada}
                         isLocked={isLocked}
-                        disabled={loading || isLocked || participantsCount === 0}
-                        motivo={motivoDeEspera(paso, instancia, sorteo.modalidad)}
+                        disabled={
+                            loading ||
+                            isLocked ||
+                            participantsCount === 0 ||
+                            motivo !== null
+                        }
+                        motivo={motivo}
                         onExecute={handleExecute}
                     />
-                    <GanadoresList ganadores={ganadores} onEntregar={handleEntregar} onVerEntrega={handleVerEntrega} />
+                    <GanadoresList
+                        ganadores={ganadores}
+                        onEntregar={handleEntregar}
+                        onVerEntrega={handleVerEntrega}
+                    />
                     <InstanciaPremiosForm
                         instanciaId={instancia.id}
                         premios={avance.premios}
@@ -151,6 +293,15 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                     instancia={instancia}
                 />
 
+                {showCerrar && (
+                    <CerrarInstanciaDialog
+                        instanciaId={instancia.id}
+                        instanciaNombre={instancia.nombre}
+                        avance={avance}
+                        onClose={() => setShowCerrar(false)}
+                    />
+                )}
+
                 {selectedGanador && (
                     <EntregaPremioModal
                         key={selectedGanador.id}
@@ -164,7 +315,11 @@ export default function InstanciaPage({ instancia, sorteo, participantsCount, av
                     open={showVerEntregaModal}
                     onOpenChange={setShowVerEntregaModal}
                     entrega={selectedGanador?.entrega_premio || null}
-                    ganadorNombre={selectedGanador?.ticket_poceada ? 'Portador del ticket' : selectedGanador?.inscripto?.full_name || 'Ganador'}
+                    ganadorNombre={
+                        selectedGanador?.ticket_poceada
+                            ? 'Portador del ticket'
+                            : selectedGanador?.inscripto?.full_name || 'Ganador'
+                    }
                 />
             </PageWrapper>
         </AppLayout>

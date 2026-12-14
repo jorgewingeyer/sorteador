@@ -21,6 +21,9 @@ class PasswordController extends Controller
 
     /**
      * Update the user's password.
+     *
+     * Las sesiones de otros equipos se cierran en su siguiente pedido: AuthenticateSession (grupo web)
+     * compara la contraseña guardada en cada sesión con la actual. Esta sesión guarda la nueva y sigue.
      */
     public function update(Request $request): RedirectResponse
     {

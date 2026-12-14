@@ -9,7 +9,7 @@ Diciembre de 2026.
 2. [Identificación del software](#2-identificación-del-software)
 3. [Arquitectura](#3-arquitectura)
 4. [Modelo de datos](#4-modelo-de-datos)
-5. [Del padrón a la lista del sorteo](#5-del-padrón-a-la-lista-del-sorteo)
+5. [Del origen a la lista del sorteo](#5-del-origen-a-la-lista-del-sorteo)
 6. [Generador de números aleatorios](#6-generador-de-números-aleatorios)
 7. [Procedimiento del sorteo](#7-procedimiento-del-sorteo)
 8. [Concurrencia](#8-concurrencia)
@@ -23,21 +23,28 @@ Diciembre de 2026.
 
 ## 1. Alcance
 
-El Sorteador selecciona al azar un número de cartón entre los cartones habilitados de un padrón y lo asigna a un premio. Este documento describe cómo se arma la lista de cartones, cómo se genera el número aleatorio, cómo se obtiene el ganador, qué se registra y cómo se comprueba un resultado.
+El Sorteador selecciona al azar un participante de una lista y lo asigna a un premio. Cada sorteo tiene una de dos modalidades, que se elige al crearlo:
 
-El sistema no vende cartones, no cobra ni paga. El padrón llega como archivo CSV, generado fuera del sistema.
+| Modalidad | Participante | Origen de la lista |
+|---|---|---|
+| Padrón | Número de cartón | Archivo CSV con los titulares de cada cartón |
+| Estímulo Poceada | Ticket de apuesta, identificado por su número | Archivos de texto con los tickets vendidos, uno por día |
+
+Este documento describe cómo se arma la lista en cada modalidad, cómo se genera el número aleatorio, cómo se obtiene el ganador, qué se registra y cómo se comprueba un resultado. La generación del número y la selección del ganador son las mismas en las dos modalidades; cambian el origen de los participantes y las reglas que arman la lista.
+
+El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de origen se generan fuera del sistema.
 
 ## 2. Identificación del software
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `fc18e43` de la rama `main` |
+| Código fuente | Rama `main`. Commit: a completar al congelar la versión que se presente |
 | PHP | 8.2 o posterior. Desarrollo y ensayos: 8.4.18 |
 | Laravel Framework | 12.75.0 |
 | Laravel Fortify | 1.32.1 |
 | Inertia (servidor) | 2.0.11 |
 | Interfaz | React 19 |
-| Base de datos | PostgreSQL. Ensayos: versión 14 |
+| Base de datos | PostgreSQL 14 o posterior. Ensayos: versiones 14 y 18.1 (sección 14) |
 
 Datos del servidor de producción, a completar por el responsable:
 
@@ -48,24 +55,48 @@ Datos del servidor de producción, a completar por el responsable:
 | Versión exacta de PostgreSQL | |
 | Dirección del sistema | |
 | Responsable técnico | |
+| Commit publicado y fecha | |
 
-Archivos que intervienen en el resultado y su SHA-256 en el commit indicado:
+Archivos que deciden quién participa y quién gana, con su SHA-256 en la versión presentada:
 
-| Archivo | SHA-256 |
-|---|---|
-| `app/Contracts/RandomizerContract.php` | `7fa4cc72474f5fb4458fb8b3f41e56e1807f83cab2790554cbc7fb29b3c72dfc` |
-| `app/Services/Randomizer/CryptographicRandomizer.php` | `8ffb6e147a98842b6d4128a38fc69b8bd150649caab1b262aace620f7f8fd481` |
-| `app/Providers/AppServiceProvider.php` | `c8ac52ecd7c85516a00b0126821a7ae9faa6c176f18935e0382848de230feed0` |
-| `app/Actions/Sorteo/ExecuteSorteoAction.php` | `0ec14d5d53eab74610725c1cae335f8918e33a83e5733b844af4d6e97e150d79` |
-| `app/Actions/Participantes/CleanParticipantesAction.php` | `097ab550fcb6197fd9f1cb170723a1477527cb2dfd35d5df3e57192afabfb26f` |
-| `app/Actions/Participantes/PrepararListas.php` | `1d95e750486dd88b4a36d3bbdd89694440488a10ebfaa2108a80a2fc10747e53` |
-| `app/Actions/Participantes/EnsureLatestImportCompleted.php` | `44c54f10f78571745871e5bb5c638be929a18442d971123b133770a6ca577f31` |
-| `app/Actions/Sorteo/TurnoDeSorteo.php` | `5788c4dd904b136316535e3a8e75edb97df3e3645c52063878fc7fbff0c4e0aa` |
-| `app/Actions/Sorteo/VerificarSorteoPosible.php` | `153e51d64cd7798c9c4935dc4ae1aa7abcad490a3a789c021afeadbf7fbadea5` |
-| `app/Http/Controllers/SorteoController.php` | `6b7ee3e34848e0c93110f8f9b0cacbe760ff182741255fa446a8cd508540b49f` |
-| `app/Jobs/ProcessCsvChunk.php` | `c951ba632b5f9c77b6aba5e60f0e4ad9a76e83eabd714faad5337bfb90a84810` |
+| Archivo | Función | SHA-256 |
+|---|---|---|
+| `app/Contracts/RandomizerContract.php` | Contrato del generador | `7fa4cc72474f5fb4458fb8b3f41e56e1807f83cab2790554cbc7fb29b3c72dfc` |
+| `app/Services/Randomizer/CryptographicRandomizer.php` | Generador (`random_int`) | `8ffb6e147a98842b6d4128a38fc69b8bd150649caab1b262aace620f7f8fd481` |
+| `app/Providers/AppServiceProvider.php` | Asocia el contrato con el generador | `c8ac52ecd7c85516a00b0126821a7ae9faa6c176f18935e0382848de230feed0` |
+| `app/Actions/Sorteo/ExecuteSorteoAction.php` | Procedimiento del sorteo (sección 7) | `7bef33ecf22278e4f95f5e6944be2c97f392a49728ab1d39cbcea7cd71676744` |
+| `app/Actions/Sorteo/ReglasDeModalidad.php` | Reglas de cada modalidad: origen, exclusiones, vigencia de la lista y registro del ganador | `ad45bff3b071bef73ced289ede99767e7663a2d5d8ea2f8b876d3d7036500235` |
+| `app/Actions/Sorteo/VerificarSorteoPosible.php` | Revisión previa al turno | `4b2c2434283d7b44a1f795e038443209253f24662eda26db7390271307cbaec3` |
+| `app/Actions/Sorteo/TurnoDeSorteo.php` | Turno (sección 8) | `372d47c9a2ca8c29af65cbda9a6f7c2bcc53b6eda59a3fbb6bdabd1ec77f8bd1` |
+| `app/Http/Controllers/SorteoController.php` | Pedidos de turno y de sorteo | `935795f43f23b418e393580b659b70bb4634b8de172ebee23fa66c413590002a` |
+| `app/Actions/Participantes/ImportParticipantesFromCSV.php` | Padrón: recepción del CSV | `71e80959bfe2210bd624fc1ea0f2c41d0dadbea6917b4a492fb0e26b9792a545` |
+| `app/Actions/Participantes/Transformers/CsvParticipanteTransformer.php` | Padrón: lectura de cada fila | `4325966f35a3656e1afe46b0b3a8b79c4f5e63e8a7ac70deb76e36e3228b269e` |
+| `app/Actions/Participantes/Validators/ParticipanteRowValidator.php` | Padrón: validación de cada fila | `f6e48a4326b572fd64b9c56e61fc9fc84e28b2b902b16e8ff533fdd8f9cf3855` |
+| `app/Jobs/ProcessCsvChunk.php` | Padrón: incorporación de cada bloque | `c951ba632b5f9c77b6aba5e60f0e4ad9a76e83eabd714faad5337bfb90a84810` |
+| `app/Actions/Participantes/EnsureLatestImportCompleted.php` | Padrón: importación completa | `44c54f10f78571745871e5bb5c638be929a18442d971123b133770a6ca577f31` |
+| `app/Actions/Participantes/CleanParticipantesAction.php` | Padrón: lista de la instancia | `097ab550fcb6197fd9f1cb170723a1477527cb2dfd35d5df3e57192afabfb26f` |
+| `app/Actions/Participantes/PrepararListas.php` | Armado automático de listas | `0f4640fbf9ee06b3be972cc3d1dc605e3e53f5ac5527cb8744028c45df2f91fe` |
+| `app/Actions/Poceada/LeerLineaPoceada.php` | Estímulo Poceada: lectura de cada línea | `c63e4cbdfd496d34a28cdcb5ebdbfbb83ee07eace9f47089c79470b8868863ed` |
+| `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `cb1038cfeda03e7cd5086367744d1c5b5889072b1a08aa46648203354dc06864` |
+| `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `827e4d04f260aca9ce30e5dece138488253f116c28e7965220f62ea3e8410032` |
+| `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `9c480a1abc65937a19d567ef0805c6566e57409571498c39dffd5855523395af` |
+| `app/Actions/Poceada/DescartarImportacionPoceada.php` | Estímulo Poceada: descarte | `6f0d81efa8ec96f94372d148c59be6246fbd15b8812d3bb806d9bbb79fdeab83` |
+| `app/Actions/Poceada/ArmarListaPoceada.php` | Estímulo Poceada: lista de la instancia | `ec61a5a0e3f1367741993998de6a888fd13a10027fc0f827acc0e9655cc43089` |
+| `app/Jobs/PrepararListasDeSorteo.php` | Trabajo de la cola que arma las listas | `562ade2358b90c8d791d2549443605a2367a6ea7bd497f34d9cba517f5ab90b6` |
+| `app/Models/InstanciaSorteo.php` | Instancia; arma la final al terminar la última diaria | `1da84964356aa09d217086d0cc54535ca062ef10db7ff2a646526ea5633c5f6f` |
+| `app/Actions/Verificacion/VerificarAuditoria.php` | Verificación de auditorías (sección 9.2) | `02b544112348fa6eafe7c659b97fbce65f75de27c8fa524a58eb2fa318b4b664` |
+| `app/Actions/Verificacion/TicketsDeLosArchivosPoceada.php` | Verificación: lectura de los archivos guardados | `00b3c75199be9479069103218014f89c7f689c4fa467b203e9659e205c38d8cd` |
+| `app/Console/Commands/VerificarSorteo.php` | Comando `sorteo:verificar` | `dd3e6f7ea461f28b9fa47234444a3307a378f61bc45be7506065537b33ac766f` |
 
 Se comprueban en el servidor con `sha256sum <archivo>`.
+
+Para identificar el código completo que interviene en el funcionamiento, y no solo esos archivos, se calcula un único SHA-256 sobre todos los archivos de `app/`, `config/`, `database/migrations/`, `routes/` y `composer.lock`. Desde el directorio de la aplicación:
+
+```
+find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
+```
+
+En la versión presentada el resultado es `cd2d97554ea06c034b58e52bcdac0270a3b8012359b6d7ec4614cb5382977b3d`.
 
 ## 3. Arquitectura
 
@@ -75,35 +106,38 @@ Es una aplicación web. El navegador muestra la interfaz y envía pedidos; toda 
 |---|---|
 | Interfaz (React) | Panel de administración y pantalla principal |
 | Aplicación (Laravel) | Validaciones, sorteo y registro |
-| Base de datos (PostgreSQL) | Padrón, listas, ganadores y auditoría |
-| Cola de trabajos | Importa los CSV y prepara las listas en segundo plano |
+| Base de datos (PostgreSQL) | Padrón, tickets, listas, ganadores y auditoría |
+| Cola de trabajos | Procesa los archivos de origen y prepara las listas en segundo plano |
 | Caché compartida | Turno y estado en vivo. Se guarda en la base de datos |
+| Almacenamiento privado | Archivos de Estímulo Poceada y fotos de entregas, fuera del directorio público (`storage/app/private`) |
 
-La cola y la caché no intervienen en la elección del ganador.
+La cola y la caché no intervienen en la elección del ganador. En Estímulo Poceada las listas solo las arma la cola o el comando de la sección 13: sin ellos no se puede sortear.
 
 ## 4. Modelo de datos
 
 | Tabla | Contenido |
 |---|---|
-| `sorteos` | Sorteo: nombre, si está activo (`is_active`), si se ocultó de los listados, cuándo (`hidden_at`), y el diseño de la pantalla principal (`diseno`). Sin diseño propio, el sorteo usa el diseño general |
-| `instancias_sorteo` | Cada fecha del sorteo: fecha programada, estado (`pendiente` o `finalizada`) y la importación con la que se armó su lista (`import_log_id`) |
+| `sorteos` | Sorteo: nombre, modalidad (`padron` o `poceada`), si está activo (`is_active`), si se ocultó de los listados, cuándo (`hidden_at`), y el diseño de la pantalla principal (`diseno`). Sin diseño propio, el sorteo usa el diseño general |
+| `instancias_sorteo` | Cada fecha del sorteo: fecha programada, estado (`pendiente` o `finalizada`) y, en padrón, la importación con la que se armó su lista (`import_log_id`). En Estímulo Poceada, además: tipo (`diaria` o `final`), fecha de venta (`fecha_venta`), cuándo se armó la lista (`lista_armada_en`), las fechas de venta con que se armó la de la final (`lista_fechas_de_venta`) y el motivo si no se pudo armar (`lista_error`). Dos instancias de un mismo sorteo no comparten fecha de venta |
 | `premios` | Catálogo de premios |
 | `premio_instancia` | Premios de cada instancia: posición y cantidad. La posición no se repite dentro de una instancia |
-| `import_logs` | Importaciones del padrón: archivo, filas, estado, errores, usuario y fecha |
+| `import_logs` | Cargas de archivos de origen: nombre, SHA-256 del archivo, filas, estado, errores, usuario y fecha. En Estímulo Poceada, además: ubicación del archivo guardado, resumen por fecha de venta, y quién y cuándo la confirmó o la descartó. Estados: `procesando`, `por_confirmar`, `completada`, `fallida` y `descartada` |
 | `inscriptos` | Personas del padrón con su cartón y la última importación en la que figuraron. La combinación de sorteo, documento y cartón es única |
-| `participantes_sorteo` | Lista de cartones de cada instancia. Un cartón figura una sola vez por instancia |
-| `ganadores` | Ganadores: cartón, titular, premio, posición, usuario y fecha |
+| `tickets_poceada` | Tickets de Estímulo Poceada: número de ticket, fecha y hora de venta, zona, agencia, subagencia, terminal, sorteo de la apuesta, transacción, importe, cantidad de apuestas, estado, carga de origen y línea del archivo. Un número de ticket figura una sola vez por sorteo |
+| `participantes_sorteo` | Lista de cada instancia: números de cartón o de ticket. Cada uno figura una sola vez por instancia |
+| `ganadores` | Ganadores: cartón o ticket, titular del padrón o ticket de Estímulo Poceada, premio, posición, usuario y fecha. En PostgreSQL una restricción exige uno de los dos, titular o ticket, y no ambos |
 | `entregas_premios` | Entregas registradas. Una por ganador |
-| `sorteo_audits` | Registro de cada sorteo realizado |
+| `sorteo_audits` | Registro de cada sorteo realizado y, si un reseteo lo anuló, cuándo y por qué registro |
+| `registro_acciones` | Acciones excepcionales: reseteo de ganadores, cierre de una instancia, quite del último premio pendiente y eliminación de una diaria. Con el usuario, la fecha, el motivo cuando se pide y el detalle de lo afectado |
 | `ajustes_pantalla` | Diseño general de la pantalla principal y si reproduce sonido. Tiene una sola fila |
 
 Ocultar un sorteo no borra información ni cambia su funcionamiento: deja de aparecer en los listados y no se puede activar hasta volver a mostrarlo.
 
-## 5. Del padrón a la lista del sorteo
+## 5. Del origen a la lista del sorteo
 
-### 5.1 Importación
+### 5.1 Padrón: importación
 
-El archivo CSV se lee completo y se divide en bloques de hasta 1.000 filas, que procesa la cola (`ProcessCsvChunk`). Se aceptan coma o punto y coma como separador, y UTF-8, ISO-8859-1 o Windows-1252 como codificación.
+El archivo CSV se lee completo y se divide en bloques de hasta 1.000 filas, que procesa la cola (`ProcessCsvChunk`). Se aceptan coma o punto y coma como separador, y UTF-8, ISO-8859-1 o Windows-1252 como codificación. Se guarda el SHA-256 del archivo recibido.
 
 Cada fila requiere documento, nombre y número de cartón. Las que no cumplen se descartan y quedan anotadas en la importación con su número de línea y el motivo. Las repetidas no generan un segundo inscripto.
 
@@ -111,7 +145,7 @@ Los bloques están numerados y cada uno se contabiliza una sola vez, aunque la c
 
 Una importación está *completa* cuando la suma de filas incorporadas y descartadas alcanza el total del archivo. Mientras la última importación del sorteo está en proceso o incompleta, no se puede sortear ni armar la lista. Una importación nueva invalida a las que no terminaron.
 
-### 5.2 Lista de la instancia
+### 5.2 Padrón: lista de la instancia
 
 La lista se arma con `CleanParticipantesAction`, dentro de una transacción y con la instancia bloqueada:
 
@@ -124,6 +158,73 @@ La lista se arma con `CleanParticipantesAction`, dentro de una transacción y co
 El proceso es automático al completarse una importación y al crear una instancia (`PrepararListas`), para las instancias pendientes sin ganadores. También puede ejecutarse a mano. Una instancia que ya tiene ganadores no se modifica sola.
 
 Como cada cartón figura una sola vez, tener más de un titular o aparecer varias veces en el archivo no aumenta sus posibilidades.
+
+### 5.3 Estímulo Poceada: archivo de tickets
+
+Cada archivo es de texto, con un ticket por línea en campos de ancho fijo. El registro ocupa 103 caracteres; después solo se admiten espacios de relleno, hasta 1.024 caracteres. Se aceptan fin de línea `\r\n` o `\n` y la marca BOM de UTF-8.
+
+El archivo se guarda sin modificar en el almacenamiento privado, con su SHA-256 como nombre, y se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Se rechaza al subirlo si:
+
+- el sorteo no es de modalidad Estímulo Poceada;
+- hay otro archivo del sorteo en proceso o sin confirmar;
+- el mismo archivo (mismo SHA-256) ya está cargado y no fue descartado;
+- está vacío;
+- la final ya tiene ganadores;
+- hay un sorteo en curso (sección 8).
+
+Cada línea se clasifica así (`LeerLineaPoceada`):
+
+| Línea | Tratamiento |
+|---|---|
+| Vacía | Se ignora |
+| Estado `A` (anulado) | Se descarta |
+| Estado `R` (reimpreso) o en blanco | Se incorpora como ticket |
+| Incompleta, más larga que el registro, con un estado desconocido, con un campo numérico que no lo es, con fecha u hora de venta inválidas o con un retorno de carro dentro de la línea | Error: se anota con el número de línea y el motivo |
+
+Un número de ticket que ya figura en otra carga del sorteo, o antes en el mismo archivo, no se incorpora de nuevo: vale la primera aparición. Se anota como repetido, con la carga de la que ya venía.
+
+Al terminar, la carga queda `por_confirmar` con un resumen: tickets por fecha de venta, anulados, reimpresos, errores por motivo y repetidos. Si un bloque falla después de sus reintentos, la carga queda `fallida`, con el motivo, y sus tickets no participan.
+
+### 5.4 Estímulo Poceada: confirmación y descarte
+
+Los tickets de una carga participan solo después de que un usuario la confirma. Antes de confirmar, el panel muestra el resumen y, para cada fecha de venta, dónde jugarán sus tickets:
+
+| Fecha de venta | Dónde juegan |
+|---|---|
+| La de una diaria pendiente | En esa diaria y en la final |
+| La de una diaria ya sorteada | Solo en la final |
+| El día adicional de la final (sección 5.5) | Solo en la final |
+| Un día sin diaria, entre la primera diaria y la última | En ningún sorteo |
+| Anterior a la primera diaria o posterior a la última | En ningún sorteo |
+
+Al confirmar, quedan desactualizadas las listas pendientes y sin ganadores que la carga afecta (las diarias de sus fechas de venta y la final) y se encola su armado. Con la final sorteada no se confirma ni se sube ningún archivo.
+
+Una carga por confirmar se puede descartar. Una confirmada solo se puede descartar si se cumplen todas estas condiciones:
+
+- ninguna auditoría vigente la cita (sección 9.1);
+- ninguno de sus tickets resultó ganador;
+- ninguna carga vigente omitió tickets de esta por repetidos;
+- no hay otra carga en proceso o sin confirmar.
+
+Al descartarla se borran sus tickets y se desactualizan las listas que afectaba. El archivo queda guardado.
+
+### 5.5 Estímulo Poceada: lista de la instancia
+
+La lista se arma con `ArmarListaPoceada`, dentro de una transacción y con la instancia bloqueada:
+
+1. Se rechaza si la instancia finalizó, si tiene ganadores o si es una diaria sin fecha de venta.
+2. Se borra la lista anterior de la instancia.
+3. Se toman los tickets de las cargas confirmadas (`completada`) del sorteo:
+   - en una diaria, los vendidos en su fecha de venta;
+   - en la final, los vendidos en la fecha de venta de cualquier diaria del sorteo, incluidos los que ganaron una diaria, y, si la final tiene fecha de venta, los vendidos ese día (su *día adicional*, optativo).
+4. Se guardan en `participantes_sorteo` ordenados por número de ticket, y se comprueba que quedaron en ese orden.
+5. Se anotan la fecha y hora del armado y, en la final, las fechas de venta utilizadas.
+
+Un ticket vendido en otra fecha no participa en ningún sorteo. Cada ticket figura una sola vez y tiene la misma posibilidad, cualquiera sea su importe o su cantidad de apuestas.
+
+El armado lo hace la cola (`PrepararListasDeSorteo`) al confirmar o descartar una carga, al crear o modificar una instancia, al finalizar o cerrar una diaria y después de un reseteo de ganadores. Arma las diarias pendientes y sin ganadores con la lista desactualizada y, cuando no queda ninguna diaria pendiente, la final. Una lista al día no se vuelve a armar, y mientras haya un archivo en proceso o sin confirmar no se arma ninguna. Crear, modificar o eliminar una diaria, o cambiar el día adicional de la final, desactualiza la final.
+
+Si el armado falla, el motivo queda en la instancia (`lista_error`) y el panel lo muestra.
 
 ## 6. Generador de números aleatorios
 
@@ -158,38 +259,50 @@ Se usa en una sola línea, una vez por sorteo:
 $randomIndex = $this->randomizer->randomInt(0, $totalParticipantes - 1);
 ```
 
-Otros usos de azar en el código no intervienen en el resultado: el identificador del turno (`Str::random`) y efectos visuales y de sonido del navegador (`Math.random`).
+Otros usos de azar en el código no intervienen en el resultado: el identificador del turno (`Str::random`), la contraseña inicial que generan los comandos de alta y restablecimiento de usuarios, y efectos visuales y de sonido del navegador (`Math.random`).
 
 ## 7. Procedimiento del sorteo
 
-`ExecuteSorteoAction` realiza todo el procedimiento en una única transacción de base de datos, en este orden:
+`ExecuteSorteoAction` realiza todo el procedimiento en una única transacción de base de datos, en este orden. Las reglas que dependen de la modalidad están en `ReglasDeModalidad`.
 
 1. Bloquea la instancia (`SELECT ... FOR UPDATE`) y rechaza si ya finalizó.
 2. Bloquea el sorteo y rechaza si no está activo.
 3. Rechaza si todavía no llegó el día programado. Ese día se puede sortear a cualquier hora (zona horaria de Argentina).
-4. Rechaza si la última importación no está completa.
-5. Saca de la lista los cartones que ganaron en otra instancia del sorteo después de armada.
-6. Cuenta los cartones de la lista. Rechaza si no hay ninguno o si la lista se armó con una importación anterior a la vigente.
+4. Comprueba el origen de los participantes. En padrón, rechaza si la última importación no está completa. En Estímulo Poceada, rechaza si hay un archivo en proceso o sin confirmar y, en la final, si queda alguna diaria pendiente.
+5. Saca de la lista a quien ya no puede ganar en la instancia. En padrón, los cartones que ganaron en otra instancia del sorteo después de armada la lista. En Estímulo Poceada, los tickets que ya ganaron en la misma instancia.
+6. Cuenta los participantes de la lista (N). Rechaza si no hay ninguno o si la lista no está vigente: en padrón, si se armó con una importación anterior a la vigente; en Estímulo Poceada, si quedó desactualizada.
 7. Determina el premio: el de posición más alta que tenga unidades sin sortear. Se sortea del último puesto al primero.
 8. Calcula el SHA-256 de la lista, en el mismo orden que usa la selección.
-9. Obtiene el índice: `randomInt(0, N - 1)`, donde N es la cantidad de cartones.
-10. Toma el cartón que ocupa ese lugar en la lista ordenada por `id`, contando desde cero.
-11. Registra como ganadores a todos los titulares de ese cartón en la importación vigente.
-12. Saca el cartón de la lista de la instancia.
+9. Obtiene el índice: `randomInt(0, N - 1)`.
+10. Toma el participante que ocupa ese lugar en la lista ordenada por `id`, contando desde cero.
+11. Registra el ganador. En padrón, a todos los titulares de ese cartón en la importación vigente. En Estímulo Poceada, al ticket.
+12. Saca al ganador de la lista de la instancia.
 13. Si no quedan unidades por sortear, marca la instancia como finalizada.
 14. Guarda el registro de auditoría.
 
 Si cualquier paso falla, la transacción se deshace por completo y no queda ganador ni registro. El procedimiento no se reintenta: cada pedido consulta al generador una vez como máximo.
 
-La probabilidad de cada cartón de la lista es 1/N. Con varios premios en una misma instancia, el cartón que gana sale de la lista y los siguientes se sortean entre los restantes.
+La probabilidad de cada participante de la lista es 1/N. Con varios premios en una misma instancia, el que gana sale de la lista y los siguientes se sortean entre los restantes. En padrón, un cartón gana como máximo un premio en todo el sorteo. En Estímulo Poceada, un ticket gana como máximo un premio por instancia: puede ganar en su diaria y también en la final.
 
 ## 8. Concurrencia
 
 La instancia y el sorteo quedan bloqueados hasta el final de la transacción. Dos sorteos simultáneos, sean de la misma instancia o de instancias distintas del mismo sorteo, se atienden de a uno, y el segundo ve el resultado del primero.
 
-Además, antes de sortear hay que obtener un turno (`POST /api/sorteo/iniciar`). Dura 10 segundos, sirve para un solo sorteo y bloquea a los demás usuarios. Cubre la cuenta regresiva de 3,7 segundos y la presentación del resultado. El sorteo se realiza con `POST /api/sorteo/realizar`, que exige el turno. Si el sorteo se rechaza, el turno se libera.
+Las operaciones que bloquean varias filas siguen siempre el mismo orden: primero las instancias, por `id`; después el sorteo, y por último la carga de archivo. Por eso un sorteo y una confirmación, un descarte o un armado de lista no se traban entre sí, y ninguno ve el trabajo del otro a medio hacer.
 
-El turno evita superposiciones en la transmisión. No interviene en la elección, y la integridad de los datos no depende de él sino de los bloqueos de la base.
+Además, antes de sortear hay que obtener un turno (`POST /api/sorteo/iniciar`). El turno sirve para un solo sorteo y bloquea cualquier otro sorteo del mismo sorteo, desde este u otro equipo:
+
+| Momento | Duración del turno |
+|---|---|
+| Otorgado, durante la cuenta regresiva de 3,7 segundos | 10 segundos |
+| En uso, mientras se ejecuta `POST /api/sorteo/realizar` | Hasta 120 segundos |
+| Terminado, durante la presentación del resultado | 5 segundos |
+
+Si el sorteo se rechaza o falla, el turno se libera.
+
+Mientras hay un turno vigente se rechazan, con un aviso, las acciones que cambiarían la lista o el estado de ese sorteo: importar un padrón; subir, confirmar o descartar un archivo de Estímulo Poceada; preparar una lista; crear, modificar, cerrar o eliminar instancias; agregar o quitar premios de una instancia; activar, desactivar o modificar el sorteo, y resetear sus ganadores.
+
+El turno evita superposiciones en la transmisión y con esas acciones. No interviene en la elección, y la integridad de los datos no depende de él sino de los bloqueos de la base.
 
 La activación de sorteos también se atiende de a una, de modo que queda uno solo activo.
 
@@ -202,22 +315,52 @@ Cada sorteo guarda un registro en `sorteo_audits`, en la misma transacción que 
 | Campo | Contenido |
 |---|---|
 | `instancia_sorteo_id` | Instancia sorteada |
-| `winning_carton_number` | Cartón ganador |
-| `participants_pool_size` | Cantidad de cartones de la lista (N) |
+| `winning_carton_number` | Cartón o número de ticket ganador |
+| `participants_pool_size` | Cantidad de participantes de la lista (N) |
 | `user_id` | Usuario que lo realizó |
 | `created_at` | Fecha y hora |
 | `execution_time_ms` | Duración |
 | `snapshot_data.random_index_selected` | Índice que devolvió el generador |
 | `snapshot_data.pool_sha256` | SHA-256 de la lista |
-| `snapshot_data.import_log_id` | Importación con la que se armó la lista |
 | `snapshot_data.premio`, `posicion_sorteo` | Premio y posición |
 | `snapshot_data.ganadores_ids` | Registros creados en `ganadores` |
+| `snapshot_data.modalidad` | `padron` o `poceada` |
+| `snapshot_data.import_log_id` | Padrón: importación con la que se armó la lista |
+| `snapshot_data.tipo_instancia`, `fecha_venta` | Estímulo Poceada: tipo de instancia y fecha de venta |
+| `snapshot_data.lista_armada_en` | Estímulo Poceada: fecha y hora del armado de la lista |
+| `snapshot_data.importaciones` | Estímulo Poceada: cargas confirmadas cuando se armó la lista, con el nombre y el SHA-256 de cada archivo |
+| `snapshot_data.fechas_de_venta` | Final de Estímulo Poceada: fechas de venta con que se armó la lista |
+| `anulada_en`, `anulada_por_accion_id` | Si un reseteo de ganadores anuló el sorteo: cuándo y qué registro de `registro_acciones` lo hizo |
 
-El registro de la aplicación (`storage/logs/laravel.log`) anota, con el usuario que las hizo, las modificaciones de sorteos, de instancias y de premios en varias instancias, el ocultamiento de sorteos y el reseteo de ganadores. También anota la preparación de listas y los cartones descartados.
+Los registros de `sorteo_audits` no se borran. Un reseteo de ganadores los marca como anulados (sección 10).
+
+`registro_acciones` guarda, con el usuario y la fecha, las acciones excepcionales de la sección 10: el reseteo de ganadores, con el motivo, cada ganador borrado y cada auditoría anulada; el cierre de una instancia, con el motivo y los premios que quedaron sin sortear; el quite del último premio pendiente de una instancia, y la eliminación de una diaria.
+
+El registro de la aplicación (`storage/logs/laravel.log`) anota, con el usuario que las hizo, las modificaciones de sorteos, de instancias y de premios en varias instancias, el ocultamiento de sorteos, las acciones de `registro_acciones` y la confirmación y el descarte de archivos. También anota la preparación de listas y los participantes descartados.
 
 ### 9.2 Cómo comprobar un sorteo
 
-El SHA-256 se calcula sobre la lista con un cartón por línea, cada uno seguido de un salto de línea, ordenada por `id`. Para comprobar un sorteo se exporta la lista antes de realizarlo (reemplazar los números de instancia y de sorteo):
+El SHA-256 se calcula sobre la lista con un participante por línea, cada uno seguido de un salto de línea, ordenada por `id`. Un sorteo es correcto si se cumplen las tres condiciones:
+
+1. La cantidad de líneas de la lista es igual a `participants_pool_size`.
+2. `sha256sum` de la lista es igual a `pool_sha256`.
+3. La línea número `indice + 1` es el ganador (`winning_carton_number`).
+
+Los datos de la auditoría se obtienen después del sorteo:
+
+```sql
+SELECT id, winning_carton_number, participants_pool_size,
+       snapshot_data->>'random_index_selected' AS indice,
+       snapshot_data->>'pool_sha256' AS sha256,
+       snapshot_data->>'lista_armada_en' AS lista_armada_en,
+       snapshot_data->'importaciones' AS importaciones,
+       snapshot_data->'fechas_de_venta' AS fechas_de_venta
+FROM sorteo_audits
+WHERE instancia_sorteo_id = 2
+ORDER BY id;
+```
+
+**Padrón.** Se exporta la lista antes de realizar el sorteo (reemplazar los números de instancia y de sorteo):
 
 ```sql
 SELECT p.carton_number
@@ -235,52 +378,89 @@ ORDER BY p.id;
 psql -At -f lista.sql > lista.txt
 ```
 
-Después del sorteo:
+Si la lista no se exportó antes, se puede reconstruir a partir de lo que quedó en `participantes_sorteo`: se reinserta el cartón ganador en la posición del índice. Con varios sorteos se procede del último al primero. La reconstrucción solo es posible si entre esos sorteos no se volvió a armar la lista ni se descartaron cartones por haber ganado en otra instancia; si ocurrió, el SHA-256 no coincide. Por eso se recomienda exportarla antes. El archivo CSV no se guarda: la lista no puede recalcularse desde él, aunque su SHA-256 queda en la importación.
+
+**Estímulo Poceada.** En esta modalidad no se excluye a los ganadores de otras instancias: la final incluye a propósito a los ganadores de las diarias. La lista se exporta antes del sorteo así:
 
 ```sql
-SELECT winning_carton_number, participants_pool_size,
-       snapshot_data->>'random_index_selected' AS indice,
-       snapshot_data->>'pool_sha256' AS sha256
-FROM sorteo_audits
+SELECT carton_number
+FROM participantes_sorteo
 WHERE instancia_sorteo_id = 2
-ORDER BY id DESC LIMIT 1;
+ORDER BY id;
 ```
 
-El sorteo es correcto si se cumplen las tres condiciones:
+La lista también se puede recalcular después, de forma independiente, desde los tickets de las cargas que cita la auditoría:
 
-1. La cantidad de líneas de `lista.txt` es igual a `participants_pool_size`.
-2. `sha256sum lista.txt` es igual a `pool_sha256`.
-3. La línea número `indice + 1` es el cartón ganador.
+```sql
+SELECT t.id_ticket
+FROM tickets_poceada t
+WHERE t.sorteo_id = 1
+  AND t.import_log_id IN (/* los id de snapshot_data.importaciones */)
+  AND t.fecha_venta IN (/* la fecha_venta de la diaria, o las fechas_de_venta de la final */)
+  AND t.id_ticket NOT IN (
+    SELECT a.winning_carton_number
+    FROM sorteo_audits a
+    WHERE a.instancia_sorteo_id = 2
+      AND a.id < 15  /* id de la auditoría que se comprueba */
+      AND a.snapshot_data->>'lista_armada_en' = '2026-12-21T22:30:05-03:00'  /* su lista_armada_en */)
+ORDER BY t.id_ticket;
+```
 
-Si la lista no se exportó antes, se puede reconstruir a partir de lo que quedó en `participantes_sorteo`: se reinserta el cartón ganador en la posición del índice. Con varios sorteos se procede del último al primero. La reconstrucción solo es posible si entre esos sorteos no se volvió a armar la lista ni se descartaron cartones por haber ganado en otra instancia; si ocurrió, el SHA-256 no coincide. Por eso se recomienda exportarla antes.
+Y desde los archivos originales, sin usar la base:
+
+1. Para cada carga citada, `sha256sum` del archivo guardado (`storage/app/private/poceada/<sorteo>/<sha256>.txt`) debe ser igual al SHA-256 de la auditoría.
+2. Se leen los archivos en el orden de carga con las reglas de la sección 5.3: se descartan las líneas anuladas, vacías o con error, y de cada número de ticket vale la primera aparición.
+3. Se conservan los tickets de la fecha de venta de la diaria, o de las `fechas_de_venta` de la final, y se ordenan por número de ticket.
+4. Se quitan los ganadores de los sorteos anteriores de la misma instancia con la misma `lista_armada_en`.
+
+El comando `php artisan sorteo:verificar` hace estas comprobaciones sin modificar datos. Acepta el `id` de una auditoría, `--instancia=<id>` o `--sorteo=<id>`. En Estímulo Poceada comprueba los archivos de cada carga, arma la lista desde los archivos y desde `tickets_poceada` y compara N, el SHA-256 y el ganador del índice. En padrón reconstruye la lista según el procedimiento anterior. Informa OK, DIFERENTE o NO VERIFICABLE por comprobación, con el motivo, y termina con código 1 si alguna da DIFERENTE.
 
 ## 10. Operaciones posteriores al sorteo
 
-**Entrega.** Se registran fecha, nombre y documento de quien recibe, observaciones y una foto opcional, que se guarda en un directorio privado. Hay una entrega por cartón y premio, aunque el cartón tenga varios titulares. El sistema emite un comprobante en PDF.
+**Entrega.** Se registran fecha, nombre y documento de quien recibe, observaciones y una foto opcional, que se guarda en el almacenamiento privado y solo se ve con sesión iniciada. Hay una entrega por cartón y premio, aunque el cartón tenga varios titulares. En Estímulo Poceada cobra quien presenta el ticket: su nombre y su documento son obligatorios. El sistema emite un comprobante en PDF.
 
-**Edición.** El nombre y la fecha de una instancia se pueden corregir hasta que finaliza. Los premios ya sorteados no se pueden quitar, y los premios de una instancia con ganadores no se pueden reemplazar.
+**Edición.** El nombre y la fecha de una instancia se pueden corregir hasta que finaliza; en Estímulo Poceada también el tipo y la fecha de venta, lo que desactualiza las listas afectadas. Los premios ya sorteados no se pueden quitar, y los premios de una instancia con ganadores no se pueden reemplazar. Si al quitar un premio no queda ninguno pendiente en una instancia con ganadores, la instancia finaliza y queda registrado en `registro_acciones`.
 
-**Reseteo de ganadores.** Borra a los ganadores de un sorteo, reabre sus instancias y vacía sus listas. Se rechaza si algún premio fue entregado. No borra `sorteo_audits`: el registro de los sorteos realizados se conserva.
+**Cierre de una instancia.** Una instancia con al menos un ganador que ya no puede completar sus premios (por ejemplo, una diaria con menos tickets que premios) se finaliza a mano, con un motivo. Los premios sin sortear quedan sin ganador. Queda registrado en `registro_acciones` y, en Estímulo Poceada, se arman las listas que esperaban a esa instancia.
+
+**Eliminación de una diaria.** Una diaria de Estímulo Poceada pendiente, sin ganadores ni auditoría, se puede eliminar, por ejemplo si se creó para un día sin ventas. Queda registrado en `registro_acciones` y la final se desactualiza.
+
+**Reseteo de ganadores.** Es una acción excepcional, para un sorteo por vez. Exige escribir el nombre del sorteo y un motivo, y se rechaza si algún premio fue entregado o si hay un sorteo en curso. Borra a los ganadores, reabre las instancias y vacía sus listas: en padrón hay que volver a armarlas; en Estímulo Poceada se arman solas con todos los archivos confirmados. No borra `sorteo_audits`: marca cada registro como anulado y guarda en `registro_acciones` el usuario, el motivo, los ganadores borrados y las auditorías anuladas.
 
 ## 11. Acceso y seguridad
 
-Son públicas la pantalla principal, las pantallas de ingreso y recuperación de contraseña, y la consulta del estado en vivo, que no contiene datos personales. Lo demás exige sesión iniciada. Los pedidos que modifican datos llevan protección CSRF.
+Son públicas la pantalla principal, la pantalla de ingreso, la consulta del estado en vivo (`GET /api/pantalla`, sección 12) y la comprobación de funcionamiento (`GET /up`), que no devuelve datos. Lo demás exige sesión iniciada. Los pedidos que modifican datos llevan protección CSRF.
 
 | Control | Detalle |
 |---|---|
-| Alta de usuarios | Cerrada; la realiza el equipo técnico |
+| Alta de usuarios | Cerrada en el sistema. La realiza el equipo técnico con `php artisan operadores:crear` |
+| Recuperación de contraseña | No hay recuperación por correo. El equipo técnico la restablece con `php artisan operadores:restablecer`, que genera una contraseña nueva, cierra las sesiones del usuario y, si se indica, quita su segundo factor |
 | Baja de usuarios | Deshabilitada en el sistema, para conservar quién realizó cada sorteo |
-| Contraseñas | Guardadas con bcrypt; 8 caracteres como mínimo |
+| Contraseñas | Guardadas con bcrypt; 8 caracteres como mínimo. Cambiarla cierra las demás sesiones del usuario |
+| Correo de la cuenta | Cambiarlo exige la contraseña actual |
 | Intentos de ingreso | 5 por minuto por correo y dirección IP |
 | Segundo factor | TOTP, optativo por usuario; 5 intentos por minuto |
-| Sesión | 120 minutos de inactividad |
+| Sesión | 120 minutos de inactividad. No hay opción para mantenerla iniciada |
 | Perfiles | Uno solo: todo usuario puede realizar todas las operaciones |
+| Encabezados | `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: strict-origin-when-cross-origin`. HSTS lo envía el servidor web |
+| Proxies | Solo se aceptan los encabezados `X-Forwarded-*` de las direcciones indicadas en `TRUSTED_PROXIES` |
+| Archivos | Los archivos de Estímulo Poceada y las fotos de entregas se guardan fuera del directorio público |
 
-En producción corresponde `APP_ENV=production`, `APP_DEBUG=false`, HTTPS y `SESSION_SECURE_COOKIE=true`.
+En producción corresponde `APP_ENV=production`, `APP_DEBUG=false`, HTTPS, `SESSION_SECURE_COOKIE=true` y `LOG_LEVEL=warning`. Si el TLS termina en un equipo distinto del servidor de la aplicación, ese equipo va en `TRUSTED_PROXIES`. Las fotos de entregas registradas antes del 2 de diciembre de 2026 se pasan al almacenamiento privado con `php artisan entregas:mover-evidencias`; hasta hacerlo, el servidor web debe negar el acceso a `/storage/evidencia_entregas/`.
 
 ## 12. Pantallas en vivo
 
-Cada pantalla consulta una vez por segundo `GET /api/pantalla`. La respuesta contiene el nombre del sorteo activo y de la instancia, el estado del sorteo en curso (inicio, cartón ganador, premio y posición) y la presentación: diseño y sonido. No incluye el turno, nombres ni documentos. La página principal recibe además la cantidad de cifras del cartón más largo de la lista, con la que prepara la animación.
+Cada pantalla consulta una vez por segundo `GET /api/pantalla`. La respuesta contiene:
+
+| Clave | Contenido |
+|---|---|
+| `sorteo` | `id`, `nombre` y `modalidad` del sorteo activo |
+| `instancia` | `id` y `nombre` de la próxima instancia pendiente |
+| `en_vivo` | El sorteo en curso: un identificador público derivado del turno (no el turno), la instancia que se sortea y su nombre, el tiempo transcurrido, los segundos de la cuenta regresiva y si se canceló |
+| `en_vivo.ganador` | Cuando lo hay: cartón o número de ticket, premio, posición, cantidad de ganadores registrados, hora, modalidad y, en Estímulo Poceada, el punto de venta del ticket (zona, agencia y subagencia) |
+| `pantalla` | Diseño y sonido |
+
+No incluye el turno, nombres ni documentos. El punto de venta identifica a la agencia, no a una persona. La página principal recibe además la cantidad de cifras con que prepara la animación: en padrón, la del cartón más largo de la lista; en Estímulo Poceada, 18.
 
 La pantalla es solo de presentación. Si está cerrada, sin conexión o atrasada, el sorteo se realiza igual y el resultado queda registrado.
 
@@ -290,32 +470,51 @@ El diseño de la pantalla se elige en el panel: uno general y, en forma optativa
 
 | Regla | Detalle |
 |---|---|
-| Número mostrado | La animación muestra el cartón que devolvió el servidor, tal como figura en el padrón. No muestra ningún número antes de recibirlo |
-| Números largos | Los cartones de más de siete cifras que contienen solo cifras se muestran en grupos de tres. La separación es solo visual |
-| Cartones que no se dibujan cifra por cifra | Las animaciones que dibujan cifra por cifra admiten de 1 a 18 cifras. Cualquier otro cartón, por ejemplo uno con letras, se muestra como texto completo, sin reemplazar ningún carácter |
-| Cambio de diseño | Se aplica entre sorteos. Si llega durante un sorteo o con un ganador en pantalla, se aplica al cerrar el ganador o al comenzar el sorteo siguiente. Lo mismo vale cuando cambia la cantidad de cifras de los cartones |
+| Número mostrado | La animación muestra el cartón o ticket que devolvió el servidor, tal como figura en el origen. No muestra ningún número antes de recibirlo |
+| Números largos | Los números de más de siete cifras que contienen solo cifras se muestran en grupos de tres. La separación es solo visual |
+| Números que no se dibujan cifra por cifra | Las animaciones que dibujan cifra por cifra admiten de 1 a 18 cifras. Cualquier otro número, por ejemplo uno con letras, se muestra como texto completo, sin reemplazar ningún carácter |
+| Cambio de diseño | Se aplica entre sorteos. Si llega durante un sorteo o con un ganador en pantalla, se aplica al cerrar el ganador o al comenzar el sorteo siguiente. Lo mismo vale cuando cambia la cantidad de cifras |
 | Equipo sin WebGL 2 | Los diseños en tres dimensiones se reemplazan por su versión en dos dimensiones o, si no la tienen, por el diseño Clásico |
 | Falla de un diseño | Si un diseño no se puede cargar, falla durante la animación o no muestra el resultado dentro de los 6 segundos de recibido, la pantalla usa el diseño Clásico. Lo mismo ocurre si el navegador pierde el acceso a la placa de video, en cualquier momento, también con el ganador en pantalla |
 
 Cada cambio de los ajustes de la pantalla queda en el registro de la aplicación con el usuario y los valores anterior y nuevo. El cambio del diseño de un sorteo queda en el registro de modificaciones del sorteo.
 
-La vista previa (`GET /pantalla/vista-previa/{diseño}`) exige sesión iniciada. Representa un sorteo de muestra con números generados en el navegador, que no provienen del padrón. No pide turno, no consulta el estado en vivo, no registra nada y no afecta a las pantallas abiertas.
+La vista previa (`GET /pantalla/vista-previa/{diseño}`) exige sesión iniciada. Representa un sorteo de muestra con números generados en el navegador, que no provienen del origen. No pide turno, no consulta el estado en vivo, no registra nada y no afecta a las pantallas abiertas.
 
 ## 13. Fallas y recuperación
 
 | Situación | Resultado |
 |---|---|
-| Error durante el sorteo | La transacción se deshace. No hay ganador ni registro y el turno se libera |
+| Error durante el sorteo | La transacción se deshace. No hay ganador ni registro y el turno se libera. Ante una falla de la base de datos el operador ve un mensaje fijo, sin detalles técnicos, y el detalle queda en el registro de la aplicación |
 | Corte antes de confirmar la transacción | Igual que el caso anterior |
 | Corte después de confirmarla | El sorteo es válido y está registrado; figura en la pantalla de la instancia |
 | Quien inició el sorteo se desconecta en la cuenta regresiva | El sorteo no se realiza. El turno vence a los 10 segundos |
 | Doble clic o pedido repetido | El turno ya usado se rechaza |
-| Corte durante una importación | La importación queda sin completar y no se puede sortear |
-| Cola detenida | Las importaciones y las listas automáticas esperan; los sorteos no se ven afectados |
+| Corte durante una importación del padrón | La importación queda sin completar y no se puede sortear |
+| Archivo de Estímulo Poceada que falla al procesarse | La carga queda fallida, con el motivo, y sus tickets no participan. Se vuelven a armar las listas que la esperaban. El archivo se sube de nuevo |
+| Lista de Estímulo Poceada que no se puede armar | El motivo queda en la instancia y el panel lo muestra. Se reintenta desde el panel |
+| Instancia que no puede completar sus premios | Se cierra a mano (sección 10) |
+| Cola detenida | En padrón, las importaciones y las listas automáticas esperan, y un sorteo con la lista armada no se ve afectado. En Estímulo Poceada los archivos quedan en proceso y las listas sin armar, y no se puede sortear. El panel avisa si un trabajo espera hace más de 3 minutos o si hubo trabajos fallidos en las últimas 24 horas. Las listas se pueden armar sin la cola con `php artisan poceada:preparar-listas <sorteo>` |
+
+Los archivos de Estímulo Poceada son la evidencia de cada auditoría de esa modalidad: los respaldos deben incluir `storage/app/private` además de la base de datos. `php artisan poceada:depurar-archivos` borra los archivos de cargas descartadas o fallidas que ya no hacen falta para ninguna verificación; con `--dry-run` solo informa.
+
+### 13.1 Actualización del sistema
+
+1. Comprobar que no haya sorteos en curso ni archivos en proceso o sin confirmar.
+2. Respaldar la base de datos (`pg_dump`) y `storage/app/private`.
+3. Detener el proceso de la cola.
+4. Publicar el código y ejecutar `composer install --no-dev -o` y `npm ci && npm run build`.
+5. Ejecutar `php artisan migrate --force`, `php artisan optimize:clear` y `php artisan queue:restart`.
+6. Iniciar la cola bajo un supervisor con reinicio automático: un solo proceso `php artisan queue:work --timeout=600`, con un tiempo de detención mayor que 600 segundos y `DB_QUEUE_RETRY_AFTER=660`.
+7. Anotar el commit publicado y comprobar los SHA-256 de la sección 2.
+
+Las migraciones no se revierten en producción: las de Estímulo Poceada se niegan a revertirse si hay datos de esa modalidad. Ante un problema se restaura el respaldo.
 
 ## 14. Ensayos
 
-Ensayos internos del 2 de diciembre de 2026, sobre el código identificado en la sección 2. No reemplazan a los de un laboratorio.
+Ensayos internos. No reemplazan a los de un laboratorio.
+
+Las secciones 14.1 a 14.3 corresponden al 2 de diciembre de 2026, sobre el commit `fc18e43`, anterior a la modalidad Estímulo Poceada. Desde entonces cambiaron `ExecuteSorteoAction` y otros archivos de la sección 2, pero no el generador ni la línea que lo usa (sección 6).
 
 ### 14.1 Generador
 
@@ -366,14 +565,37 @@ Sobre PostgreSQL 14, con procesos independientes:
 | Sorteo con 88.700 cartones y un descarte | 88.699 cartones en la lista. El SHA-256 y el cartón del índice coinciden con la lista exportada. Duración: 0,14 s |
 | Procedimiento de la sección 9.2, con 500 cartones | Las tres condiciones se cumplen, con la lista exportada y con la reconstruida |
 
-La suite automática tiene 281 pruebas, que se ejecutan en SQLite y en PostgreSQL con cada cambio.
+### 14.4 Pruebas automáticas y Estímulo Poceada
+
+Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.4.18 y PostgreSQL 18.1.
+
+La suite automática tiene 762 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+
+| Prueba | Qué comprueba |
+|---|---|
+| Generador sustituido por uno que devuelve el máximo del rango | En padrón y en las dos instancias de Estímulo Poceada: una sola consulta al generador por sorteo, con el rango 0 a N - 1; el índice registrado es el devuelto, el SHA-256 corresponde a la lista y el ganador es el último de la lista por `id` |
+| Lectura independiente de los archivos | Dos archivos con anulados, reimpresos, errores de seis tipos, repetidos dentro de un archivo y entre archivos y una fecha sin diaria. Dos diarias y la final, con dos premios cada una: las seis auditorías coinciden con la lista recalculada desde los archivos guardados |
+| 8 sorteos simultáneos sobre una instancia con 5 premios | 5 ganadores, sin repetir |
+| 6 instancias del mismo sorteo, sorteadas a la vez, que compiten por 2 cartones | Ningún cartón gana dos veces |
+| 6 pedidos de turno y 6 de sorteo simultáneos | Se otorga un turno y se realiza un sorteo |
+| Sorteos simultáneos con la confirmación o el descarte de un archivo | Sin bloqueos mutuos ni errores de la base; estado final coherente |
+| Migración sobre datos con el esquema anterior | Los datos existentes no cambian y se siguen leyendo |
+
+Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de venta, en 3 corridas:
+
+| Etapa | Duración |
+|---|---|
+| Armado de la lista | 15,2 a 15,4 s |
+| Sorteo | 1,9 a 2,0 s |
 
 ## 15. Limitaciones conocidas
 
 - Hay un único perfil de usuario. No se separan las funciones de carga, sorteo y entrega.
 - El segundo factor es optativo.
-- La activación de sorteos, la preparación manual de una lista y el agregado o quite de un premio en una sola instancia no registran al usuario que los hizo.
-- `sorteo_audits` es una tabla común: el sistema no ofrece ninguna función para modificarla, pero quien administre la base de datos puede hacerlo. La integridad depende del control de acceso al servidor y de sus copias de respaldo.
-- La auditoría guarda el SHA-256 de la lista y no la lista completa. Para una comprobación posterior se recomienda exportarla (sección 9.2).
+- La activación de sorteos, la preparación manual de una lista y el agregado o quite de un premio en una sola instancia no registran al usuario que los hizo, salvo el quite que finaliza una instancia.
+- `sorteo_audits` y `registro_acciones` son tablas comunes: el sistema no ofrece ninguna función para modificarlas, pero quien administre la base de datos puede hacerlo. La integridad depende del control de acceso al servidor y de sus copias de respaldo.
+- En padrón la auditoría guarda el SHA-256 de la lista y no la lista completa, y el archivo CSV no se conserva. Para una comprobación posterior se recomienda exportar la lista (sección 9.2). En Estímulo Poceada la lista se recalcula desde los archivos guardados mientras se conserven.
+- La restricción que exige un titular o un ticket por ganador existe en PostgreSQL. Las pruebas automáticas en SQLite no la tienen.
+- En Estímulo Poceada la cola de trabajos es necesaria para sortear (sección 13).
 - El registro de la aplicación es un archivo de texto, sin rotación ni firma en la configuración predeterminada.
-- El sistema toma el padrón tal como lo recibe: no comprueba que los cartones hayan sido vendidos ni la identidad de los titulares.
+- El sistema toma el padrón y los tickets tal como los recibe: no comprueba que los cartones o tickets hayan sido vendidos ni la identidad de los titulares. Un ticket se considera anulado solo si llega con estado `A`.

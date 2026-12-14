@@ -20,8 +20,8 @@ use Throwable;
  *
  * Arma la lista de participantes de una instancia de Poceada con los tickets de los archivos confirmados:
  * en una diaria, los vendidos en su fecha de venta; en la final, los vendidos en la fecha de venta de
- * alguna diaria del sorteo (en cualquier estado), también los que ya ganaron una diaria. Un ticket vendido
- * en un día sin diaria no participa en ningún sorteo. La lista queda ordenada por número de ticket, así es
+ * alguna diaria del sorteo (en cualquier estado), también los que ya ganaron una diaria, y, si la final tiene
+ * fecha de venta, los vendidos ese día. Un ticket vendido en otro día no participa en ningún sorteo. La lista queda ordenada por número de ticket, así es
  * función de los archivos confirmados y de las fechas de las diarias, y se puede recalcular desde los originales.
  *
  * Bloquea solo la instancia, que va primera en el orden común de bloqueo (instancias, sorteo, carga). Una
@@ -72,11 +72,12 @@ abstract class ArmarListaPoceada extends Action
 
     /**
      * Arma las listas que faltan en el sorteo: las diarias pendientes y sin ganadores con la lista
-     * desactualizada y, cuando ya no quedan diarias pendientes, la final. Mientras haya un archivo en
-     * proceso o por confirmar no arma nada. Si una falla, la registra en el log, reporta la excepción,
-     * deja el motivo en lista_error de la instancia y sigue con las demás.
+     * desactualizada (o cuyo último armado falló) y, cuando ya no quedan diarias pendientes, la final.
+     * Mientras haya un archivo en proceso o por confirmar no arma nada. Si una falla, la registra en el log,
+     * reporta la excepción, deja el motivo en lista_error de la instancia y sigue con las demás.
      *
-     * Con $instanciaId arma solo esa instancia, aunque su lista esté al día.
+     * Con $instanciaId arma solo esa instancia, con las mismas condiciones: una lista al día no se vuelve a
+     * armar (un pedido que llega mientras corre el armado automático no repite el trabajo).
      *
      * @return int Cantidad de listas armadas
      */
@@ -87,8 +88,6 @@ abstract class ArmarListaPoceada extends Action
         }
 
         $hayDiariasPendientes = self::diariasPendientes($sorteoId)->exists();
-
-        $soloDesactualizadas = $instanciaId === null;
 
         return InstanciaSorteo::query()
             ->where('sorteo_id', $sorteoId)
@@ -101,15 +100,13 @@ abstract class ArmarListaPoceada extends Action
                     $query->orWhere('tipo', TipoInstancia::Final);
                 }
             })
-            ->when(
-                $soloDesactualizadas,
-                fn ($query) => $query->where(fn ($desactualizada) => $desactualizada->whereNull('lista_armada_en')
-                    ->orWhere(fn ($final) => $final->where('tipo', TipoInstancia::Final)->whereNull('lista_fechas_de_venta'))),
-                fn ($query) => $query->whereKey($instanciaId),
-            )
+            ->where(fn ($desactualizada) => $desactualizada->whereNull('lista_armada_en')
+                ->orWhereNotNull('lista_error')
+                ->orWhere(fn ($final) => $final->where('tipo', TipoInstancia::Final)->whereNull('lista_fechas_de_venta')))
+            ->when($instanciaId !== null, fn ($query) => $query->whereKey($instanciaId))
             ->orderBy('id')
             ->pluck('id')
-            ->filter(fn (int $id): bool => self::armarSiCorresponde($id, $soloDesactualizadas))
+            ->filter(fn (int $id): bool => self::armarSiCorresponde($id))
             ->count();
     }
 
@@ -158,6 +155,27 @@ abstract class ArmarListaPoceada extends Action
     }
 
     /**
+     * Fechas de venta (Y-m-d, ordenadas) cuyos tickets juegan la final: las de las diarias y, si la final
+     * tiene fecha de venta, también esa (un día adicional, por ejemplo el de la final, cuyas ventas juegan
+     * solo la final).
+     *
+     * @return list<string>
+     */
+    public static function fechasDeVentaDeLaFinal(InstanciaSorteo $final): array
+    {
+        $fechas = self::fechasDeVentaDeLasDiarias($final->sorteo_id);
+
+        if ($final->fecha_venta !== null) {
+            $fechas[] = $final->fecha_venta->toDateString();
+        }
+
+        $fechas = array_values(array_unique($fechas));
+        sort($fechas);
+
+        return $fechas;
+    }
+
+    /**
      * Las fechas de venta de las diarias deciden qué tickets van en la final: cuando cambian, la lista de la
      * final queda desactualizada (sin fecha de armado ni fechas de venta guardadas) mientras no tenga
      * ganadores, y se vuelve a armar cuando no quedan diarias pendientes. Se llama con las instancias
@@ -174,15 +192,16 @@ abstract class ArmarListaPoceada extends Action
     }
 
     /**
-     * Arma la lista si, con la instancia ya bloqueada, sigue pendiente, sin ganadores y (si se pide) desactualizada.
+     * Arma la lista si, con la instancia ya bloqueada, sigue pendiente, sin ganadores y hay que armarla
+     * (desactualizada o con un armado fallido).
      */
-    private static function armarSiCorresponde(int $instanciaId, bool $soloDesactualizada): bool
+    private static function armarSiCorresponde(int $instanciaId): bool
     {
         try {
-            return DB::transaction(function () use ($instanciaId, $soloDesactualizada): bool {
+            return DB::transaction(function () use ($instanciaId): bool {
                 $instancia = InstanciaSorteo::query()->lockForUpdate()->findOrFail($instanciaId);
 
-                if (self::motivoParaNoArmar($instancia) !== null || ($soloDesactualizada && $instancia->tieneListaPoceadaArmada())) {
+                if (self::motivoParaNoArmar($instancia) !== null || ! $instancia->necesitaArmarListaPoceada()) {
                     return false;
                 }
 
@@ -247,7 +266,7 @@ abstract class ArmarListaPoceada extends Action
 
         DB::table('participantes_sorteo')->where('instancia_sorteo_id', $instancia->id)->delete();
 
-        $fechasDeVenta = $instancia->esFinal() ? self::fechasDeVentaDeLasDiarias($instancia->sorteo_id) : null;
+        $fechasDeVenta = $instancia->esFinal() ? self::fechasDeVentaDeLaFinal($instancia) : null;
 
         $tickets = DB::table('tickets_poceada')
             ->join('import_logs', 'import_logs.id', '=', 'tickets_poceada.import_log_id')

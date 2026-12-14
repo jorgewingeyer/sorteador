@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import type { ArchivoPoceada } from '@/types/sorteo';
 import { AlertTriangle } from 'lucide-react';
 import {
+    avisoDeTicketsFueraDePromocion,
     avisoDeTicketsQueNoParticipan,
     CAJA_AVISO,
     CAJA_NO_PARTICIPAN,
@@ -23,6 +24,7 @@ import {
     noParticipa,
     queHaceConfirmar,
     remedioDeDiasSinDiaria,
+    ticketsFueraDePromocion,
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
     TONO_NO_PARTICIPAN,
@@ -116,6 +118,7 @@ export default function DialogoArchivoPoceada({
 function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
     const soloEnLaFinal = ticketsSoloEnLaFinal(archivo.fechas);
     const noParticipan = ticketsQueNoParticipan(archivo.fechas);
+    const fuera = ticketsFueraDePromocion(archivo.fechas);
 
     return (
         <>
@@ -209,8 +212,14 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
                 </div>
             )}
 
+            {fuera > 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {avisoDeTicketsFueraDePromocion(fuera)}
+                </p>
+            )}
+
             <p className="text-sm text-muted-foreground">
-                {queHaceConfirmar(noParticipan)}
+                {queHaceConfirmar(noParticipan + fuera)}
             </p>
         </>
     );

@@ -282,7 +282,7 @@ it('rebuilds only the lists marked as outdated', function () {
         ->and(idsDeListaPoceada($diaria22))->toBe($idsDiaria22);
 });
 
-it('rebuilds a single instance on request even if its list is up to date', function () {
+it('does not rebuild a single instance on request while its list is up to date', function () {
     $sorteo = sorteoPoceada();
     cargaPoceada($sorteo, [
         '2026-12-21' => ['000000000000000001'],
@@ -298,8 +298,22 @@ it('rebuilds a single instance on request even if its list is up to date', funct
     cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000004'], '2026-12-22' => ['000000000000000005']]);
 
     expect(ArmarListaPoceada::pendientes($sorteo->id))->toBe(0)
-        ->and(ArmarListaPoceada::pendientes($sorteo->id, $diaria21->id))->toBe(1)
+        ->and(ArmarListaPoceada::pendientes($sorteo->id, $diaria21->id))->toBe(0)
+        ->and(listaPoceada($diaria21))->toBe(['000000000000000001']);
+
+    // Con la lista desactualizada (como la deja confirmar un archivo) o con un armado fallido, sí se arma.
+    $diaria21->update(['lista_armada_en' => null]);
+    $diaria22->update(['lista_error' => ArmarListaPoceada::LISTA_FALLIDA]);
+
+    expect(ArmarListaPoceada::pendientes($sorteo->id, $diaria21->id))->toBe(1)
         ->and(listaPoceada($diaria21))->toBe(['000000000000000001', '000000000000000004'])
+        ->and(ArmarListaPoceada::pendientes($sorteo->id, $diaria22->id))->toBe(1)
+        ->and(listaPoceada($diaria22))->toBe(['000000000000000002', '000000000000000005'])
+        ->and($diaria22->refresh()->lista_error)->toBeNull();
+
+    $idsDiaria22 = idsDeListaPoceada($diaria22);
+
+    expect(ArmarListaPoceada::pendientes($sorteo->id, $diaria21->id))->toBe(0)
         ->and(idsDeListaPoceada($diaria22))->toBe($idsDiaria22)
         ->and(ArmarListaPoceada::pendientes($sorteo->id, $ajena->id))->toBe(0)
         ->and($ajena->refresh()->lista_armada_en)->toBeNull();
@@ -341,9 +355,12 @@ it('prepares Poceada lists through the sorteo job', function () {
 
     cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000004']]);
     (new PrepararListasDeSorteo($sorteo->id))->handle();
+    (new PrepararListasDeSorteo($sorteo->id, $diaria21->id))->handle();
 
+    // Al día: ni el armado del sorteo ni el pedido de la instancia la vuelven a armar
     expect(listaPoceada($diaria21))->toBe(['000000000000000001']);
 
+    $diaria21->update(['lista_armada_en' => null]);
     (new PrepararListasDeSorteo($sorteo->id, $diaria21->id))->handle();
 
     expect(listaPoceada($diaria21))->toBe(['000000000000000001', '000000000000000004']);

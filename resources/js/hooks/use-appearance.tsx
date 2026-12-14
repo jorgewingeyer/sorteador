@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export type Appearance = 'light' | 'dark' | 'system';
+
+/** El tema de quien todavía no eligió uno. Debe coincidir con HandleAppearance.php. */
+export const DEFAULT_APPEARANCE: Appearance = 'dark';
+
+const STORAGE_KEY = 'appearance';
+
+/** Clave del sistema de tema anterior; se copia una vez a STORAGE_KEY. */
+const LEGACY_STORAGE_KEY = 'vite-ui-theme';
+
+const isAppearance = (value: unknown): value is Appearance =>
+    value === 'light' || value === 'dark' || value === 'system';
 
 const prefersDark = () => {
     if (typeof window === 'undefined') {
@@ -35,50 +46,76 @@ const mediaQuery = () => {
     return window.matchMedia('(prefers-color-scheme: dark)');
 };
 
-const handleSystemThemeChange = () => {
-    const currentAppearance = localStorage.getItem('appearance') as Appearance;
-    applyTheme(currentAppearance || 'system');
+/**
+ * La elección guardada, o null si no hay ninguna. Si solo existe la del sistema anterior, la copia.
+ */
+const readSavedAppearance = (): Appearance | null => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (isAppearance(saved)) {
+        return saved;
+    }
+
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+
+    if (saved === null && isAppearance(legacy)) {
+        localStorage.setItem(STORAGE_KEY, legacy);
+
+        return legacy;
+    }
+
+    return null;
 };
 
+let currentAppearance: Appearance = DEFAULT_APPEARANCE;
+
+const listeners = new Set<() => void>();
+
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+
+    return () => {
+        listeners.delete(listener);
+    };
+};
+
+const getSnapshot = () => currentAppearance;
+
+const getServerSnapshot = () => DEFAULT_APPEARANCE;
+
+const handleSystemThemeChange = () => applyTheme(currentAppearance);
+
 export function initializeTheme() {
-    const savedAppearance =
-        (localStorage.getItem('appearance') as Appearance) || 'system';
+    const saved = readSavedAppearance();
 
-    applyTheme(savedAppearance);
+    currentAppearance = saved ?? DEFAULT_APPEARANCE;
 
-    // Add the event listener for system theme changes...
+    // La cookie hace que el servidor pinte el mismo tema y no haya parpadeo en la próxima carga.
+    if (saved !== null) {
+        setCookie(STORAGE_KEY, saved);
+    }
+
+    applyTheme(currentAppearance);
+
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
 }
 
+/** Guarda la elección (localStorage para el cliente, cookie para el servidor) y la aplica. */
+const updateAppearance = (mode: Appearance) => {
+    currentAppearance = mode;
+    localStorage.setItem(STORAGE_KEY, mode);
+    setCookie(STORAGE_KEY, mode);
+    applyTheme(mode);
+    listeners.forEach((listener) => listener());
+};
+
+/** El único sistema de tema del panel: Ajustes > Apariencia y el botón del encabezado lo comparten. */
 export function useAppearance() {
-    const [appearance, setAppearance] = useState<Appearance>('system');
-
-    const updateAppearance = useCallback((mode: Appearance) => {
-        setAppearance(mode);
-
-        // Store in localStorage for client-side persistence...
-        localStorage.setItem('appearance', mode);
-
-        // Store in cookie for SSR...
-        setCookie('appearance', mode);
-
-        applyTheme(mode);
-    }, []);
-
-    useEffect(() => {
-        const savedAppearance = localStorage.getItem(
-            'appearance',
-        ) as Appearance | null;
-
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        updateAppearance(savedAppearance || 'system');
-
-        return () =>
-            mediaQuery()?.removeEventListener(
-                'change',
-                handleSystemThemeChange,
-            );
-    }, [updateAppearance]);
+    const appearance = useSyncExternalStore(
+        subscribe,
+        getSnapshot,
+        getServerSnapshot,
+    );
 
     return { appearance, updateAppearance } as const;
 }

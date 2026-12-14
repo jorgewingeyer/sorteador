@@ -16,6 +16,8 @@
         <exclude>
             <group>volumen</group>
             <group>muestra</group>
+            <group>concurrencia</group>
+            <group>migraciones</group>
         </exclude>
     </groups>
     <source>
@@ -31,6 +33,8 @@
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
+        <env name="LOG_CHANNEL" value="stderr"/>
+        <env name="LOG_LEVEL" value="emergency"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

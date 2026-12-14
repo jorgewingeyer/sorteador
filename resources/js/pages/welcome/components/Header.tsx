@@ -1,7 +1,7 @@
-import type React from 'react';
-import { Link } from '@inertiajs/react';
 import { ToggleTheme } from '@/layouts/app/toogle-theme';
 import { login, sorteo } from '@/routes';
+import { Link } from '@inertiajs/react';
+import type React from 'react';
 
 interface HeaderProps {
     isAuthenticated: boolean;
@@ -13,18 +13,27 @@ interface HeaderProps {
  */
 export function Header({ isAuthenticated }: HeaderProps) {
     return (
-        <header className="absolute top-0 left-0 right-0 z-30 bg-gradient-to-b from-black/50 to-transparent">
-            <nav className="flex items-center justify-end gap-3 max-w-7xl mx-auto px-8 py-5">
+        <header className="absolute top-0 right-0 left-0 z-30 bg-gradient-to-b from-black/50 to-transparent">
+            <nav className="mx-auto flex max-w-7xl items-center justify-end gap-3 px-8 py-5">
                 {isAuthenticated ? (
                     <>
                         <Link
                             href={sorteo()}
-                            className="px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 backdrop-blur-sm"
-                            style={{ color: 'white', border: '1px solid rgba(255,255,255,0.4)' }}
+                            className="rounded-full px-5 py-2 text-sm font-semibold backdrop-blur-sm transition-all duration-200"
+                            style={{
+                                color: 'white',
+                                border: '1px solid rgba(255,255,255,0.4)',
+                            }}
                         >
                             Panel
                         </Link>
-                        <div style={{ width: '1px', height: '20px', background: 'rgba(255,255,255,0.3)' }} />
+                        <div
+                            style={{
+                                width: '1px',
+                                height: '20px',
+                                background: 'rgba(255,255,255,0.3)',
+                            }}
+                        />
                         <ThemeToggle />
                     </>
                 ) : (
@@ -36,7 +45,13 @@ export function Header({ isAuthenticated }: HeaderProps) {
                         >
                             Iniciar Sesión
                         </Link>
-                        <div style={{ width: '1px', height: '20px', background: 'rgba(255,255,255,0.3)' }} />
+                        <div
+                            style={{
+                                width: '1px',
+                                height: '20px',
+                                background: 'rgba(255,255,255,0.3)',
+                            }}
+                        />
                         <ThemeToggle />
                     </>
                 )}
@@ -47,7 +62,14 @@ export function Header({ isAuthenticated }: HeaderProps) {
 
 function ThemeToggle() {
     return (
-        <div style={{ '--foreground': '255 255 255', color: 'white' } as React.CSSProperties}>
+        <div
+            style={
+                {
+                    '--foreground': '255 255 255',
+                    color: 'white',
+                } as React.CSSProperties
+            }
+        >
             <ToggleTheme />
         </div>
     );

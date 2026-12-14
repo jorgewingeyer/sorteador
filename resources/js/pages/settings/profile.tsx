@@ -3,6 +3,7 @@ import { send } from '@/routes/verification';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Transition } from '@headlessui/react';
 import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import HeadingSmall from '@/components/heading-small';
 import InputError from '@/components/input-error';
@@ -28,6 +29,8 @@ export default function Profile({
     status?: string;
 }) {
     const { auth } = usePage<SharedData>().props;
+    const [correo, setCorreo] = useState(auth.user.email);
+    const cambiaElCorreo = correo !== auth.user.email;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -45,6 +48,8 @@ export default function Profile({
                         options={{
                             preserveScroll: true,
                         }}
+                        resetOnError={['current_password']}
+                        resetOnSuccess={['current_password']}
                         className="space-y-6"
                     >
                         {({ processing, recentlySuccessful, errors }) => (
@@ -69,7 +74,9 @@ export default function Profile({
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="email">Correo electrónico</Label>
+                                    <Label htmlFor="email">
+                                        Correo electrónico
+                                    </Label>
 
                                     <Input
                                         id="email"
@@ -80,6 +87,9 @@ export default function Profile({
                                         required
                                         autoComplete="username"
                                         placeholder="Correo electrónico"
+                                        onChange={(event) =>
+                                            setCorreo(event.target.value)
+                                        }
                                     />
 
                                     <InputError
@@ -88,24 +98,55 @@ export default function Profile({
                                     />
                                 </div>
 
+                                {cambiaElCorreo && (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="current_password">
+                                            Contraseña actual
+                                        </Label>
+
+                                        <Input
+                                            id="current_password"
+                                            type="password"
+                                            className="mt-1 block w-full"
+                                            name="current_password"
+                                            required
+                                            autoComplete="current-password"
+                                            placeholder="Contraseña actual"
+                                        />
+
+                                        <p className="text-sm text-muted-foreground">
+                                            Para cambiar el correo con el que
+                                            ingresas, confirma tu contraseña.
+                                        </p>
+
+                                        <InputError
+                                            className="mt-2"
+                                            message={errors.current_password}
+                                        />
+                                    </div>
+                                )}
+
                                 {mustVerifyEmail &&
                                     auth.user.email_verified_at === null && (
                                         <div>
                                             <p className="-mt-4 text-sm text-muted-foreground">
-                                                Tu correo todavía no está verificado.{' '}
+                                                Tu correo todavía no está
+                                                verificado.{' '}
                                                 <Link
                                                     href={send()}
                                                     as="button"
                                                     className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
                                                 >
-                                                    Reenviar el correo de verificación.
+                                                    Reenviar el correo de
+                                                    verificación.
                                                 </Link>
                                             </p>
 
                                             {status ===
                                                 'verification-link-sent' && (
                                                 <div className="mt-2 text-sm font-medium text-green-600">
-                                                    Te enviamos un nuevo enlace de verificación.
+                                                    Te enviamos un nuevo enlace
+                                                    de verificación.
                                                 </div>
                                             )}
                                         </div>

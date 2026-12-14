@@ -113,7 +113,7 @@ abstract class UpdateInstancia extends Action
     {
         $tipo = TipoInstancia::from($data['tipo']);
 
-        return [$tipo, $tipo === TipoInstancia::Final ? null : ($data['fecha_venta'] ?? null)];
+        return [$tipo, $data['fecha_venta'] ?? null];
     }
 
     /**

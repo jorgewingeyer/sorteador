@@ -1,7 +1,9 @@
 <?php
 
+use App\Actions\Poceada\ArmarListaPoceada;
 use App\Actions\Poceada\ImportarArchivoPoceada;
 use App\Enums\ImportStatus;
+use App\Jobs\PrepararListasDeSorteo;
 use App\Jobs\ProcesarBloquePoceada;
 use App\Models\Ganador;
 use App\Models\ImportLog;
@@ -86,6 +88,7 @@ it('processes a file into tickets waiting for confirmation', function () {
             'repetidos' => 1,
             'errores_por_motivo' => ['repetido' => 1, 'incompleta' => 1],
             'por_fecha' => ['2026-12-21' => 1, '2026-12-22' => 1],
+            'ya_cargados_en' => [],
         ])
         ->and($import->error_log)->toBe([
             ['line' => 4, 'error' => 'Ticket repetido: ya figura en la línea 1.'],
@@ -162,7 +165,7 @@ it('reads the last line when the file has no trailing newline', function (string
 
 it('rejects a ticket already loaded by another import', function () {
     $sorteo = sorteoPoceada();
-    cargaPoceada($sorteo, ['2026-12-20' => ['123456789012345678']]);
+    $anterior = cargaPoceada($sorteo, ['2026-12-20' => ['123456789012345678']]);
     cargaPoceada(sorteoPoceada(), ['2026-12-20' => ['000000000000000002']]);
 
     $import = ImportarArchivoPoceada::execute(archivoPoceada([
@@ -183,6 +186,7 @@ it('rejects a ticket already loaded by another import', function () {
             'repetidos' => 1,
             'errores_por_motivo' => ['repetido' => 1],
             'por_fecha' => ['2026-12-21' => 1],
+            'ya_cargados_en' => [$anterior->id => 1],
         ])
         ->and($import->error_log)->toBe([['line' => 1, 'error' => 'Ticket repetido: ya está cargado en este sorteo.']])
         ->and($import->tickets()->pluck('id_ticket')->all())->toBe(['000000000000000002']);
@@ -271,7 +275,7 @@ it('removes the tickets of a failed import so the same file can be loaded again'
     $primera->refresh();
     expect($primera->status)->toBe(ImportStatus::Fallida)
         ->and($primera->tickets()->count())->toBe(0)
-        ->and($primera->error_log)->toBe([['type' => 'exception', 'line' => 0, 'error' => 'No se pudo abrir el archivo de la carga.']])
+        ->and($primera->error_log)->toBe([['type' => 'exception', 'line' => 0, 'error' => 'No se pudo abrir el archivo de la carga. Vuelve a subirlo; si se repite, avisa al administrador.']])
         ->and(TicketPoceada::query()->where('id_ticket', '999999999999999999')->exists())->toBeTrue();
 
     $segunda = ImportarArchivoPoceada::execute(archivoPoceada($lineas), $sorteo);
@@ -508,6 +512,47 @@ it('marks the import as failed when a block cannot read its file', function () {
 
     $import->refresh();
     expect($import->status)->toBe(ImportStatus::Fallida)
-        ->and($import->error_log)->toBe([['type' => 'exception', 'line' => 0, 'error' => 'No se pudo abrir el archivo de la carga.']])
+        ->and($import->error_log)->toBe([['type' => 'exception', 'line' => 0, 'error' => 'No se pudo abrir el archivo de la carga. Vuelve a subirlo; si se repite, avisa al administrador.']])
         ->and(TicketPoceada::count())->toBe(0);
+});
+
+it('shows a fixed message without internal details when a block fails for a reason other than the file', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $import = ImportarArchivoPoceada::execute(archivoPoceada([lineaPoceada()]), $sorteo);
+
+    bloquePoceadaManual($import, 1, 1, 1)->failed(new RuntimeException('SQLSTATE[08006] host=10.0.0.5 password authentication failed'));
+
+    expect($import->refresh()->status)->toBe(ImportStatus::Fallida)
+        ->and($import->error_log)->toBe([['type' => 'exception', 'line' => 0, 'error' => ProcesarBloquePoceada::CARGA_FALLIDA]]);
+});
+
+it('rebuilds the lists that were waiting for an import that failed', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $diaria = diariaPoceada($sorteo, '2026-12-21');
+    $import = ImportarArchivoPoceada::execute(archivoPoceada([lineaPoceada()]), $sorteo);
+
+    // Mientras la carga está en proceso, el armado no arma nada: espera a que termine
+    expect(ArmarListaPoceada::pendientes($sorteo->id))->toBe(0)
+        ->and($diaria->refresh()->lista_armada_en)->toBeNull();
+
+    bloquePoceadaManual($import, 1, 1, 1)->failed(new RuntimeException('Falla de la cola'));
+
+    Queue::assertPushed(PrepararListasDeSorteo::class, fn (PrepararListasDeSorteo $job): bool => $job->sorteoId === $sorteo->id && $job->instanciaId === null);
+
+    expect(ArmarListaPoceada::pendientes($sorteo->id))->toBe(1)
+        ->and($diaria->refresh()->lista_armada_en)->not->toBeNull();
+});
+
+it('does not touch nor rebuild anything when the failed import is no longer processing', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $import = cargaPoceada($sorteo, ['2026-12-21' => ['1']], ImportStatus::PorConfirmar);
+
+    bloquePoceadaManual($import, 1, 1, 1)->failed(new RuntimeException('Tarde'));
+
+    expect($import->refresh()->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($import->tickets()->count())->toBe(1);
+    Queue::assertNothingPushed();
 });

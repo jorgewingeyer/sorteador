@@ -3,6 +3,7 @@
 namespace App\Actions\Poceada;
 
 use App\Actions\Action;
+use App\Actions\Sorteo\ExigirSinSorteoEnCurso;
 use App\Enums\ImportStatus;
 use App\Jobs\ProcesarBloquePoceada;
 use App\Models\ImportLog;
@@ -40,6 +41,7 @@ abstract class ImportarArchivoPoceada extends Action
         'repetidos' => 0,
         'errores_por_motivo' => [],
         'por_fecha' => [],
+        'ya_cargados_en' => [],
     ];
 
     /**
@@ -58,6 +60,8 @@ abstract class ImportarArchivoPoceada extends Action
 
         return DB::transaction(function () use ($archivo, $sorteo, $sha256, $totalLineas, $bloques): ImportLog {
             $sorteo = Sorteo::query()->lockForUpdate()->findOrFail($sorteo->id);
+
+            ExigirSinSorteoEnCurso::execute($sorteo->id);
 
             self::verificarQueSePuedeCargar($sorteo, $sha256, $totalLineas);
 

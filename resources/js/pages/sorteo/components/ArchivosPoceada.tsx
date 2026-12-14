@@ -32,6 +32,7 @@ export default function ArchivosPoceada({
         id: number;
     } | null>(null);
     const [enviando, setEnviando] = useState(false);
+    const [recargando, setRecargando] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     // El diálogo muestra siempre la versión más reciente de la carga
@@ -45,7 +46,23 @@ export default function ArchivosPoceada({
 
     const abrir = (tipo: AccionSobreArchivo, archivo: ArchivoPoceada) => {
         setError(null);
-        setAccion({ tipo, id: archivo.id });
+
+        if (tipo !== 'confirmar') {
+            setAccion({ tipo, id: archivo.id });
+
+            return;
+        }
+
+        // Mientras un archivo espera confirmación el detalle no se consulta solo: antes de mostrar dónde
+        // juega cada día se traen las diarias y el desglose actuales (otro operador pudo cambiarlos)
+        setRecargando(true);
+        router.reload({
+            only: ['archivos', 'instancias'],
+            onFinish: () => {
+                setRecargando(false);
+                setAccion({ tipo, id: archivo.id });
+            },
+        });
     };
 
     const cerrar = () => {
@@ -132,7 +149,7 @@ export default function ArchivosPoceada({
                             <CargaPoceada
                                 key={archivo.id}
                                 archivo={archivo}
-                                ocupado={enviando}
+                                ocupado={enviando || recargando}
                                 onConfirmar={() => abrir('confirmar', archivo)}
                                 onDescartar={() => abrir('descartar', archivo)}
                             />

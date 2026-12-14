@@ -1,9 +1,10 @@
 import { Button } from '@/components/ui/button';
+import { mostrarError } from '@/lib/mensajes';
 import { cn } from '@/lib/utils';
 import sorteoRoutes from '@/routes/sorteo';
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { FileText, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     problemaDelArchivo,
     tamanoLegible,
@@ -17,7 +18,17 @@ interface SubirArchivoPoceadaProps {
     bloqueado: boolean;
 }
 
-/** Subida del archivo .txt de un día, con su barra de progreso. */
+export const SUBIDA_INTERRUMPIDA =
+    'La subida del archivo se interrumpió antes de terminar: vuelve a subirlo.';
+
+export const SALIR_DURANTE_LA_SUBIDA =
+    'El archivo todavía se está subiendo. Si sigues, la subida se cancela y hay que volver a empezar. ¿Quieres cancelarla?';
+
+/**
+ * Subida del archivo .txt de un día, con su barra de progreso. Mientras sube, otra acción o un enlace de
+ * la página la cancelarían (Inertia atiende una visita a la vez): se pide confirmarlo antes, y lo mismo
+ * al cerrar o recargar la pestaña. Si igual se interrumpe, se avisa.
+ */
 export default function SubirArchivoPoceada({
     sorteoId,
     maxUploadKb,
@@ -35,6 +46,34 @@ export default function SubirArchivoPoceada({
         setError,
     } = useForm<{ file: File | null }>({ file: null });
     const [arrastrando, setArrastrando] = useState(false);
+
+    useEffect(() => {
+        if (!processing) {
+            return;
+        }
+
+        const avisarAlCerrar = (evento: BeforeUnloadEvent) => {
+            evento.preventDefault();
+        };
+
+        // Las consultas periódicas (asíncronas) no interrumpen la subida; cualquier otra visita sí
+        const dejarDeVigilar = router.on('before', (evento) => {
+            if (evento.detail.visit.async) {
+                return;
+            }
+
+            if (!window.confirm(SALIR_DURANTE_LA_SUBIDA)) {
+                evento.preventDefault();
+            }
+        });
+
+        window.addEventListener('beforeunload', avisarAlCerrar);
+
+        return () => {
+            dejarDeVigilar();
+            window.removeEventListener('beforeunload', avisarAlCerrar);
+        };
+    }, [processing]);
 
     const elegir = (archivo: File | undefined) => {
         if (!archivo) {
@@ -79,6 +118,10 @@ export default function SubirArchivoPoceada({
         post(sorteoRoutes.poceada.importar.url(sorteoId), {
             preserveScroll: true,
             onSuccess: () => reset('file'),
+            onCancel: () => {
+                setError('file', SUBIDA_INTERRUMPIDA);
+                mostrarError(SUBIDA_INTERRUMPIDA);
+            },
         });
     };
 
@@ -161,7 +204,10 @@ export default function SubirArchivoPoceada({
             />
 
             {errors.file && (
-                <p className="text-sm font-medium text-destructive">
+                <p
+                    role="alert"
+                    className="text-sm font-medium text-red-700 dark:text-red-400"
+                >
                     {errors.file}
                 </p>
             )}

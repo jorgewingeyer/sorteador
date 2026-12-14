@@ -12,6 +12,27 @@ use App\Models\SorteoAudit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Lista de la instancia en el orden en que se sortea (por id). Las pruebas calculan desde acá el cartón y el
+ * hash esperados: no dependen del orden en que el armado inserta los cartones.
+ *
+ * @return array<int, string>
+ */
+function listaEnOrdenDeSorteo(InstanciaSorteo $instancia): array
+{
+    return ParticipanteSorteo::where('instancia_sorteo_id', $instancia->id)->orderBy('id')->pluck('carton_number')->all();
+}
+
+/**
+ * SHA-256 de una lista como lo registra la auditoría: un cartón por línea, cada uno terminado en "\n".
+ *
+ * @param  array<int, string>  $cartones
+ */
+function hashDeLista(array $cartones): string
+{
+    return hash('sha256', implode('', array_map(fn (string $carton): string => $carton."\n", $cartones)));
+}
+
 it('reads the state, the pool and the prizes inside the transaction, locking the instance first', function () {
     $caso = crearSorteo();
     CleanParticipantesAction::execute($caso->instancia->id);
@@ -67,13 +88,16 @@ it('counts a shared carton as a single prize', function () {
     ]);
     CleanParticipantesAction::execute($caso->instancia->id);
     fijarIndiceSorteado(0);
+    [$primero, $segundo] = listaEnOrdenDeSorteo($caso->instancia);
 
-    expect(sortear($caso->instancia)['carton_number'])->toBe('1001')
-        ->and($caso->instancia->refresh()->estado)->toBe(InstanciaStatus::Pendiente);
+    expect(sortear($caso->instancia)['carton_number'])->toBe($primero)
+        ->and($caso->instancia->refresh()->estado)->toBe(InstanciaStatus::Pendiente)
+        ->and(Ganador::where('carton_number', $primero)->count())->toBe($primero === '1001' ? 2 : 1);
 
-    expect(sortear($caso->instancia)['carton_number'])->toBe('1002')
+    expect(sortear($caso->instancia)['carton_number'])->toBe($segundo)
         ->and($caso->instancia->refresh()->estado)->toBe(InstanciaStatus::Finalizada)
-        ->and(Ganador::count())->toBe(3);
+        ->and(Ganador::count())->toBe(3)
+        ->and(Ganador::where('carton_number', '1001')->count())->toBe(2);
 });
 
 it('refuses to draw when the sorteo is not active', function () {
@@ -109,16 +133,18 @@ it('leaves evidence of the exact list and padron used in the audit', function ()
     $caso = crearSorteo(cantidades: [2], cartones: ['1001', '1002']);
     CleanParticipantesAction::execute($caso->instancia->id);
     fijarIndiceSorteado(0);
+    $lista = listaEnOrdenDeSorteo($caso->instancia);
 
     $primero = sortear($caso->instancia)['carton_number'];
     sortear($caso->instancia);
 
     [$auditoria1, $auditoria2] = SorteoAudit::orderBy('id')->get()->pluck('snapshot_data')->all();
 
-    expect($primero)->toBe('1001')
+    expect($lista)->toEqualCanonicalizing(['1001', '1002'])
+        ->and($primero)->toBe($lista[0])
         ->and($auditoria1['import_log_id'])->toBe($caso->import->id)
-        ->and($auditoria1['pool_sha256'])->toBe(hash('sha256', "1001\n1002\n"))
-        ->and($auditoria2['pool_sha256'])->toBe(hash('sha256', "1002\n"));
+        ->and($auditoria1['pool_sha256'])->toBe(hashDeLista($lista))
+        ->and($auditoria2['pool_sha256'])->toBe(hashDeLista([$lista[1]]));
 });
 
 it('does not rebuild the pool of a finished instance', function () {
@@ -158,14 +184,19 @@ it('does not let a carton win in two instances whose lists were prepared beforeh
     CleanParticipantesAction::execute($caso->instancia->id);
     CleanParticipantesAction::execute($segunda->id);
     fijarIndiceSorteado(0);
+    $primeraLista = listaEnOrdenDeSorteo($caso->instancia);
 
-    expect(sortear($caso->instancia)['carton_number'])->toBe('1001')
-        ->and(sortear($segunda)['carton_number'])->toBe('1002');
+    $ganadorDeLaPrimera = sortear($caso->instancia)['carton_number'];
+    $segundaLista = array_values(array_diff(listaEnOrdenDeSorteo($segunda), [$ganadorDeLaPrimera]));
+
+    expect($ganadorDeLaPrimera)->toBe($primeraLista[0])
+        ->and(listaEnOrdenDeSorteo($segunda))->toContain($ganadorDeLaPrimera)
+        ->and(sortear($segunda)['carton_number'])->toBe($segundaLista[0])->not->toBe($ganadorDeLaPrimera);
 
     $auditoria = SorteoAudit::where('instancia_sorteo_id', $segunda->id)->sole();
 
     expect($auditoria->participants_pool_size)->toBe(2)
-        ->and($auditoria->snapshot_data['pool_sha256'])->toBe(hash('sha256', "1002\n1003\n"));
+        ->and($auditoria->snapshot_data['pool_sha256'])->toBe(hashDeLista($segundaLista));
 });
 
 it('excludes the winners of the other instances also when the list is prepared afterwards', function () {
@@ -174,10 +205,12 @@ it('excludes the winners of the other instances also when the list is prepared a
     fijarIndiceSorteado(0);
 
     CleanParticipantesAction::execute($caso->instancia->id);
-    sortear($caso->instancia);
+    $ganadorDeLaPrimera = sortear($caso->instancia)['carton_number'];
     CleanParticipantesAction::execute($segunda->id);
+    $otro = $ganadorDeLaPrimera === '1001' ? '1002' : '1001';
 
-    expect(sortear($segunda)['carton_number'])->toBe('1002');
+    expect(listaEnOrdenDeSorteo($segunda))->toBe([$otro])
+        ->and(sortear($segunda)['carton_number'])->toBe($otro);
 });
 
 it('does not exclude the winners of other sorteos', function () {
@@ -187,9 +220,11 @@ it('does not exclude the winners of other sorteos', function () {
 
     $caso = crearSorteo(cartones: ['1001', '1002']);
     CleanParticipantesAction::execute($caso->instancia->id);
-    fijarIndiceSorteado(0);
+    $lista = listaEnOrdenDeSorteo($caso->instancia);
+    fijarIndiceSorteado((int) array_search('1001', $lista, true));
 
-    expect(sortear($caso->instancia)['carton_number'])->toBe('1001');
+    expect($lista)->toEqualCanonicalizing(['1001', '1002'])
+        ->and(sortear($caso->instancia)['carton_number'])->toBe('1001');
 });
 
 it('refuses to draw when every carton of the list already won', function () {

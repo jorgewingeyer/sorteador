@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Controllers;
 
+use App\Http\Controllers\EntregaPremioController;
 use App\Models\EntregaPremio;
 use App\Models\Ganador;
 use App\Models\Inscripto;
@@ -10,9 +11,12 @@ use App\Models\Premio;
 use App\Models\PremioInstancia;
 use App\Models\Sorteo;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
+use PDOException;
 use Tests\TestCase;
 
 class EntregaPremioControllerTest extends TestCase
@@ -103,17 +107,72 @@ class EntregaPremioControllerTest extends TestCase
         $this->assertSame('contenido', $response->streamedContent());
     }
 
-    public function test_user_still_sees_evidence_stored_before_in_the_public_disk(): void
+    public function test_evidence_left_in_the_public_disk_is_not_served_until_moved(): void
     {
         Storage::fake('local');
         Storage::fake('public');
         Storage::disk('public')->put('evidencia_entregas/vieja.jpg', 'vieja');
         $entrega = $this->crearEntrega('evidencia_entregas/vieja.jpg');
 
-        $response = $this->actingAs(User::factory()->create())->get(route('entregas.evidencia', $entrega));
+        $this->actingAs(User::factory()->create())->get(route('entregas.evidencia', $entrega))->assertNotFound();
+    }
 
-        $response->assertOk();
-        $this->assertSame('vieja', $response->streamedContent());
+    public function test_a_database_error_is_reported_without_showing_its_details(): void
+    {
+        Exceptions::fake();
+        $ganador = ganadorPoceada();
+        EntregaPremio::creating(function (): void {
+            throw new QueryException('sqlite', 'insert into "entregas_premios"', [], new PDOException('SQLSTATE[HY000]: detalle interno'));
+        });
+
+        $this->actingAs(User::factory()->create())
+            ->from(route('dashboard'))
+            ->post(route('entregas.store'), [
+                'ganador_id' => $ganador->id,
+                'dni_receptor' => '30111222',
+                'nombre_receptor' => 'Portadora Real',
+            ])
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHasErrors(['error' => EntregaPremioController::ERROR_DEL_SISTEMA]);
+
+        Exceptions::assertReported(QueryException::class);
+        $this->assertDatabaseCount('entregas_premios', 0);
+    }
+
+    public function test_a_database_error_answers_json_without_its_details(): void
+    {
+        Exceptions::fake();
+        $ganador = ganadorPoceada();
+        EntregaPremio::creating(function (): void {
+            throw new QueryException('sqlite', 'insert into "entregas_premios"', [], new PDOException('SQLSTATE[HY000]: detalle interno'));
+        });
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('entregas.store'), [
+                'ganador_id' => $ganador->id,
+                'dni_receptor' => '30111222',
+                'nombre_receptor' => 'Portadora Real',
+            ])
+            ->assertServerError()
+            ->assertExactJson(['status' => 'error', 'message' => EntregaPremioController::ERROR_DEL_SISTEMA]);
+
+        Exceptions::assertReported(QueryException::class);
+    }
+
+    public function test_a_business_rejection_keeps_its_message(): void
+    {
+        Exceptions::fake();
+        $ganador = ganadorPoceada();
+        $datos = ['ganador_id' => $ganador->id, 'dni_receptor' => '30111222', 'nombre_receptor' => 'Portadora Real'];
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('entregas.store'), $datos)->assertSessionHasNoErrors();
+
+        $this->from(route('dashboard'))
+            ->post(route('entregas.store'), $datos)
+            ->assertSessionHasErrors(['error' => 'El premio para este ganador ya ha sido entregado.']);
+
+        Exceptions::assertNothingReported();
     }
 
     public function test_delivery_without_evidence_returns_not_found(): void

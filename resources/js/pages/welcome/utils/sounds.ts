@@ -35,7 +35,12 @@ function getAudioContext(): AudioContext | null {
     }
 }
 
-function scheduleBell(audioCtx: AudioContext, time: number, freq: number, vol = 0.38): void {
+function scheduleBell(
+    audioCtx: AudioContext,
+    time: number,
+    freq: number,
+    vol = 0.38,
+): void {
     [1, 2.756, 5.404].forEach((ratio, idx) => {
         const osc = audioCtx.createOscillator();
         osc.type = 'sine';
@@ -82,7 +87,10 @@ function playJackpot(audioCtx: AudioContext): void {
         scheduleBell(audioCtx, now + i * 0.13, freq);
     });
     for (let i = 0; i < 20; i++) {
-        scheduleCoin(audioCtx, now + 0.04 + i * 0.07 + (Math.random() - 0.5) * 0.025);
+        scheduleCoin(
+            audioCtx,
+            now + 0.04 + i * 0.07 + (Math.random() - 0.5) * 0.025,
+        );
     }
 }
 

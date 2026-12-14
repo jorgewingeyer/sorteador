@@ -44,6 +44,8 @@ abstract class ReglasDeModalidad extends Action
 
     public const LISTA_POCEADA_DESACTUALIZADA = 'La lista de la instancia está desactualizada: prepárala de nuevo.';
 
+    public const LISTA_POCEADA_AL_DIA = 'La lista ya está preparada y al día: no hace falta volver a armarla.';
+
     /**
      * Revisa que el origen de los participantes esté completo y lo devuelve para el resto del sorteo.
      *
@@ -145,11 +147,16 @@ abstract class ReglasDeModalidad extends Action
      *
      * @return array{status: string, count: int|null, message: string}
      *
+     * Mientras haya un sorteo en curso en el sorteo, se rechaza: cambiaría la lista que se está sorteando.
+     *
      * @throws RuntimeException Si la instancia ya finalizó o el origen de los participantes no está completo.
-     * @throws Exception Si en Poceada la instancia finalizó, tiene ganadores, es la final con diarias pendientes o hay un archivo sin terminar.
+     * @throws Exception Si en Poceada la instancia finalizó, tiene ganadores, es la final con diarias pendientes, hay un archivo sin terminar o la lista ya está al día.
+     * @throws \Illuminate\Validation\ValidationException Si hay un sorteo en curso.
      */
     public static function armarLista(InstanciaSorteo $instancia): array
     {
+        ExigirSinSorteoEnCurso::execute($instancia->sorteo_id);
+
         return match ($instancia->sorteo->modalidad) {
             ModalidadSorteo::Padron => CleanParticipantesAction::execute($instancia->id),
             ModalidadSorteo::Poceada => self::encolarListaPoceada($instancia),
@@ -303,13 +310,19 @@ abstract class ReglasDeModalidad extends Action
      * Borra el error de un armado anterior: mientras el trabajo arma la lista, el panel la muestra
      * preparándose y vuelve a consultar.
      *
+     * Una lista ya armada y al día no se vuelve a armar: rearmar la final bloquea la instancia durante
+     * decenas de segundos, y un sorteo iniciado en ese lapso esperaría. El trabajo, además, vuelve a
+     * comprobarlo con la instancia bloqueada.
+     *
      * @return array{status: string, count: null, message: string}
      *
      * @throws Exception Con el motivo, si el trabajo no armaría la lista.
      */
     private static function encolarListaPoceada(InstanciaSorteo $instancia): array
     {
-        $motivo = ArmarListaPoceada::motivoParaNoArmar($instancia) ?? self::motivoDeOrigenPoceada($instancia);
+        $motivo = ArmarListaPoceada::motivoParaNoArmar($instancia)
+            ?? self::motivoDeOrigenPoceada($instancia)
+            ?? ($instancia->necesitaArmarListaPoceada() ? null : self::LISTA_POCEADA_AL_DIA);
 
         if ($motivo !== null) {
             throw new Exception($motivo);

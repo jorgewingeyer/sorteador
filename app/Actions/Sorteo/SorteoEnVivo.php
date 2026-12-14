@@ -30,6 +30,7 @@ abstract class SorteoEnVivo extends Action
         self::guardar($instancia->sorteo_id, [
             'id' => self::id($turno),
             'instancia_sorteo_id' => $instancia->id,
+            'instancia_nombre' => $instancia->nombre,
             'inicio_ms' => now()->getTimestampMs(),
             'ganador' => null,
             'cancelado' => false,
@@ -79,7 +80,10 @@ abstract class SorteoEnVivo extends Action
     }
 
     /**
-     * @return array{id: string, instancia_sorteo_id: int, transcurrido_ms: int, segundos: int, ganador: array<string, mixed>|null, cancelado: bool}|null
+     * El nombre de la instancia es el de la que se está sorteando, que puede no ser la próxima pendiente
+     * que la pantalla muestra en reposo.
+     *
+     * @return array{id: string, instancia_sorteo_id: int, instancia_nombre: string|null, transcurrido_ms: int, segundos: int, ganador: array<string, mixed>|null, cancelado: bool}|null
      */
     public static function estado(int $sorteoId): ?array
     {
@@ -92,6 +96,7 @@ abstract class SorteoEnVivo extends Action
         return [
             'id' => $enVivo['id'],
             'instancia_sorteo_id' => $enVivo['instancia_sorteo_id'],
+            'instancia_nombre' => $enVivo['instancia_nombre'] ?? null,
             'transcurrido_ms' => (int) (now()->getTimestampMs() - $enVivo['inicio_ms']),
             'segundos' => TurnoDeSorteo::SEGUNDOS,
             'ganador' => $enVivo['ganador'],

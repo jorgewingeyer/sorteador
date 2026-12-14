@@ -2,6 +2,7 @@
 
 use App\Actions\Instancia\AvanceDePremios;
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Models\Ganador;
 use App\Models\Inscripto;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
@@ -83,4 +84,26 @@ it('sends the progress and what is missing to the instance page, the newest winn
             ->where('avance.sorteados', 2)
             ->where('paso', 'lista')
             ->where('ganadores.0.carton_number', $ultimo));
+});
+
+it('counts as two prizes two cartones that only differ in their leading zeros', function () {
+    $caso = crearSorteo(cantidades: [2], cartones: ['01001', '1001', '1002']);
+    CleanParticipantesAction::execute($caso->instancia->id);
+    $premio = $caso->premios[0];
+
+    foreach (['01001', '1001'] as $carton) {
+        Ganador::create([
+            'instancia_sorteo_id' => $caso->instancia->id,
+            'inscripto_id' => Inscripto::where('carton_number', $carton)->value('id'),
+            'carton_number' => $carton,
+            'premio_instancia_id' => $premio->id,
+            'winning_position' => 1,
+        ]);
+    }
+
+    $avance = AvanceDePremios::execute($caso->instancia->fresh());
+
+    expect($avance['sorteados'])->toBe(2)
+        ->and($avance['actual'])->toBeNull()
+        ->and($avance['premios'][0]['sorteados'])->toBe(2);
 });

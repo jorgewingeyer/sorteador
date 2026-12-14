@@ -3,7 +3,13 @@ import PageWrapper from '@/components/PageWrapper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import sorteo from '@/routes/sorteo';
@@ -32,12 +38,18 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 /** La siguiente instancia propone el día posterior, a la misma hora, y en Poceada una diaria del día de venta siguiente. */
 function siguienteInstancia(instancias: InstanciaNueva[]): InstanciaNueva {
-    const diaSiguiente = (fecha: string | undefined, formato: string) => (fecha ? format(addDays(parseISO(fecha), 1), formato) : '');
-    const ultimaDiaria = instancias.filter((instancia) => instancia.tipo === 'diaria').at(-1);
+    const diaSiguiente = (fecha: string | undefined, formato: string) =>
+        fecha ? format(addDays(parseISO(fecha), 1), formato) : '';
+    const ultimaDiaria = instancias
+        .filter((instancia) => instancia.tipo === 'diaria')
+        .at(-1);
 
     return {
         nombre: `Instancia ${instancias.length + 1}`,
-        fecha_ejecucion: diaSiguiente(instancias.at(-1)?.fecha_ejecucion, "yyyy-MM-dd'T'HH:mm"),
+        fecha_ejecucion: diaSiguiente(
+            instancias.at(-1)?.fecha_ejecucion,
+            "yyyy-MM-dd'T'HH:mm",
+        ),
         tipo: 'diaria',
         fecha_venta: diaSiguiente(ultimaDiaria?.fecha_venta, 'yyyy-MM-dd'),
     };
@@ -60,10 +72,15 @@ export default function NuevoSorteo() {
     const errores = errors as Record<string, string | undefined>;
     const esPoceada = data.modalidad === 'poceada';
 
-    const cambiarInstancia = (indice: number, cambio: Partial<InstanciaNueva>) =>
+    const cambiarInstancia = (
+        indice: number,
+        cambio: Partial<InstanciaNueva>,
+    ) =>
         setData(
             'instancias',
-            data.instancias.map((instancia, i) => (i === indice ? { ...instancia, ...cambio } : instancia)),
+            data.instancias.map((instancia, i) =>
+                i === indice ? { ...instancia, ...cambio } : instancia,
+            ),
         );
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -71,10 +88,17 @@ export default function NuevoSorteo() {
         // El tipo y la fecha de venta solo existen en Poceada; la de una final no se usa
         transform((datos) => ({
             ...datos,
-            instancias: datos.instancias.map(({ nombre, fecha_ejecucion, tipo, fecha_venta }) =>
-                datos.modalidad === 'poceada'
-                    ? { nombre, fecha_ejecucion, tipo, fecha_venta: tipo === 'diaria' ? fecha_venta : null }
-                    : { nombre, fecha_ejecucion },
+            instancias: datos.instancias.map(
+                ({ nombre, fecha_ejecucion, tipo, fecha_venta }) =>
+                    datos.modalidad === 'poceada'
+                        ? {
+                              nombre,
+                              fecha_ejecucion,
+                              tipo,
+                              fecha_venta:
+                                  tipo === 'diaria' ? fecha_venta : null,
+                          }
+                        : { nombre, fecha_ejecucion },
             ),
         }));
         post(sorteo.store.url());
@@ -101,17 +125,32 @@ export default function NuevoSorteo() {
                     </div>
 
                     <div className="grid gap-2">
-                        <Label htmlFor="descripcion">Descripción (opcional)</Label>
-                        <Input id="descripcion" value={data.descripcion} onChange={(e) => setData('descripcion', e.target.value)} />
+                        <Label htmlFor="descripcion">
+                            Descripción (opcional)
+                        </Label>
+                        <Input
+                            id="descripcion"
+                            value={data.descripcion}
+                            onChange={(e) =>
+                                setData('descripcion', e.target.value)
+                            }
+                        />
                         <InputError message={errors.descripcion} />
                     </div>
 
-                    <DisenoSelect id="diseno" value={data.diseno} onChange={(diseno) => setData('diseno', diseno)} error={errors.diseno} />
+                    <DisenoSelect
+                        id="diseno"
+                        value={data.diseno}
+                        onChange={(diseno) => setData('diseno', diseno)}
+                        error={errors.diseno}
+                    />
 
                     <ModalidadSelect
                         id="modalidad"
                         value={data.modalidad}
-                        onChange={(modalidad) => setData('modalidad', modalidad)}
+                        onChange={(modalidad) =>
+                            setData('modalidad', modalidad)
+                        }
                         ayuda={
                             esPoceada
                                 ? 'Se sortean tickets de la Poceada, cargados con un archivo .txt por día.'
@@ -122,7 +161,9 @@ export default function NuevoSorteo() {
 
                     <section className="space-y-3">
                         <div>
-                            <h2 className="text-lg font-semibold">Instancias</h2>
+                            <h2 className="text-lg font-semibold">
+                                Instancias
+                            </h2>
                             <p className="text-sm text-muted-foreground">
                                 {esPoceada
                                     ? 'Una diaria por cada día de venta, con los tickets de ese día, y una final con los tickets de todos esos días. Puedes agregar más después.'
@@ -134,31 +175,67 @@ export default function NuevoSorteo() {
 
                         <ul className="space-y-3">
                             {data.instancias.map((instancia, indice) => (
-                                <li key={indice} className={cn('grid gap-2 sm:grid-cols-[1fr_1fr_auto]', esPoceada && 'border-b pb-3')}>
+                                <li
+                                    key={indice}
+                                    className={cn(
+                                        'grid gap-2 sm:grid-cols-[1fr_1fr_auto]',
+                                        esPoceada && 'border-b pb-3',
+                                    )}
+                                >
                                     <div className="space-y-1">
                                         <Input
                                             aria-label={`Nombre de la instancia ${indice + 1}`}
                                             value={instancia.nombre}
-                                            onChange={(e) => cambiarInstancia(indice, { nombre: e.target.value })}
-                                            aria-invalid={Boolean(errores[`instancias.${indice}.nombre`])}
+                                            onChange={(e) =>
+                                                cambiarInstancia(indice, {
+                                                    nombre: e.target.value,
+                                                })
+                                            }
+                                            aria-invalid={Boolean(
+                                                errores[
+                                                    `instancias.${indice}.nombre`
+                                                ],
+                                            )}
                                         />
-                                        <InputError message={errores[`instancias.${indice}.nombre`]} />
+                                        <InputError
+                                            message={
+                                                errores[
+                                                    `instancias.${indice}.nombre`
+                                                ]
+                                            }
+                                        />
                                     </div>
                                     <div className="space-y-1">
                                         <FechaPopover
                                             label={`Fecha de la instancia ${indice + 1}`}
                                             value={instancia.fecha_ejecucion}
-                                            onChange={(fecha_ejecucion) => cambiarInstancia(indice, { fecha_ejecucion })}
-                                            invalid={Boolean(errores[`instancias.${indice}.fecha_ejecucion`])}
+                                            onChange={(fecha_ejecucion) =>
+                                                cambiarInstancia(indice, {
+                                                    fecha_ejecucion,
+                                                })
+                                            }
+                                            invalid={Boolean(
+                                                errores[
+                                                    `instancias.${indice}.fecha_ejecucion`
+                                                ],
+                                            )}
                                         />
-                                        <InputError message={errores[`instancias.${indice}.fecha_ejecucion`]} />
+                                        <InputError
+                                            message={
+                                                errores[
+                                                    `instancias.${indice}.fecha_ejecucion`
+                                                ]
+                                            }
+                                        />
                                     </div>
                                     {esPoceada && (
                                         <TipoYFechaDeVenta
                                             indice={indice}
                                             instancia={instancia}
                                             errores={errores}
-                                            onChange={(cambio) => cambiarInstancia(indice, cambio)}
+                                            onChange={(cambio) =>
+                                                cambiarInstancia(indice, cambio)
+                                            }
                                         />
                                     )}
                                     <Button
@@ -166,7 +243,14 @@ export default function NuevoSorteo() {
                                         variant="ghost"
                                         size="icon"
                                         aria-label={`Quitar la instancia ${indice + 1}`}
-                                        onClick={() => setData('instancias', data.instancias.filter((_, i) => i !== indice))}
+                                        onClick={() =>
+                                            setData(
+                                                'instancias',
+                                                data.instancias.filter(
+                                                    (_, i) => i !== indice,
+                                                ),
+                                            )
+                                        }
                                     >
                                         <X />
                                     </Button>
@@ -178,13 +262,20 @@ export default function NuevoSorteo() {
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => setData('instancias', [...data.instancias, siguienteInstancia(data.instancias)])}
+                                onClick={() =>
+                                    setData('instancias', [
+                                        ...data.instancias,
+                                        siguienteInstancia(data.instancias),
+                                    ])
+                                }
                             >
                                 <Plus />
                                 Agregar otra
                             </Button>
                             <span className="text-sm text-muted-foreground">
-                                {esPoceada ? 'Propone el día siguiente a la misma hora, con el día de venta siguiente.' : 'Propone el día siguiente a la misma hora.'}
+                                {esPoceada
+                                    ? 'Propone el día siguiente a la misma hora, con el día de venta siguiente.'
+                                    : 'Propone el día siguiente a la misma hora.'}
                             </span>
                         </div>
                     </section>
@@ -211,17 +302,30 @@ interface TipoYFechaDeVentaProps {
 }
 
 /** En Poceada: si la instancia es una diaria (con su día de venta) o la final. */
-function TipoYFechaDeVenta({ indice, instancia, errores, onChange }: TipoYFechaDeVentaProps) {
+function TipoYFechaDeVenta({
+    indice,
+    instancia,
+    errores,
+    onChange,
+}: TipoYFechaDeVentaProps) {
     const errorTipo = errores[`instancias.${indice}.tipo`];
     const errorFecha = errores[`instancias.${indice}.fecha_venta`];
 
     return (
         <div className="space-y-1 sm:order-last sm:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
-                <Label htmlFor={`tipo-${indice}`} className="font-normal text-muted-foreground">
+                <Label
+                    htmlFor={`tipo-${indice}`}
+                    className="font-normal text-muted-foreground"
+                >
                     Tipo
                 </Label>
-                <Select value={instancia.tipo} onValueChange={(tipo) => onChange({ tipo: tipo as TipoInstancia })}>
+                <Select
+                    value={instancia.tipo}
+                    onValueChange={(tipo) =>
+                        onChange({ tipo: tipo as TipoInstancia })
+                    }
+                >
                     <SelectTrigger
                         id={`tipo-${indice}`}
                         className="w-32"
@@ -237,7 +341,10 @@ function TipoYFechaDeVenta({ indice, instancia, errores, onChange }: TipoYFechaD
                 </Select>
                 {instancia.tipo === 'diaria' ? (
                     <>
-                        <Label htmlFor={`fecha-venta-${indice}`} className="font-normal text-muted-foreground">
+                        <Label
+                            htmlFor={`fecha-venta-${indice}`}
+                            className="font-normal text-muted-foreground"
+                        >
                             Fecha de venta
                         </Label>
                         <Input
@@ -246,12 +353,16 @@ function TipoYFechaDeVenta({ indice, instancia, errores, onChange }: TipoYFechaD
                             aria-label={`Fecha de venta de la instancia ${indice + 1}`}
                             className="w-44"
                             value={instancia.fecha_venta}
-                            onChange={(e) => onChange({ fecha_venta: e.target.value })}
+                            onChange={(e) =>
+                                onChange({ fecha_venta: e.target.value })
+                            }
                             aria-invalid={Boolean(errorFecha)}
                         />
                     </>
                 ) : (
-                    <span className="text-sm text-muted-foreground">Con los tickets confirmados de los días con diaria.</span>
+                    <span className="text-sm text-muted-foreground">
+                        Con los tickets confirmados de los días con diaria.
+                    </span>
                 )}
             </div>
             <InputError message={errorTipo} />

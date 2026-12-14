@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `a4b4414` de la rama `main` |
+| Código fuente | Commit `1740e9e` de la rama `main` |
 | PHP | 8.2 o posterior. Desarrollo y ensayos: 8.4.18 |
 | Laravel Framework | 12.75.0 |
 | Laravel Fortify | 1.32.1 |
@@ -77,8 +77,8 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Actions/Participantes/CleanParticipantesAction.php` | Padrón: lista de la instancia | `097ab550fcb6197fd9f1cb170723a1477527cb2dfd35d5df3e57192afabfb26f` |
 | `app/Actions/Participantes/PrepararListas.php` | Armado automático de listas | `0f4640fbf9ee06b3be972cc3d1dc605e3e53f5ac5527cb8744028c45df2f91fe` |
 | `app/Actions/Poceada/LeerLineaPoceada.php` | Estímulo Poceada: lectura de cada línea | `c63e4cbdfd496d34a28cdcb5ebdbfbb83ee07eace9f47089c79470b8868863ed` |
-| `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `cb1038cfeda03e7cd5086367744d1c5b5889072b1a08aa46648203354dc06864` |
-| `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `827e4d04f260aca9ce30e5dece138488253f116c28e7965220f62ea3e8410032` |
+| `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `b06631063e49fa97330ad07ec52bf6554f11a06d904e5cc885cbcc714ba7d82d` |
+| `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `96bff426ce4e93b57214fdf6e81cc64b66bf3a26707f2141dfb7f72e10a05d60` |
 | `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `9c480a1abc65937a19d567ef0805c6566e57409571498c39dffd5855523395af` |
 | `app/Actions/Poceada/DescartarImportacionPoceada.php` | Estímulo Poceada: descarte | `6f0d81efa8ec96f94372d148c59be6246fbd15b8812d3bb806d9bbb79fdeab83` |
 | `app/Actions/Poceada/ArmarListaPoceada.php` | Estímulo Poceada: lista de la instancia | `ec61a5a0e3f1367741993998de6a888fd13a10027fc0f827acc0e9655cc43089` |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `ab866dbaf431b276ef36ac64e5acd15f7e3c6dc38de681e2394f326305e934f5`.
+En el commit indicado el resultado es `8368f4e57fb722afc31f975c858724c1c81f69ef2b88a5c3180ee05c7dc94a1e`.
 
 ## 3. Arquitectura
 
@@ -166,14 +166,19 @@ Cada archivo es de texto, con un ticket por línea en campos de ancho fijo. El r
 
 El archivo puede ocupar hasta 300 MB. PHP (`upload_max_filesize` y `post_max_size`) y el servidor web (`client_max_body_size`) deben aceptar al menos 310 MB; si aceptan menos, rige el límite menor, que la zona de carga indica.
 
-El archivo se guarda sin modificar en el almacenamiento privado, con su SHA-256 como nombre, y se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Se rechaza al subirlo si:
+La zona de carga envía el archivo comprimido con gzip, si el navegador lo permite; si no, lo envía sin comprimir. Al recibirlo, el servidor lo descomprime y lo recorre una sola vez: lo copia al almacenamiento privado, calcula su SHA-256 y ubica los bloques. Lo que se guarda, su SHA-256 y su tamaño son los del archivo original sin comprimir, con su SHA-256 como nombre. El límite de 300 MB rige también para el archivo descomprimido.
+
+El archivo se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Los tickets de cada bloque se guardan de una vez (en PostgreSQL, con `COPY`). Si alguno ya está cargado en el sorteo, el índice único de sorteo y número de ticket rechaza el bloque entero: se deshace ese intento y el bloque se guarda apartando los repetidos.
+
+Se rechaza al subirlo si:
 
 - el sorteo no es de modalidad Estímulo Poceada;
 - hay otro archivo del sorteo en proceso o sin confirmar;
 - el mismo archivo (mismo SHA-256) ya está cargado y no fue descartado;
 - está vacío;
 - la final ya tiene ganadores;
-- hay un sorteo en curso (sección 8).
+- hay un sorteo en curso (sección 8);
+- llegó comprimido y está dañado, incompleto o tiene más de un tramo comprimido.
 
 Cada línea se clasifica así (`LeerLineaPoceada`):
 
@@ -498,7 +503,7 @@ La vista previa (`GET /pantalla/vista-previa/{diseño}`) exige sesión iniciada.
 | Archivo de Estímulo Poceada que falla al procesarse | La carga queda fallida, con el motivo, y sus tickets no participan. Se vuelven a armar las listas que la esperaban. El archivo se sube de nuevo |
 | Lista de Estímulo Poceada que no se puede armar | El motivo queda en la instancia y el panel lo muestra. Se reintenta desde el panel |
 | Instancia que no puede completar sus premios | Se cierra a mano (sección 10) |
-| Cola detenida | En padrón, las importaciones y las listas automáticas esperan, y un sorteo con la lista armada no se ve afectado. En Estímulo Poceada los archivos quedan en proceso y las listas sin armar, y no se puede sortear. El panel avisa si un trabajo espera hace más de 3 minutos o si hubo trabajos fallidos en las últimas 24 horas. Las listas se pueden armar sin la cola con `php artisan poceada:preparar-listas <sorteo>` |
+| Cola detenida | En padrón, las importaciones y las listas automáticas esperan, y un sorteo con la lista armada no se ve afectado. En Estímulo Poceada los archivos quedan en proceso y las listas sin armar, y no se puede sortear. El panel avisa si la cola no avanza (un trabajo espera hace más de 3 minutos, ninguno está en proceso y en ese lapso no se tomó ni terminó ninguno) o si hubo trabajos fallidos en las últimas 24 horas. Las listas se pueden armar sin la cola con `php artisan poceada:preparar-listas <sorteo>` |
 
 Los archivos de Estímulo Poceada son la evidencia de cada auditoría de esa modalidad: los respaldos deben incluir `storage/app/private` además de la base de datos. `php artisan poceada:depurar-archivos` borra los archivos de cargas descartadas o fallidas que ya no hacen falta para ninguna verificación; con `--dry-run` solo informa.
 
@@ -509,7 +514,7 @@ Los archivos de Estímulo Poceada son la evidencia de cada auditoría de esa mod
 3. Detener el proceso de la cola.
 4. Publicar el código y ejecutar `composer install --no-dev -o` y `npm ci && npm run build`.
 5. Ejecutar `php artisan migrate --force`, `php artisan optimize:clear` y `php artisan queue:restart`.
-6. Iniciar la cola bajo un supervisor con reinicio automático: un solo proceso `php artisan queue:work --timeout=600`, con un tiempo de detención mayor que 600 segundos y `DB_QUEUE_RETRY_AFTER=660`.
+6. Iniciar la cola bajo un supervisor con reinicio automático: un solo proceso `php artisan queue:work --timeout=600`, con un tiempo de detención mayor que 600 segundos y `DB_QUEUE_RETRY_AFTER=660`. En el servidor el proceso corre con el JIT de PHP (`php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=64M artisan queue:work ...`), que acelera la lectura de los archivos de Estímulo Poceada. Es optativo: no cambia ningún resultado.
 7. Anotar el commit publicado y comprobar los SHA-256 de la sección 2.
 
 Las migraciones no se revierten en producción: las de Estímulo Poceada se niegan a revertirse si hay datos de esa modalidad. Ante un problema se restaura el respaldo.
@@ -573,7 +578,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.4.18 y PostgreSQL 18.1.
 
-La suite automática tiene 830 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 864 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|

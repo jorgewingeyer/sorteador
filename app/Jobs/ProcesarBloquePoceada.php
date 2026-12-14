@@ -10,10 +10,14 @@ use App\Exceptions\ArchivoDeCargaIlegible;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
+use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Pdo\Pgsql;
+use PDOException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -25,6 +29,10 @@ use Throwable;
  *
  * Bloquea primero el sorteo y después la carga, en el mismo orden que la subida y el descarte,
  * para evitar un interbloqueo con ellos.
+ *
+ * Los tickets se guardan de una vez y solo si el intento falla, porque alguno ya está cargado en el
+ * sorteo (el índice único de sorteo y número de ticket lo rechaza), se buscan los repetidos uno por
+ * uno: casi nunca los hay. En PostgreSQL se guardan con COPY, que es varias veces más rápido que INSERT.
  */
 class ProcesarBloquePoceada implements ShouldQueue
 {
@@ -79,11 +87,7 @@ class ProcesarBloquePoceada implements ShouldQueue
                 return;
             }
 
-            [$tickets, $yaCargados, $yaCargadosPorCarga] = $this->apartarYaCargados($import, $bloque['tickets']);
-
-            foreach (array_chunk($tickets, self::TICKETS_POR_TANDA) as $tanda) {
-                TicketPoceada::query()->insert($tanda);
-            }
+            [$tickets, $yaCargados, $yaCargadosPorCarga] = $this->guardarTickets($import, $bloque['tickets']);
 
             $problemas = [...$bloque['problemas'], ...$yaCargados];
             usort($problemas, fn (array $a, array $b): int => $a['line'] <=> $b['line']);
@@ -227,6 +231,77 @@ class ProcesarBloquePoceada implements ShouldQueue
         }
 
         return ['tickets' => $tickets, 'anulados' => $anulados, 'vacias' => $vacias, 'problemas' => $problemas];
+    }
+
+    /**
+     * Guarda los tickets del bloque que no están cargados en el sorteo. Primero intenta guardarlos todos.
+     * Si ese intento falla, casi siempre porque el índice único rechaza un ticket ya cargado, se deshace y
+     * los tickets se guardan apartando antes los repetidos. No se mira el código del error: según la
+     * versión de libpq, el de un COPY rechazado puede no ser el de clave repetida. Si la causa era otra,
+     * el segundo intento la vuelve a encontrar y la informa.
+     *
+     * @param  list<array<string, mixed>>  $tickets
+     * @return array{0: list<array<string, mixed>>, 1: list<array{line: int, codigo: string, error: string}>, 2: array<int, int>}
+     */
+    private function guardarTickets(ImportLog $import, array $tickets): array
+    {
+        try {
+            DB::transaction(fn () => $this->insertar($tickets));
+
+            return [$tickets, [], []];
+        } catch (PDOException) {
+            [$nuevos, $yaCargados, $porCarga] = $this->apartarYaCargados($import, $tickets);
+            $this->insertar($nuevos);
+
+            return [$nuevos, $yaCargados, $porCarga];
+        }
+    }
+
+    /**
+     * En PostgreSQL con COPY; en otra base, con INSERT por tandas.
+     *
+     * @param  list<array<string, mixed>>  $tickets
+     */
+    private function insertar(array $tickets): void
+    {
+        if ($tickets === []) {
+            return;
+        }
+
+        $pdo = DB::connection()->getPdo();
+
+        if (! $pdo instanceof Pgsql) {
+            foreach (array_chunk($tickets, self::TICKETS_POR_TANDA) as $tanda) {
+                TicketPoceada::query()->insert($tanda);
+            }
+
+            return;
+        }
+
+        $columnas = implode(', ', array_keys($tickets[0]));
+        $filas = array_map(fn (array $ticket): string => implode("\t", array_map(self::valorParaCopy(...), $ticket)), $tickets);
+        $inicio = microtime(true);
+
+        // PDO arma NULL AS E'...': la barra del marcador \N va escapada
+        if (! $pdo->copyFromArray('tickets_poceada', $filas, "\t", '\\\\N', $columnas)) {
+            throw new RuntimeException('No se pudieron guardar los tickets del bloque '.$this->numero.'.');
+        }
+
+        DB::connection()->logQuery("copy tickets_poceada ({$columnas}) from stdin", [], round((microtime(true) - $inicio) * 1000, 2));
+    }
+
+    /**
+     * Un valor en el formato de texto de COPY: null como \N y sin tabuladores, saltos ni barras sin escapar.
+     */
+    private static function valorParaCopy(mixed $valor): string
+    {
+        if ($valor === null) {
+            return '\N';
+        }
+
+        $texto = $valor instanceof DateTimeInterface ? $valor->format('Y-m-d H:i:s') : (string) $valor;
+
+        return strtr($texto, ['\\' => '\\\\', "\t" => '\t', "\n" => '\n', "\r" => '\r']);
     }
 
     /**

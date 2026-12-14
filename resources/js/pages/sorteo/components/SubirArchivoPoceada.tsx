@@ -10,6 +10,7 @@ import {
     tamanoLegible,
     tamanoMaximo,
 } from '../utils/archivos-poceada';
+import { comprimirArchivo } from '../utils/comprimir';
 
 interface SubirArchivoPoceadaProps {
     sorteoId: number;
@@ -25,9 +26,10 @@ export const SALIR_DURANTE_LA_SUBIDA =
     'El archivo todavía se está subiendo. Si sigues, la subida se cancela y hay que volver a empezar. ¿Quieres cancelarla?';
 
 /**
- * Subida del archivo .txt de un día, con su barra de progreso. Mientras sube, otra acción o un enlace de
- * la página la cancelarían (Inertia atiende una visita a la vez): se pide confirmarlo antes, y lo mismo
- * al cerrar o recargar la pestaña. Si igual se interrumpe, se avisa.
+ * Subida del archivo .txt de un día, con su barra de progreso. Antes de enviarlo se comprime con gzip
+ * (comprimirArchivo). Mientras sube, otra acción o un enlace de la página la cancelarían (Inertia
+ * atiende una visita a la vez): se pide confirmarlo antes, y lo mismo al cerrar o recargar la pestaña.
+ * Si igual se interrumpe, se avisa.
  */
 export default function SubirArchivoPoceada({
     sorteoId,
@@ -44,8 +46,11 @@ export default function SubirArchivoPoceada({
         reset,
         clearErrors,
         setError,
+        transform,
     } = useForm<{ file: File | null }>({ file: null });
     const [arrastrando, setArrastrando] = useState(false);
+    const [comprimiendo, setComprimiendo] = useState(false);
+    const ocupado = comprimiendo || processing;
 
     useEffect(() => {
         if (!processing) {
@@ -108,13 +113,18 @@ export default function SubirArchivoPoceada({
         elegir(evento.dataTransfer.files?.[0]);
     };
 
-    const subir = (evento: React.FormEvent) => {
+    const subir = async (evento: React.FormEvent) => {
         evento.preventDefault();
 
-        if (!data.file) {
+        if (!data.file || ocupado) {
             return;
         }
 
+        setComprimiendo(true);
+        const archivo = await comprimirArchivo(data.file);
+        setComprimiendo(false);
+
+        transform((datos) => ({ ...datos, file: archivo }));
         post(sorteoRoutes.poceada.importar.url(sorteoId), {
             preserveScroll: true,
             onSuccess: () => reset('file'),
@@ -152,7 +162,7 @@ export default function SubirArchivoPoceada({
                         variant="ghost"
                         size="icon"
                         aria-label="Quitar el archivo"
-                        disabled={processing}
+                        disabled={ocupado}
                         onClick={() => {
                             setData('file', null);
                             clearErrors();
@@ -160,8 +170,12 @@ export default function SubirArchivoPoceada({
                     >
                         <X />
                     </Button>
-                    <Button type="submit" disabled={processing}>
-                        {processing ? 'Subiendo...' : 'Subir archivo'}
+                    <Button type="submit" disabled={ocupado}>
+                        {comprimiendo
+                            ? 'Comprimiendo...'
+                            : processing
+                              ? 'Subiendo...'
+                              : 'Subir archivo'}
                     </Button>
                 </div>
             ) : (
@@ -195,7 +209,7 @@ export default function SubirArchivoPoceada({
                 type="file"
                 className="sr-only"
                 accept=".txt,text/plain"
-                disabled={processing}
+                disabled={ocupado}
                 onChange={(evento) => {
                     elegir(evento.target.files?.[0]);
                     // Permite volver a elegir el mismo archivo

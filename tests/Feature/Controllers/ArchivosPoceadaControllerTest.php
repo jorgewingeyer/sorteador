@@ -32,6 +32,27 @@ it('uploads a Poceada file', function () {
     Storage::disk('local')->assertExists($import->archivo);
 });
 
+it('uploads a Poceada file compressed by the browser', function () {
+    $this->actingAs(User::factory()->create());
+    $sorteo = sorteoPoceada();
+    $contenido = lineaPoceada()."\r\n";
+
+    $ruta = tempnam(sys_get_temp_dir(), 'poceada');
+    file_put_contents($ruta, gzencode($contenido));
+    $archivo = new UploadedFile($ruta, 'AQP.txt', null, null, true);
+
+    expect($archivo->getMimeType())->toBeIn(['application/gzip', 'application/x-gzip']);
+
+    $this->post(route('sorteo.poceada.importar', $sorteo), ['file' => $archivo])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    $import = ImportLog::where('sorteo_id', $sorteo->id)->sole();
+    expect($import->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($import->file_size)->toBe(strlen($contenido))
+        ->and(Storage::disk('local')->get($import->archivo))->toBe($contenido);
+});
+
 it('requires a file to upload', function () {
     $this->actingAs(User::factory()->create());
 

@@ -5,10 +5,12 @@ namespace App\Actions\Instancia;
 use App\Actions\Action;
 use App\Actions\Poceada\ArmarListaPoceada;
 use App\Actions\Poceada\ConfirmarImportacionPoceada;
+use App\Actions\Sorteo\ExigirSinSorteoEnCurso;
 use App\Actions\Sorteo\TurnoDeSorteo;
 use App\Enums\InstanciaStatus;
 use App\Enums\TipoInstancia;
 use App\Models\InstanciaSorteo;
+use App\Models\RegistroAccion;
 use App\Models\Sorteo;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,11 +33,11 @@ abstract class EliminarDiaria extends Action
 
     public const CON_AUDITORIA = 'La diaria ya se sorteó y su auditoría se conserva: no se puede eliminar.';
 
-    public const SORTEO_EN_CURSO = 'Hay un sorteo en curso: espera a que se muestre el resultado y vuelve a intentarlo.';
+    public const SORTEO_EN_CURSO = ExigirSinSorteoEnCurso::SORTEO_EN_CURSO;
 
     /**
      * Elimina la diaria con sus premios asignados y su lista (se borran en cascada; el catálogo de
-     * premios no cambia). Sus tickets quedan guardados, pero sin diaria dejan de participar: la lista de
+     * premios no cambia) y deja en registro_acciones quién la eliminó y sus datos. Sus tickets quedan guardados, pero sin diaria dejan de participar: la lista de
      * la final queda desactualizada y se vuelve a armar cuando no quedan diarias pendientes.
      *
      * Bloquea primero las instancias pendientes y la diaria, por id, y después el sorteo (orden común:
@@ -63,12 +65,21 @@ abstract class EliminarDiaria extends Action
             ArmarListaPoceada::invalidarListaDeLaFinal($sorteo->id);
 
             // Cambia qué tickets participan de la promoción: queda registro de quién la eliminó.
-            Log::info("Diaria {$diaria->id} eliminada", [
-                'user_id' => Auth::id(),
-                'sorteo_id' => $sorteo->id,
+            $detalle = [
+                'instancia_id' => $diaria->id,
                 'nombre' => $diaria->nombre,
                 'fecha_venta' => $diaria->fecha_venta?->toDateString(),
+                'fecha_ejecucion' => $diaria->fecha_ejecucion?->toIso8601String(),
+            ];
+
+            RegistroAccion::create([
+                'tipo' => RegistroAccion::DIARIA_ELIMINADA,
+                'user_id' => Auth::id(),
+                'sorteo_id' => $sorteo->id,
+                'detalle' => $detalle,
             ]);
+
+            Log::info("Diaria {$diaria->id} eliminada", ['user_id' => Auth::id(), 'sorteo_id' => $sorteo->id, ...$detalle]);
 
             ConfirmarImportacionPoceada::despacharArmadoDeListas($sorteo->id);
         });

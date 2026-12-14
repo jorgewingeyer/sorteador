@@ -6,6 +6,7 @@ use App\Actions\Action;
 use App\Actions\Instancia\EliminarDiaria;
 use App\Actions\Instancia\SiguientePaso;
 use App\Actions\Poceada\ResumenImportacionPoceada;
+use App\Actions\Sistema\EstadoDeLaCola;
 use App\Enums\InstanciaStatus;
 use App\Http\Resources\InstanciaSorteoResource;
 use App\Models\Ganador;
@@ -20,7 +21,7 @@ abstract class DetalleSorteo extends Action
     /**
      * Padrón e instancias del sorteo, con lo que le falta a cada una.
      *
-     * @return array{padron: array<string, mixed>|null, archivos: list<array<string, mixed>>|null, instancias: array<int, array<string, mixed>>}
+     * @return array{padron: array<string, mixed>|null, archivos: list<array<string, mixed>>|null, instancias: array<int, array<string, mixed>>, cola: array{pendientes: int, mas_antiguo_desde: ?string, demorada: bool, fallidos_ultimas_24h: int}}
      */
     public static function execute(Sorteo $sorteo): array
     {
@@ -42,6 +43,7 @@ abstract class DetalleSorteo extends Action
             'padron' => $esPoceada ? null : self::padron($sorteo->ultimoImport),
             'archivos' => $esPoceada ? ResumenImportacionPoceada::execute($sorteo) : null,
             'instancias' => $instancias->map(fn (InstanciaSorteo $instancia): array => self::instancia($instancia, $sorteo))->all(),
+            'cola' => EstadoDeLaCola::execute(),
         ];
     }
 

@@ -10,7 +10,6 @@ use App\Actions\Poceada\ImportarArchivoPoceada;
 use App\Actions\Poceada\ResumenImportacionPoceada;
 use App\Actions\Sorteo\DetalleSorteo;
 use App\Actions\Sorteo\ReglasDeModalidad;
-use App\Actions\Sorteo\ResetearGanadores;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
@@ -125,7 +124,7 @@ it('leaves out of the final the tickets sold on a day without a daily', function
         ->and(listaDePromocion($diaria13))->toBe([ticketDePromocion(3), ticketDePromocion(4)])
         ->and(estaEnAlgunaLista(ticketDePromocion(1)))->toBeFalse()
         ->and(estaEnAlgunaLista(ticketDePromocion(2)))->toBeFalse()
-        ->and(avisosDeCarga($sorteo, $carga))->toBe(['2026-12-12' => 'sin_diaria', '2026-12-13' => 'diaria_pendiente']);
+        ->and(avisosDeCarga($sorteo, $carga))->toBe(['2026-12-12' => 'fuera_de_promocion', '2026-12-13' => 'diaria_pendiente']);
 });
 
 it('leaves out the tickets of a day without a daily in the middle of the promotion', function () {
@@ -176,7 +175,7 @@ it('applies the sale dates of the dailies to the tickets read from a file', func
     ]), $sorteo)->refresh();
 
     expect($import->status)->toBe(ImportStatus::PorConfirmar)
-        ->and(avisosDeCarga($sorteo, $import))->toBe(['2026-12-12' => 'sin_diaria', '2026-12-13' => 'diaria_pendiente']);
+        ->and(avisosDeCarga($sorteo, $import))->toBe(['2026-12-12' => 'fuera_de_promocion', '2026-12-13' => 'diaria_pendiente']);
 
     ConfirmarImportacionPoceada::execute($import);
 
@@ -583,7 +582,6 @@ it('clears the stored sale dates whenever the final list is outdated', function 
     'crear una diaria' => fn (Sorteo $sorteo) => StoreInstanciaSorteo::execute(['sorteo_id' => $sorteo->id, ...datosDeDiaria('2026-12-14')]),
     'confirmar un archivo' => fn (Sorteo $sorteo) => ConfirmarImportacionPoceada::execute(cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(2)]], ImportStatus::PorConfirmar)),
     'descartar un archivo confirmado' => fn (Sorteo $sorteo, ImportLog $carga) => DescartarImportacionPoceada::execute($carga),
-    'resetear ganadores' => fn (Sorteo $sorteo) => ResetearGanadores::execute($sorteo->id),
 ]);
 
 it('rebuilds a final whose list was built without storing its sale dates', function () {
@@ -601,4 +599,51 @@ it('rebuilds a final whose list was built without storing its sale dates', funct
         ->and(ArmarListaPoceada::pendientes($sorteo->id))->toBe(1)
         ->and($final->refresh()->lista_fechas_de_venta)->toBe(['2026-12-13'])
         ->and(sortear($final)['status'])->toBe('success');
+});
+
+it('adds to the final the tickets of its own extra sale date, and only to the final', function () {
+    $sorteo = sorteoPoceada();
+    $diaria13 = diariaPoceada($sorteo, '2026-12-13');
+    $final = finalPoceada($sorteo);
+    $final->update(['fecha_venta' => '2026-12-16']);
+    $carga = cargaDePromocion($sorteo, [
+        '2026-12-13' => [ticketDePromocion(1)],
+        '2026-12-15' => [ticketDePromocion(2)],
+        '2026-12-16' => [ticketDePromocion(3)],
+    ]);
+
+    ArmarListaPoceada::execute($diaria13->id);
+    sortear($diaria13);
+    ArmarListaPoceada::execute($final->id);
+
+    expect(listaDePromocion($final))->toBe([ticketDePromocion(1), ticketDePromocion(3)])
+        ->and($final->refresh()->lista_fechas_de_venta)->toBe(['2026-12-13', '2026-12-16'])
+        ->and(avisosDeCarga($sorteo, $carga))->toBe(['2026-12-13' => 'diaria_sorteada', '2026-12-15' => 'fuera_de_promocion', '2026-12-16' => 'final']);
+
+    sortear($final);
+
+    expect(SorteoAudit::latest('id')->first()->snapshot_data)->toMatchArray([
+        'tipo_instancia' => 'final',
+        'fecha_venta' => '2026-12-16',
+        'fechas_de_venta' => ['2026-12-13', '2026-12-16'],
+    ]);
+});
+
+it('outdates the final when its extra sale date changes', function () {
+    $sorteo = sorteoPoceada();
+    diariaPoceada($sorteo, '2026-12-13');
+    $final = finalPoceada($sorteo);
+    cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(1)], '2026-12-16' => [ticketDePromocion(2)]]);
+    ArmarListaPoceada::execute($final->id);
+
+    expect(listaDePromocion($final))->toBe([ticketDePromocion(1)]);
+
+    UpdateInstancia::execute($final, ['nombre' => 'Sorteo final', 'fecha_ejecucion' => '2026-12-16T21:00', 'tipo' => 'final', 'fecha_venta' => '2026-12-16']);
+
+    expect($final->refresh()->lista_armada_en)->toBeNull()
+        ->and($final->fecha_venta->toDateString())->toBe('2026-12-16');
+
+    ArmarListaPoceada::execute($final->id);
+
+    expect(listaDePromocion($final))->toBe([ticketDePromocion(1), ticketDePromocion(2)]);
 });

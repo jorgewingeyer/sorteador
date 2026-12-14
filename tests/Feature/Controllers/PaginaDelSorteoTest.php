@@ -9,6 +9,7 @@ use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
@@ -368,4 +369,29 @@ it('sends no Poceada imports and a null tipo for a padron sorteo', function () {
             ->where('instancias.0.tipo', null)
             ->where('instancias.0.fecha_venta', null)
             ->whereNot('padron', null));
+});
+
+it('warns on the sorteo page when the queue is not processing', function () {
+    config(['queue.default' => 'database']);
+    $sorteo = Sorteo::create(['nombre' => 'S', 'instancias_por_sorteo' => 1]);
+    $haceDiezMinutos = now()->subMinutes(10)->getTimestamp();
+    DB::table('jobs')->insert([
+        'queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null,
+        'available_at' => $haceDiezMinutos, 'created_at' => $haceDiezMinutos,
+    ]);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('cola.pendientes', 1)
+            ->where('cola.demorada', true)
+            ->where('cola.fallidos_ultimas_24h', 0));
+});
+
+it('reports a queue at day on the sorteo page', function () {
+    $sorteo = Sorteo::create(['nombre' => 'S', 'instancias_por_sorteo' => 1]);
+
+    $this->get(route('sorteo.show', $sorteo))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('cola.demorada', false)
+            ->where('cola.mas_antiguo_desde', null));
 });

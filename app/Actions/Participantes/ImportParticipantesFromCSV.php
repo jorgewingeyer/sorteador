@@ -3,17 +3,22 @@
 namespace App\Actions\Participantes;
 
 use App\Actions\Action;
+use App\Actions\Sorteo\ExigirSinSorteoEnCurso;
 use App\Enums\ImportStatus;
 use App\Jobs\ProcessCsvChunk;
 use App\Models\ImportLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ImportParticipantesFromCSV
  *
  * Streams a CSV file and queues its rows in chunks for ProcessCsvChunk.
+ *
+ * Antes de leer el archivo guarda su SHA-256 en la importación, para poder identificar después el CSV
+ * con que se cargó el padrón. Se rechaza mientras hay un sorteo en curso en el sorteo.
  */
 abstract class ImportParticipantesFromCSV extends Action
 {
@@ -22,9 +27,13 @@ abstract class ImportParticipantesFromCSV extends Action
 
     /**
      * @return array{status:string,imported:int,failed:int,processed:int,chunks:int,errors:array<int,array<string,mixed>>}
+     *
+     * @throws ValidationException Si hay un sorteo en curso en el sorteo.
      */
     public static function execute(UploadedFile $file, int $sorteoId): array
     {
+        ExigirSinSorteoEnCurso::execute($sorteoId);
+
         $path = $file->getRealPath();
         $fileName = $file->getClientOriginalName();
         $fileSize = $file->getSize();
@@ -42,7 +51,8 @@ abstract class ImportParticipantesFromCSV extends Action
             ];
         }
 
-        $handle = fopen($path, 'rb');
+        $sha256 = hash_file('sha256', $path);
+        $handle = $sha256 === false ? false : fopen($path, 'rb');
         if ($handle === false) {
             return [
                 'status' => 'error',
@@ -82,6 +92,7 @@ abstract class ImportParticipantesFromCSV extends Action
             'skipped_rows' => 0,
             'error_log' => [],
             'user_id' => Auth::id(),
+            'sha256' => $sha256,
         ]);
 
         try {

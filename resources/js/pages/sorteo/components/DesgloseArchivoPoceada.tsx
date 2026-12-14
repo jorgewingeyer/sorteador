@@ -18,6 +18,7 @@ import { AlertTriangle, ChevronRight } from 'lucide-react';
 import {
     avisoDeDetallesRecortados,
     avisoDeFecha,
+    avisoDeTicketsFueraDePromocion,
     avisoDeTicketsQueNoParticipan,
     CAJA_AVISO,
     CAJA_NO_PARTICIPAN,
@@ -32,6 +33,7 @@ import {
     noParticipa,
     remedioDeDiasSinDiaria,
     shaAbreviado,
+    ticketsFueraDePromocion,
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
     TONO_NO_PARTICIPAN,
@@ -188,6 +190,7 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
     const motivos = erroresPorMotivo(archivo.resumen);
     const soloEnLaFinal = ticketsSoloEnLaFinal(archivo.fechas);
     const noParticipan = ticketsQueNoParticipan(archivo.fechas);
+    const fuera = ticketsFueraDePromocion(archivo.fechas);
     const lineas = lineasConProblemas(archivo);
     const recortados = avisoDeDetallesRecortados(archivo);
 
@@ -267,6 +270,12 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                         tabla antes de confirmar.
                     </span>
                 </div>
+            )}
+
+            {porConfirmar && fuera > 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {avisoDeTicketsFueraDePromocion(fuera)}
+                </p>
             )}
 
             {archivo.fechas.length > 0 && (

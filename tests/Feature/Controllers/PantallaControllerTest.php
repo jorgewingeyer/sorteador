@@ -87,7 +87,7 @@ it('cancels the countdown on the screen when the draw is rejected', function () 
     $inicio = iniciarEnVivo($this->instancia);
     $this->caso->sorteo->inscriptos()->delete();
 
-    terminarEnVivo($this->instancia, $inicio['turno'])->assertServerError();
+    terminarEnVivo($this->instancia, $inicio['turno'])->assertUnprocessable();
 
     expect(pantalla()->json('en_vivo.id'))->toBe($inicio['id'])
         ->and(pantalla()->json('en_vivo.cancelado'))->toBeTrue()
@@ -224,4 +224,14 @@ it('tells the screens the modalidad of the active sorteo', function () {
     $sorteo = sorteoPoceada();
 
     pantalla()->assertJsonPath('sorteo.modalidad', 'poceada')->assertJsonPath('sorteo.id', $sorteo->id);
+});
+
+it('names the instance being drawn during the countdown and with the winner', function () {
+    $inicio = iniciarEnVivo($this->instancia);
+
+    expect(pantalla()->json('en_vivo.instancia_nombre'))->toBe($this->instancia->nombre);
+
+    terminarEnVivo($this->instancia, $inicio['turno'])->assertOk();
+
+    expect(pantalla()->json('en_vivo.instancia_nombre'))->toBe($this->instancia->nombre);
 });

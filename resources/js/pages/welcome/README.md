@@ -25,7 +25,9 @@ resources/js/pages/welcome/
 ### SOLID
 
 #### **S - Single Responsibility Principle (SRP)**
+
 Cada componente tiene una única responsabilidad:
+
 - `Confetti.tsx`: Solo muestra el efecto visual de confetti
 - `DrawButton.tsx`: Solo renderiza el botón de sorteo
 - `WinnerCard.tsx`: Solo muestra la información del ganador
@@ -33,15 +35,20 @@ Cada componente tiene una única responsabilidad:
 - `useRaffle.ts`: Solo maneja la lógica del sorteo
 
 #### **O - Open/Closed Principle (OCP)**
+
 Los componentes están abiertos para extensión pero cerrados para modificación:
+
 - Puedes agregar nuevos componentes sin modificar los existentes
 - Los props permiten personalización sin cambiar el código interno
 
 #### **L - Liskov Substitution Principle (LSP)**
+
 Los componentes pueden ser reemplazados por implementaciones alternativas sin romper la funcionalidad.
 
 #### **I - Interface Segregation Principle (ISP)**
+
 Cada componente recibe solo los props que necesita:
+
 ```tsx
 // DrawButton solo necesita onClick e isDrawing
 interface DrawButtonProps {
@@ -57,11 +64,13 @@ interface HeaderProps {
 ```
 
 #### **D - Dependency Inversion Principle (DIP)**
+
 Los componentes dependen de abstracciones (interfaces), no de implementaciones concretas.
 
 ### DRY (Don't Repeat Yourself)
 
 #### Antes (código duplicado):
+
 ```tsx
 <div className="bg-white/80 rounded-xl p-4 border border-yellow-300">
     <p className="text-gray-600 text-xs uppercase">DNI</p>
@@ -74,6 +83,7 @@ Los componentes dependen de abstracciones (interfaces), no de implementaciones c
 ```
 
 #### Ahora (componente reutilizable):
+
 ```tsx
 function InfoItem({ label, value }: InfoItemProps) {
     return (
@@ -91,84 +101,103 @@ function InfoItem({ label, value }: InfoItemProps) {
 
 ## 📊 Métricas de Mejora
 
-| Métrica | Antes | Ahora | Mejora |
-|---------|-------|-------|--------|
-| **Líneas por archivo** | 430 | 87 | -80% |
-| **Componentes** | 1 monolítico | 9 modulares | +800% |
-| **Reutilización** | Baja | Alta | ✅ |
-| **Testabilidad** | Difícil | Fácil | ✅ |
-| **Mantenibilidad** | Baja | Alta | ✅ |
+| Métrica                | Antes        | Ahora       | Mejora |
+| ---------------------- | ------------ | ----------- | ------ |
+| **Líneas por archivo** | 430          | 87          | -80%   |
+| **Componentes**        | 1 monolítico | 9 modulares | +800%  |
+| **Reutilización**      | Baja         | Alta        | ✅     |
+| **Testabilidad**       | Difícil      | Fácil       | ✅     |
+| **Mantenibilidad**     | Baja         | Alta        | ✅     |
 
 ## 🔧 Componentes
 
 ### 1. **useRaffle** (Custom Hook)
+
 ```tsx
 const { isDrawing, winner, showConfetti, handleDraw } = useRaffle();
 ```
+
 **Responsabilidad**: Encapsular toda la lógica del sorteo
-**Beneficios**: 
+**Beneficios**:
+
 - Separación lógica/presentación
 - Fácil de testear
 - Reutilizable
 
 ### 2. **Confetti**
+
 ```tsx
 <Confetti show={showConfetti} />
 ```
+
 **Props**: `show: boolean`
 **Responsabilidad**: Renderizar efecto visual de celebración
 
 ### 3. **DrawButton**
+
 ```tsx
 <DrawButton onClick={handleDraw} isDrawing={isDrawing} />
 ```
+
 **Props**: `onClick, isDrawing`
 **Responsabilidad**: Botón de acción principal con estados de carga
 
 ### 4. **WinnerCard**
+
 ```tsx
 <WinnerCard winner={winner} />
 ```
+
 **Props**: `winner: WinnerResult`
 **Responsabilidad**: Mostrar información completa del ganador
 **Subcomponentes**: `InfoItem` para DRY
 
 ### 5. **InfoCard**
+
 ```tsx
 <InfoCard />
 ```
+
 **Props**: Ninguno
 **Responsabilidad**: Explicar el sistema de sorteo
 
 ### 6. **Header**
+
 ```tsx
 <Header isAuthenticated={!!auth.user} canRegister={canRegister} />
 ```
+
 **Props**: `isAuthenticated, canRegister`
 **Responsabilidad**: Navegación superior
 
 ### 7. **LotteryTitle**
+
 ```tsx
 <LotteryTitle />
 ```
+
 **Props**: Ninguno
 **Responsabilidad**: Logo y títulos principales
 
 ### 8. **Footer**
+
 ```tsx
 <Footer />
 ```
+
 **Props**: Ninguno
 **Responsabilidad**: Información del pie de página
 
 ## 🎨 Estilos (welcome.css)
 
 Todos los estilos CSS separados en archivo dedicado:
+
 - Animaciones (`@keyframes`)
 - Clases de utilidad (`.lottery-gradient`, `.pulse-gold`, etc.)
 - Efectos visuales (`.text-with-stroke`, `.glass-card`, etc.)
 
 **Beneficios**:
+
 - Reutilización de estilos
 - Mejor organización
 - Fácil mantenimiento
@@ -177,12 +206,14 @@ Todos los estilos CSS separados en archivo dedicado:
 ## 📝 Types (types.ts)
 
 Interfaces TypeScript centralizadas:
+
 ```tsx
 export interface Participante { ... }
 export interface WinnerResult { ... }
 ```
 
 **Beneficios**:
+
 - Single source of truth
 - Facilita cambios de tipo
 - Mejor autocompletado IDE
@@ -192,7 +223,7 @@ export interface WinnerResult { ... }
 ```tsx
 import Welcome from '@/pages/welcome/welcome';
 
-<Welcome canRegister={true} />
+<Welcome canRegister={true} />;
 ```
 
 ## 🧪 Testing

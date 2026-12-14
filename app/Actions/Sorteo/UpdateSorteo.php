@@ -43,6 +43,8 @@ abstract class UpdateSorteo extends Action
                 $actual = Sorteo::query()->lockForUpdate()->findOrFail($sorteo->id);
 
                 if ($modalidadNueva !== $actual->modalidad) {
+                    ExigirSinSorteoEnCurso::execute($actual->id);
+
                     self::cambiarModalidad($actual, $instancias, $modalidadNueva);
                 }
             }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Instancia\AddPremioToInstancia;
 use App\Actions\Instancia\AvanceDePremios;
+use App\Actions\Instancia\CerrarInstancia;
 use App\Actions\Instancia\EliminarDiaria;
 use App\Actions\Instancia\RemovePremioFromInstancia;
 use App\Actions\Instancia\SiguientePaso;
@@ -12,18 +13,25 @@ use App\Actions\Premios\GetAllPremios;
 use App\Actions\Sorteo\ReglasDeModalidad;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Http\Requests\Instancia\AddPremioRequest;
+use App\Http\Requests\Instancia\CerrarInstanciaRequest;
 use App\Http\Requests\Instancia\RemovePremioRequest;
 use App\Http\Requests\Instancia\SaveRequest;
 use App\Http\Resources\InstanciaSorteoResource;
 use App\Http\Resources\Premios\PremioResource;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use PDOException;
+use Throwable;
 
 class InstanciaSorteoController extends Controller
 {
+    private const FALLA_DEL_SERVIDOR = 'No se pudo completar la operación por una falla del servidor. Vuelve a intentarlo y, si se repite, avisa al administrador.';
+
     public function show(InstanciaSorteo $instancia): Response
     {
         $instancia->load([
@@ -37,6 +45,7 @@ class InstanciaSorteoController extends Controller
 
         // Count participants ready for raffle
         $participantsCount = $instancia->participantesSorteo()->count();
+        $sePuedeCerrar = CerrarInstancia::motivo($instancia, $instancia->sorteo) === null;
 
         // Get all available prizes for the dropdown
         $premios = GetAllPremios::execute([
@@ -54,6 +63,7 @@ class InstanciaSorteoController extends Controller
             'paso' => SiguientePaso::execute($instancia, $instancia->sorteo, $instancia->sorteo->ultimoImport)->value,
             'ganadores' => $instancia->ganadores, // TODO: Use resource
             'premios' => PremioResource::collection($premios)->resolve(),
+            'sePuedeCerrar' => $sePuedeCerrar,
         ]);
     }
 
@@ -66,7 +76,7 @@ class InstanciaSorteoController extends Controller
 
             return redirect()->back()->with('status', 'Premio asignado a la instancia correctamente.');
         } catch (\Exception $e) {
-            return redirect()->back()->withErrors(['error' => $e->getMessage()]);
+            return redirect()->back()->withErrors(['error' => $this->mensajeDeError($e)]);
         }
     }
 
@@ -75,11 +85,13 @@ class InstanciaSorteoController extends Controller
         $data = $request->validated();
 
         try {
-            RemovePremioFromInstancia::execute($instancia, (int) $data['premio_id'], (int) $data['posicion']);
+            $finalizada = RemovePremioFromInstancia::execute($instancia, (int) $data['premio_id'], (int) $data['posicion']);
 
-            return redirect()->back()->with('status', 'Premio eliminado de la instancia.');
+            return redirect()->back()->with('status', $finalizada
+                ? 'Premio quitado. La instancia no tenía más premios por sortear y quedó finalizada.'
+                : 'Premio eliminado de la instancia.');
         } catch (\Exception $e) {
-            return redirect()->back()->withErrors(['error' => $e->getMessage()]);
+            return redirect()->back()->withErrors(['error' => $this->mensajeDeError($e)]);
         }
     }
 
@@ -124,7 +136,33 @@ class InstanciaSorteoController extends Controller
 
             return redirect()->back()->with('status', $result['message']);
         } catch (\Exception $e) {
-            return redirect()->back()->withErrors(['error' => 'Error al limpiar participantes: '.$e->getMessage()]);
+            $prefijo = $instancia->sorteo->esPoceada() ? 'No se pudo preparar la lista: ' : 'Error al limpiar participantes: ';
+
+            return redirect()->back()->withErrors(['error' => $prefijo.$this->mensajeDeError($e)]);
         }
+    }
+
+    /**
+     * Finaliza a mano una instancia que ya no puede seguir sorteando, con el motivo, que queda registrado.
+     */
+    public function cerrar(CerrarInstanciaRequest $request, InstanciaSorteo $instancia): RedirectResponse
+    {
+        CerrarInstancia::execute($instancia, (string) $request->validated('motivo'));
+
+        return redirect()->back()->with('status', 'Instancia cerrada. Los premios sin sortear quedaron sin ganador.');
+    }
+
+    /**
+     * El motivo de un rechazo se muestra tal cual; una falla de la base de datos, con un texto fijo y reportada.
+     */
+    private function mensajeDeError(Throwable $e): string
+    {
+        if ($e instanceof QueryException || $e instanceof PDOException) {
+            report($e);
+
+            return self::FALLA_DEL_SERVIDOR;
+        }
+
+        return $e instanceof ValidationException ? collect($e->errors())->flatten()->first() ?? $e->getMessage() : $e->getMessage();
     }
 }

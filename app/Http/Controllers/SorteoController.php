@@ -25,14 +25,20 @@ use App\Http\Requests\Sorteo\UpdateRequest;
 use App\Http\Resources\SorteoResource;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use PDOException;
 
 class SorteoController extends Controller
 {
+    /** Lo que ve el operador (y la pantalla) ante una falla de la base de datos: el detalle queda reportado. */
+    public const FALLA_DEL_SERVIDOR = 'No se pudo completar la operación por una falla del servidor. No se registró ningún resultado; vuelve a intentarlo y, si se repite, avisa al administrador.';
+
     public function index(Request $request): Response
     {
         $response = GetAllSorteos::execute([
@@ -105,6 +111,10 @@ class SorteoController extends Controller
 
         try {
             VerificarSorteoPosible::execute($instancia);
+        } catch (QueryException|PDOException $e) {
+            report($e);
+
+            return response()->json(['status' => 'error', 'message' => self::FALLA_DEL_SERVIDOR], 500);
         } catch (\Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 422);
         }
@@ -130,6 +140,10 @@ class SorteoController extends Controller
 
     /**
      * Realiza un sorteo aleatorio para una instancia específica.
+     *
+     * Si el sorteo no se realiza, libera el turno y avisa a las pantallas. Un rechazo esperado (las reglas
+     * del sorteo) responde 422 con su motivo; una falla de la base de datos, 500 con un texto fijo, sin
+     * detalles técnicos, y queda reportada.
      */
     public function realizar(RealizarSorteoRequest $request): JsonResponse
     {
@@ -145,6 +159,15 @@ class SorteoController extends Controller
 
         try {
             $resultado = app(ExecuteSorteoAction::class)->execute($instancia->id);
+        } catch (QueryException|PDOException $e) {
+            report($e);
+            TurnoDeSorteo::liberar($instancia, $turno);
+            SorteoEnVivo::cancelar($instancia, $turno);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => self::FALLA_DEL_SERVIDOR,
+            ], 500);
         } catch (\Exception $e) {
             TurnoDeSorteo::liberar($instancia, $turno);
             SorteoEnVivo::cancelar($instancia, $turno);
@@ -152,21 +175,29 @@ class SorteoController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => $e->getMessage(),
-            ], 500);
+            ], 422);
         }
 
         SorteoEnVivo::mostrar($instancia, $turno, $resultado);
+        TurnoDeSorteo::terminar($instancia, $turno);
 
         return response()->json([...$resultado, ...SorteoEnVivo::datosDeModalidad($instancia, $resultado)]);
     }
 
     /**
-     * Resetea los ganadores de un sorteo específico o de todos (solo para administradores).
+     * Resetea los ganadores de un sorteo, con la confirmación escrita y el motivo que valida el pedido.
+     * Queda registrado en la base quién lo hizo y qué ganadores y auditorías afectó.
      */
     public function resetearGanadores(ResetearGanadoresRequest $request): JsonResponse
     {
         try {
-            return response()->json(ResetearGanadores::execute($request->validated('sorteo_id')));
+            return response()->json(ResetearGanadores::execute($request->integer('sorteo_id'), (string) $request->validated('motivo')));
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (QueryException|PDOException $e) {
+            report($e);
+
+            return response()->json(['error' => self::FALLA_DEL_SERVIDOR], 500);
         } catch (\Exception $e) {
             return response()->json([
                 'error' => $e->getMessage(),
@@ -181,14 +212,20 @@ class SorteoController extends Controller
         try {
             ToggleSorteoStatus::execute($sorteo, (bool) $data['is_active']);
         } catch (\Throwable $e) {
+            $mensaje = $e instanceof QueryException || $e instanceof PDOException ? self::FALLA_DEL_SERVIDOR : $e->getMessage();
+
+            if ($mensaje === self::FALLA_DEL_SERVIDOR) {
+                report($e);
+            }
+
             if ($request->expectsJson()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => $e->getMessage(),
+                    'message' => $mensaje,
                 ], 422);
             }
 
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->withErrors(['error' => $mensaje]);
         }
 
         if ($request->expectsJson()) {

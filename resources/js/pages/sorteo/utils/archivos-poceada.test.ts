@@ -8,6 +8,7 @@ import {
     avisoDeDetallesRecortados,
     avisoDeEliminarDiaria,
     avisoDeFecha,
+    avisoDeTicketsFueraDePromocion,
     avisoDeTicketsQueDejanDeParticipar,
     avisoDeTicketsQueNoParticipan,
     consecuenciaDeDescartar,
@@ -17,8 +18,10 @@ import {
     estadoDeArchivo,
     faltanTickets,
     fechaDeVentaTexto,
+    fueraDePromocion,
     hayArchivoSinTerminar,
     hayQueRefrescar,
+    juegaSoloEnLaFinal,
     lineasConProblemas,
     motivoDelFallo,
     noParticipa,
@@ -30,6 +33,7 @@ import {
     tamanoLegible,
     tamanoMaximo,
     ticketsConfirmadosDelDia,
+    ticketsFueraDePromocion,
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
 } from './archivos-poceada';
@@ -611,5 +615,67 @@ describe('tamanoLegible', () => {
         expect(tamanoLegible(10)).toBe('1 KB');
         expect(tamanoLegible(1024 * 1024)).toBe('1 MB');
         expect(tamanoLegible(1.5 * 1024 * 1024)).toBe('1,5 MB');
+    });
+});
+
+describe('día adicional de la final y ventas fuera de la promoción', () => {
+    const final = fecha({
+        fecha: '2026-12-26',
+        aviso: 'final',
+        instancia: 'Final',
+    });
+    const anticipada = fecha({
+        fecha: '2026-12-28',
+        tickets: 7,
+        aviso: 'fuera_de_promocion',
+        instancia: null,
+    });
+    const hueco = fecha({
+        fecha: '2026-12-23',
+        tickets: 4,
+        aviso: 'sin_diaria',
+        instancia: null,
+    });
+
+    it('says that the extra day of the final plays only in the final', () => {
+        expect(avisoDeFecha(final, true)).toBe(
+            'Día adicional de la final: juegan solo en la final',
+        );
+        expect(dondeJuega(final)).toBe('Solo en la final: es su día adicional');
+        // No es una advertencia: el día adicional lo eligió el operador, la diaria no se perdió
+        expect(juegaSoloEnLaFinal(final)).toBe(false);
+        expect(ticketsSoloEnLaFinal([final, fecha({})])).toBe(0);
+        expect(noParticipa(final)).toBe(false);
+    });
+
+    it('tells apart the sales outside the promotion from a missing daily', () => {
+        expect(fueraDePromocion(anticipada)).toBe(true);
+        expect(noParticipa(anticipada)).toBe(false);
+        expect(avisoDeFecha(anticipada, true)).toBe(
+            'Fuera de las fechas de la promoción: no participan',
+        );
+        expect(dondeJuega(anticipada)).toBe(
+            'En ningún sorteo: fuera de la promoción',
+        );
+        expect(ticketsFueraDePromocion([anticipada, hueco, fecha({})])).toBe(7);
+        expect(ticketsQueNoParticipan([anticipada, hueco, fecha({})])).toBe(4);
+    });
+
+    it('offers the remedy only for the days without a daily', () => {
+        expect(remedioDeDiasSinDiaria([anticipada])).toBe(
+            remedioDeDiasSinDiaria([]),
+        );
+        expect(remedioDeDiasSinDiaria([anticipada, hueco])).toBe(
+            remedioDeDiasSinDiaria([hueco]),
+        );
+    });
+
+    it('describes the sales outside the promotion without alarm', () => {
+        expect(avisoDeTicketsFueraDePromocion(1)).toBe(
+            '1 ticket se vendió fuera de las fechas de la promoción (antes de la primera diaria o después de la última): no participa, como corresponde.',
+        );
+        expect(avisoDeTicketsFueraDePromocion(1200)).toContain(
+            '1.200 tickets se vendieron',
+        );
     });
 });

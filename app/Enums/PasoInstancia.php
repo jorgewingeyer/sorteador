@@ -16,6 +16,7 @@ enum PasoInstancia: string
     case SinPremios = 'sin_premios';
     case SinLista = 'sin_lista';
     case SinTickets = 'sin_tickets';
+    case PorCerrar = 'por_cerrar';
     case ListaVieja = 'lista_vieja';
     case SorteoInactivo = 'sorteo_inactivo';
     case Lista = 'lista';

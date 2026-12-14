@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Instancia\UpdateInstancia;
+use App\Actions\Instancia\VerificarTipoYFechaDeVenta;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Enums\InstanciaStatus;
 use App\Enums\ModalidadSorteo;
@@ -235,18 +236,33 @@ it('refuses to change the type or the sale date of an instance with winners', fu
     Queue::assertNotPushed(PrepararListasDeSorteo::class);
 });
 
-it('clears the sale date sent for a final instance', function () {
+it('keeps an optional extra sale date on the final and leaves it empty when not sent', function () {
     $sorteo = sorteoPoceada();
+    diariaPoceada($sorteo, '2026-12-21');
     $final = finalPoceada($sorteo);
+    $datos = ['nombre' => 'Final', 'fecha_ejecucion' => '2026-12-30T21:00', 'tipo' => 'final'];
 
-    $this->patch(route('instancias.update', $final), [
-        'nombre' => 'Final',
-        'fecha_ejecucion' => '2026-12-30T21:00',
-        'tipo' => 'final',
-        'fecha_venta' => '2026-12-29',
-    ])->assertSessionHasNoErrors();
+    $this->patch(route('instancias.update', $final), [...$datos, 'fecha_venta' => '2026-12-30'])->assertSessionHasNoErrors();
+
+    expect($final->refresh()->fecha_venta->toDateString())->toBe('2026-12-30');
+
+    $this->patch(route('instancias.update', $final), [...$datos, 'fecha_venta' => ''])->assertSessionHasNoErrors();
 
     expect($final->refresh()->fecha_venta)->toBeNull();
+});
+
+it('rejects an extra sale date of the final that already has a daily, and a daily on the final day', function () {
+    $sorteo = sorteoPoceada();
+    diariaPoceada($sorteo, '2026-12-21');
+    $final = finalPoceada($sorteo);
+
+    $this->patch(route('instancias.update', $final), ['nombre' => 'Final', 'fecha_ejecucion' => '2026-12-30T21:00', 'tipo' => 'final', 'fecha_venta' => '2026-12-21'])
+        ->assertSessionHasErrors(['fecha_venta' => VerificarTipoYFechaDeVenta::FECHA_REPETIDA]);
+
+    $final->update(['fecha_venta' => '2026-12-30']);
+
+    $this->post(route('sorteo.instancias.store', $sorteo), ['nombre' => 'D', 'fecha_ejecucion' => '2026-12-30T21:00', 'tipo' => 'diaria', 'fecha_venta' => '2026-12-30'])
+        ->assertSessionHasErrors(['fecha_venta' => VerificarTipoYFechaDeVenta::FECHA_DE_LA_FINAL]);
 });
 
 it('validates the instances added to an existing Poceada sorteo', function () {
@@ -316,11 +332,14 @@ it('rejects malformed sale dates without hitting the database', function (mixed 
     ])->assertSessionHasErrors(['instancias.0.fecha_venta' => 'La fecha de venta no es válida.']);
 })->with(['text' => 'abc', 'impossible' => '2026-13-45']);
 
-it('ignores the sale date sent for a final instance', function () {
+it('validates the extra sale date of a new final and ignores it when creating the sorteo', function () {
     $sorteo = sorteoPoceada();
     diariaPoceada($sorteo, '2026-12-21');
 
     $this->post(route('sorteo.instancias.store', $sorteo), ['nombre' => 'F', 'fecha_ejecucion' => '2026-12-30T21:00', 'tipo' => 'final', 'fecha_venta' => 'abc'])
+        ->assertSessionHasErrors(['fecha_venta' => 'La fecha de venta no es válida.']);
+
+    $this->post(route('sorteo.instancias.store', $sorteo), ['nombre' => 'F', 'fecha_ejecucion' => '2026-12-30T21:00', 'tipo' => 'final', 'fecha_venta' => ''])
         ->assertSessionHasNoErrors();
 
     $this->post(route('sorteo.store'), [

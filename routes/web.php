@@ -26,6 +26,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'update'])->name('update');
         Route::delete('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'destroy'])->name('destroy');
         Route::post('{instancia}/clean', [\App\Http\Controllers\InstanciaSorteoController::class, 'clean'])->name('clean');
+        Route::post('{instancia}/cerrar', [\App\Http\Controllers\InstanciaSorteoController::class, 'cerrar'])->name('cerrar');
         Route::post('{instancia}/premios/add', [\App\Http\Controllers\InstanciaSorteoController::class, 'addPremio'])->name('premios.add');
         Route::delete('{instancia}/premios/remove', [\App\Http\Controllers\InstanciaSorteoController::class, 'removePremio'])->name('premios.remove');
     });

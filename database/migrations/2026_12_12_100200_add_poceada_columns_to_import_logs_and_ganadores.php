@@ -52,6 +52,8 @@ return new class extends Migration
      */
     public function down(): void
     {
+        $this->exigirSinDatosDePoceada();
+
         Schema::table('participantes_sorteo', function (Blueprint $table) {
             $table->dropIndex(['instancia_sorteo_id', 'id']);
         });
@@ -71,5 +73,22 @@ return new class extends Migration
             $table->dropForeign(['descartada_por']);
             $table->dropColumn(['sha256', 'archivo', 'resumen', 'confirmada_en', 'descartada_en', 'confirmada_por', 'descartada_por']);
         });
+    }
+
+    /**
+     * Revertir borraría datos de Estímulo Poceada que no se recuperan: con datos, se restaura el respaldo.
+     * Una tabla o columna que ya no existe no cuenta.
+     *
+     * @throws RuntimeException
+     */
+    private function exigirSinDatosDePoceada(): void
+    {
+        $hayDatos = (Schema::hasTable('tickets_poceada') && DB::table('tickets_poceada')->exists())
+            || (Schema::hasColumn('ganadores', 'ticket_poceada_id') && DB::table('ganadores')->whereNotNull('ticket_poceada_id')->exists())
+            || (Schema::hasColumn('sorteos', 'modalidad') && DB::table('sorteos')->where('modalidad', 'poceada')->exists());
+
+        if ($hayDatos) {
+            throw new RuntimeException('Hay datos de Estímulo Poceada: restaurar desde el respaldo en lugar de revertir.');
+        }
     }
 };

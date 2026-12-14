@@ -61,9 +61,20 @@ export function juegaSoloEnLaFinal(fecha: FechaDeArchivoPoceada): boolean {
     return fecha.aviso === 'diaria_sorteada';
 }
 
-/** Sin una diaria para su fecha, los tickets no participan en ningún sorteo, tampoco en la final. */
+/**
+ * Un día sin diaria en medio de la promoción: sus tickets no participan en ningún sorteo, tampoco en la
+ * final. Puede ser un olvido, por eso se avisa en rojo con el remedio.
+ */
 export function noParticipa(fecha: FechaDeArchivoPoceada): boolean {
     return fecha.aviso === 'sin_diaria';
+}
+
+/**
+ * Ventas anteriores a la primera diaria o posteriores a la última (por ejemplo, las anticipadas que trae
+ * cada archivo): no participan, y es lo esperado. Se informa sin alarma ni remedio.
+ */
+export function fueraDePromocion(fecha: FechaDeArchivoPoceada): boolean {
+    return fecha.aviso === 'fuera_de_promocion';
 }
 
 /**
@@ -85,6 +96,10 @@ export function avisoDeFecha(
             return porConfirmar
                 ? 'La diaria de este día ya se sorteó: si confirmas, estos tickets juegan solo en la final'
                 : `${fecha.instancia ?? 'La diaria de este día'} ya se sorteó`;
+        case 'final':
+            return 'Día adicional de la final: juegan solo en la final';
+        case 'fuera_de_promocion':
+            return 'Fuera de las fechas de la promoción: no participan';
     }
 }
 
@@ -103,6 +118,20 @@ export function ticketsQueNoParticipan(
     return sumarTickets(fechas.filter(noParticipa));
 }
 
+/** Cuántos tickets del archivo se vendieron fuera de las fechas de la promoción. */
+export function ticketsFueraDePromocion(
+    fechas: FechaDeArchivoPoceada[],
+): number {
+    return sumarTickets(fechas.filter(fueraDePromocion));
+}
+
+/** "120 tickets se vendieron fuera de las fechas de la promoción: no participan, como corresponde." */
+export function avisoDeTicketsFueraDePromocion(cantidad: number): string {
+    return cantidad === 1
+        ? '1 ticket se vendió fuera de las fechas de la promoción (antes de la primera diaria o después de la última): no participa, como corresponde.'
+        : `${numero(cantidad)} tickets se vendieron fuera de las fechas de la promoción (antes de la primera diaria o después de la última): no participan, como corresponde.`;
+}
+
 /** "3 tickets no participan en ningún sorteo: se vendieron en días sin diaria." */
 export function avisoDeTicketsQueNoParticipan(cantidad: number): string {
     return cantidad === 1
@@ -119,7 +148,10 @@ export function remedioDeDiasSinDiaria(
         : 'Si esos días debían tener sorteo, agrega sus diarias antes de sortear la final.';
 }
 
-/** Lo que pasa al confirmar, para el cierre del diálogo: con días sin diaria, solo participan los demás. */
+/**
+ * Lo que pasa al confirmar, para el cierre del diálogo: con tickets que no participan (días sin diaria o
+ * fuera de la promoción), solo participan los demás.
+ */
 export function queHaceConfirmar(noParticipan: number): string {
     const quienes =
         noParticipan > 0 ? 'los tickets de los días con diaria' : 'los tickets';
@@ -131,6 +163,14 @@ export function queHaceConfirmar(noParticipan: number): string {
 export function dondeJuega(fecha: FechaDeArchivoPoceada): string {
     if (noParticipa(fecha)) {
         return 'En ningún sorteo';
+    }
+
+    if (fueraDePromocion(fecha)) {
+        return 'En ningún sorteo: fuera de la promoción';
+    }
+
+    if (fecha.aviso === 'final') {
+        return 'Solo en la final: es su día adicional';
     }
 
     return juegaSoloEnLaFinal(fecha)

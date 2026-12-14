@@ -36,6 +36,7 @@ abstract class SiguientePaso extends Action
             $ultimoImport->status === ImportStatus::Procesando => PasoInstancia::PadronProcesando,
             $ultimoImport->status === ImportStatus::Fallida => PasoInstancia::PadronIncompleto,
             ! self::tienePremios($instancia) => PasoInstancia::SinPremios,
+            self::tieneGanadores($instancia) && ! self::tieneParticipantes($instancia) && $instancia->import_log_id === $ultimoImport->id => PasoInstancia::PorCerrar,
             ! self::tieneParticipantes($instancia) => PasoInstancia::SinLista,
             $instancia->import_log_id !== $ultimoImport->id => PasoInstancia::ListaVieja,
             ! $sorteo->is_active => PasoInstancia::SorteoInactivo,
@@ -56,6 +57,7 @@ abstract class SiguientePaso extends Action
             $ultimoImport?->status === ImportStatus::PorConfirmar => PasoInstancia::ArchivoPorConfirmar,
             ! self::tienePremios($instancia) => PasoInstancia::SinPremios,
             $instancia->esFinal() && self::hayDiariasPendientes($sorteo) => PasoInstancia::DiariasPendientes,
+            self::tieneGanadores($instancia) && ! self::tieneParticipantes($instancia) => PasoInstancia::PorCerrar,
             ! $instancia->tieneListaPoceadaArmada() => PasoInstancia::SinLista,
             ! self::tieneParticipantes($instancia) => PasoInstancia::SinTickets,
             ! $sorteo->is_active => PasoInstancia::SorteoInactivo,
@@ -71,6 +73,19 @@ abstract class SiguientePaso extends Action
         }
 
         return (bool) ($instancia->premios_instancia_exists ?? $instancia->premiosInstancia()->exists());
+    }
+
+    /**
+     * Con ganadores y sin nadie más en la lista, la instancia ya no puede sortear: se cierra a mano
+     * (CerrarInstancia).
+     */
+    private static function tieneGanadores(InstanciaSorteo $instancia): bool
+    {
+        if ($instancia->relationLoaded('ganadores')) {
+            return $instancia->ganadores->isNotEmpty();
+        }
+
+        return (bool) ($instancia->ganadores_exists ?? $instancia->ganadores()->exists());
     }
 
     private static function tieneParticipantes(InstanciaSorteo $instancia): bool

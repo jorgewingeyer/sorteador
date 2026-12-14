@@ -4,6 +4,7 @@ namespace App\Actions\Sorteo;
 
 use App\Models\EntregaPremio;
 use App\Models\Ganador;
+use App\Models\InstanciaSorteo;
 use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,8 @@ use Throwable;
 
 class RegisterEntregaPremioAction
 {
+    public const GANADOR_RESETEADO = 'El ganador ya no existe: se resetearon los ganadores del sorteo. Recarga la página.';
+
     /**
      * Registra la entrega de un premio a un ganador específico.
      *
@@ -24,7 +27,7 @@ class RegisterEntregaPremioAction
      */
     public static function execute(int $ganadorId, array $data, ?UploadedFile $fotoEvidencia = null): EntregaPremio
     {
-        $ganador = Ganador::findOrFail($ganadorId);
+        $ganador = Ganador::query()->find($ganadorId) ?? throw new Exception(self::GANADOR_RESETEADO);
 
         // Subir foto si existe (disco privado: contiene datos personales)
         $fotoPath = null;
@@ -38,6 +41,14 @@ class RegisterEntregaPremioAction
 
         try {
             return DB::transaction(function () use ($ganador, $data, $fotoPath): EntregaPremio {
+                // Primero la instancia, como ResetearGanadores (instancias y después ganadores): un reseteo
+                // simultáneo espera a esta entrega y la ve, o esta entrega ve que el ganador ya no existe.
+                InstanciaSorteo::query()->lockForUpdate()->findOrFail($ganador->instancia_sorteo_id);
+
+                if (! Ganador::query()->whereKey($ganador->id)->exists()) {
+                    throw new Exception(self::GANADOR_RESETEADO);
+                }
+
                 $entregado = Ganador::with('entregaPremio')
                     ->where('premio_instancia_id', $ganador->premio_instancia_id)
                     ->where('carton_number', $ganador->carton_number)

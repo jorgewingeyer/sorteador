@@ -12,7 +12,10 @@ export function WinnerBadge({ ganadorEn }: WinnerBadgeProps) {
     }
 
     return (
-        <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200">
+        <Badge
+            variant="secondary"
+            className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
+        >
             <Trophy />
             Ganador
         </Badge>

@@ -33,12 +33,16 @@ return [
     |
     | Supported: "session"
     |
+    | "remember" limita la cookie de "recordarme" (en minutos) a la duración
+    | de la sesión, para que no mantenga el ingreso más allá de ese plazo.
+    |
     */
 
     'guards' => [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            'remember' => (int) env('SESSION_LIFETIME', 120),
         ],
     ],
 

@@ -1,31 +1,49 @@
 /* Animaciones */
 @keyframes gradient-shift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
 }
 
 @keyframes float {
-    0%, 100% { transform: translateY(0px) rotate(0deg); }
-    50% { transform: translateY(-25px) rotate(3deg); }
+    0%,
+    100% {
+        transform: translateY(0px) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-25px) rotate(3deg);
+    }
 }
 
 @keyframes pulse-gold {
-    0%, 100% { 
-        box-shadow: 0 0 30px rgba(218, 165, 32, 0.4), 
-                    0 0 60px rgba(218, 165, 32, 0.2),
-                    inset 0 0 20px rgba(255, 215, 0, 0.1); 
+    0%,
+    100% {
+        box-shadow:
+            0 0 30px rgba(218, 165, 32, 0.4),
+            0 0 60px rgba(218, 165, 32, 0.2),
+            inset 0 0 20px rgba(255, 215, 0, 0.1);
     }
-    50% { 
-        box-shadow: 0 0 50px rgba(218, 165, 32, 0.6), 
-                    0 0 100px rgba(218, 165, 32, 0.3),
-                    inset 0 0 30px rgba(255, 215, 0, 0.2); 
+    50% {
+        box-shadow:
+            0 0 50px rgba(218, 165, 32, 0.6),
+            0 0 100px rgba(218, 165, 32, 0.3),
+            inset 0 0 30px rgba(255, 215, 0, 0.2);
     }
 }
 
 @keyframes spin-slow {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 @keyframes confetti-fall {
@@ -40,17 +58,22 @@
 }
 
 @keyframes shine {
-    0% { left: -100%; }
-    100% { left: 100%; }
+    0% {
+        left: -100%;
+    }
+    100% {
+        left: 100%;
+    }
 }
 
 /* Clases de utilidad */
 .lottery-gradient {
-    background: linear-gradient(135deg, 
+    background: linear-gradient(
+        135deg,
         #063565 0%,
-        #084B8A 25%,
+        #084b8a 25%,
         #042242 50%,
-        #084B8A 75%,
+        #084b8a 75%,
         #063565 100%
     );
     background-size: 200% 200%;
@@ -85,7 +108,7 @@
 }
 
 .gold-gradient {
-    background: linear-gradient(135deg, #FFD700, #FFA500, #FFD700);
+    background: linear-gradient(135deg, #ffd700, #ffa500, #ffd700);
     background-size: 200% 200%;
     animation: gradient-shift 3s ease infinite;
 }
@@ -102,18 +125,28 @@
     left: -100%;
     width: 100%;
     height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.4),
+        transparent
+    );
     animation: shine 3s infinite;
 }
 
 .lottery-pattern {
-    background-image: 
-        repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255,255,255,.05) 35px, rgba(255,255,255,.05) 70px);
+    background-image: repeating-linear-gradient(
+        45deg,
+        transparent,
+        transparent 35px,
+        rgba(255, 255, 255, 0.05) 35px,
+        rgba(255, 255, 255, 0.05) 70px
+    );
 }
 
 /* Mejoras de legibilidad */
 .text-with-stroke {
-    text-shadow: 
+    text-shadow:
         -2px -2px 0 #000,
         2px -2px 0 #000,
         -2px 2px 0 #000,
@@ -123,7 +156,7 @@
 }
 
 .text-strong-shadow {
-    text-shadow: 
+    text-shadow:
         0 2px 4px rgba(0, 0, 0, 0.9),
         0 4px 8px rgba(0, 0, 0, 0.7),
         0 6px 12px rgba(0, 0, 0, 0.5);

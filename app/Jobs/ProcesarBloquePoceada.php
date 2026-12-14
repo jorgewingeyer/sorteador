@@ -2,9 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Actions\Poceada\ConfirmarImportacionPoceada;
 use App\Actions\Poceada\ImportarArchivoPoceada;
 use App\Actions\Poceada\LeerLineaPoceada;
 use App\Enums\ImportStatus;
+use App\Exceptions\ArchivoDeCargaIlegible;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
@@ -12,7 +14,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -30,6 +31,9 @@ class ProcesarBloquePoceada implements ShouldQueue
     use Queueable;
 
     public const MAXIMO_DETALLES_DE_ERROR = 500;
+
+    /** Lo que ve el operador cuando una carga falla por una causa que no es del archivo (el detalle queda en failed_jobs). */
+    public const CARGA_FALLIDA = 'No se pudo terminar de procesar el archivo. Vuelve a subirlo; si se repite, avisa al administrador.';
 
     private const TICKETS_POR_TANDA = 1000;
 
@@ -75,7 +79,7 @@ class ProcesarBloquePoceada implements ShouldQueue
                 return;
             }
 
-            [$tickets, $yaCargados] = $this->apartarYaCargados($import, $bloque['tickets']);
+            [$tickets, $yaCargados, $yaCargadosPorCarga] = $this->apartarYaCargados($import, $bloque['tickets']);
 
             foreach (array_chunk($tickets, self::TICKETS_POR_TANDA) as $tanda) {
                 TicketPoceada::query()->insert($tanda);
@@ -84,7 +88,7 @@ class ProcesarBloquePoceada implements ShouldQueue
             $problemas = [...$bloque['problemas'], ...$yaCargados];
             usort($problemas, fn (array $a, array $b): int => $a['line'] <=> $b['line']);
 
-            $this->sumarAlResumen($import, count($tickets), $bloque['anulados'], $bloque['vacias'], $problemas);
+            $this->sumarAlResumen($import, count($tickets), $bloque['anulados'], $bloque['vacias'], $problemas, $yaCargadosPorCarga);
 
             $import->processed_chunks = [...($import->processed_chunks ?? []), $this->numero];
             $import->imported_rows += count($tickets);
@@ -102,6 +106,10 @@ class ProcesarBloquePoceada implements ShouldQueue
     /**
      * Marca la carga como fallida y borra los tickets que ya guardaron sus otros bloques, para que
      * el mismo archivo se pueda volver a cargar. No toca una carga que ya no está en proceso.
+     *
+     * El motivo que ve el operador es un texto fijo, salvo que el archivo mismo no se pudo leer. Como la
+     * carga dejó de estar en proceso, se despachan las listas que la esperaban (sin eso quedarían
+     * "preparándose" hasta la próxima confirmación o descarte).
      */
     public function failed(?Throwable $exception): void
     {
@@ -120,7 +128,11 @@ class ProcesarBloquePoceada implements ShouldQueue
             }
 
             $import->tickets()->delete();
-            $import->markAsFailed($exception?->getMessage() ?? 'Error desconocido al procesar el bloque.');
+            $import->markAsFailed($exception instanceof ArchivoDeCargaIlegible
+                ? $exception->getMessage().' Vuelve a subirlo; si se repite, avisa al administrador.'
+                : self::CARGA_FALLIDA);
+
+            ConfirmarImportacionPoceada::despacharArmadoDeListas($sorteoId);
         });
     }
 
@@ -135,14 +147,14 @@ class ProcesarBloquePoceada implements ShouldQueue
         $stream = $archivo === null ? null : Storage::disk('local')->readStream($archivo);
 
         if (! is_resource($stream)) {
-            throw new RuntimeException('No se pudo abrir el archivo de la carga.');
+            throw new ArchivoDeCargaIlegible('No se pudo abrir el archivo de la carga.');
         }
 
         $lineas = [];
 
         try {
             if (fseek($stream, $this->offset) !== 0) {
-                throw new RuntimeException('No se pudo ubicar el bloque '.$this->numero.' en el archivo de la carga.');
+                throw new ArchivoDeCargaIlegible('No se pudo ubicar el bloque '.$this->numero.' en el archivo de la carga.');
             }
 
             while (count($lineas) < $this->lineas && ($linea = ImportarArchivoPoceada::leerLinea($stream)) !== null) {
@@ -153,7 +165,7 @@ class ProcesarBloquePoceada implements ShouldQueue
         }
 
         if (count($lineas) !== $this->lineas) {
-            throw new RuntimeException('El archivo de la carga terminó antes de lo esperado en el bloque '.$this->numero.'.');
+            throw new ArchivoDeCargaIlegible('El archivo de la carga terminó antes de lo esperado en el bloque '.$this->numero.'.');
         }
 
         return $lineas;
@@ -221,8 +233,12 @@ class ProcesarBloquePoceada implements ShouldQueue
      * Aparta los tickets que ya están cargados en el sorteo. Debe correr con la carga bloqueada, para
      * ver los tickets que guardaron los otros bloques de la misma carga.
      *
+     * Cuenta, por carga de origen, los tickets que ya estaban en otra carga: esa carga no se puede
+     * descartar mientras esta siga vigente, porque se llevaría tickets que esta también trae
+     * (DescartarImportacionPoceada).
+     *
      * @param  list<array<string, mixed>>  $tickets
-     * @return array{0: list<array<string, mixed>>, 1: list<array{line: int, codigo: string, error: string}>}
+     * @return array{0: list<array<string, mixed>>, 1: list<array{line: int, codigo: string, error: string}>, 2: array<int, int>}
      */
     private function apartarYaCargados(ImportLog $import, array $tickets): array
     {
@@ -235,6 +251,7 @@ class ProcesarBloquePoceada implements ShouldQueue
 
         $nuevos = [];
         $yaCargados = [];
+        $porCarga = [];
 
         foreach ($tickets as $ticket) {
             $cargado = $cargados->get($ticket['id_ticket']);
@@ -245,12 +262,19 @@ class ProcesarBloquePoceada implements ShouldQueue
                 continue;
             }
 
-            $yaCargados[] = (int) $cargado->import_log_id === $import->id
-                ? $this->repetido($ticket['linea'], $cargado->linea)
-                : ['line' => $ticket['linea'], 'codigo' => self::CODIGO_REPETIDO, 'error' => 'Ticket repetido: ya está cargado en este sorteo.'];
+            $origen = (int) $cargado->import_log_id;
+
+            if ($origen === $import->id) {
+                $yaCargados[] = $this->repetido($ticket['linea'], $cargado->linea);
+
+                continue;
+            }
+
+            $porCarga[$origen] = ($porCarga[$origen] ?? 0) + 1;
+            $yaCargados[] = ['line' => $ticket['linea'], 'codigo' => self::CODIGO_REPETIDO, 'error' => 'Ticket repetido: ya está cargado en este sorteo.'];
         }
 
-        return [$nuevos, $yaCargados];
+        return [$nuevos, $yaCargados, $porCarga];
     }
 
     /**
@@ -266,8 +290,9 @@ class ProcesarBloquePoceada implements ShouldQueue
      * errores_por_motivo los desglosa a todos por código.
      *
      * @param  list<array{line: int, codigo: string, error: string}>  $problemas
+     * @param  array<int, int>  $yaCargadosPorCarga  Tickets que ya estaban en otra carga, por id de esa carga
      */
-    private function sumarAlResumen(ImportLog $import, int $tickets, int $anulados, int $vacias, array $problemas): void
+    private function sumarAlResumen(ImportLog $import, int $tickets, int $anulados, int $vacias, array $problemas, array $yaCargadosPorCarga): void
     {
         $resumen = array_replace(ImportarArchivoPoceada::RESUMEN_INICIAL, $import->resumen ?? []);
         $repetidos = count(array_filter($problemas, fn (array $problema): bool => $problema['codigo'] === self::CODIGO_REPETIDO));
@@ -280,6 +305,10 @@ class ProcesarBloquePoceada implements ShouldQueue
 
         foreach ($problemas as $problema) {
             $resumen['errores_por_motivo'][$problema['codigo']] = ($resumen['errores_por_motivo'][$problema['codigo']] ?? 0) + 1;
+        }
+
+        foreach ($yaCargadosPorCarga as $origen => $cantidad) {
+            $resumen['ya_cargados_en'][$origen] = ($resumen['ya_cargados_en'][$origen] ?? 0) + $cantidad;
         }
 
         $import->resumen = $resumen;

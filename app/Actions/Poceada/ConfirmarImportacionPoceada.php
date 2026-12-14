@@ -3,6 +3,7 @@
 namespace App\Actions\Poceada;
 
 use App\Actions\Action;
+use App\Actions\Sorteo\ExigirSinSorteoEnCurso;
 use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Enums\TipoInstancia;
@@ -87,6 +88,8 @@ abstract class ConfirmarImportacionPoceada extends Action
     {
         DB::transaction(function () use ($import): void {
             $import = self::bloquearEnOrden($import->sorteo_id, $import->id);
+
+            ExigirSinSorteoEnCurso::execute($import->sorteo_id);
 
             $motivo = self::motivoParaNoConfirmar($import);
 

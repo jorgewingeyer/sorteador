@@ -12,6 +12,8 @@ class ProfileUpdateRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
+     * Cambiar el correo, que es el usuario con el que se ingresa, pide la contraseña actual.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -27,6 +29,30 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+
+            'current_password' => [
+                Rule::excludeIf(! $this->cambiaElCorreo()),
+                'required',
+                'string',
+                'current_password',
+            ],
         ];
+    }
+
+    /**
+     * Get the custom messages for the validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'current_password.required' => 'Ingresa tu contraseña actual para cambiar el correo.',
+        ];
+    }
+
+    private function cambiaElCorreo(): bool
+    {
+        return $this->input('email') !== $this->user()->email;
     }
 }

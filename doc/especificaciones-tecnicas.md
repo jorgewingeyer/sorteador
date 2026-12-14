@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `b43775d` de la rama `main` |
+| Código fuente | Commit `9be2534` de la rama `main` |
 | PHP | 8.2 o posterior. Desarrollo y ensayos: 8.4.18 |
 | Laravel Framework | 12.75.0 |
 | Laravel Fortify | 1.32.1 |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `cd2d97554ea06c034b58e52bcdac0270a3b8012359b6d7ec4614cb5382977b3d`.
+En el commit indicado el resultado es `64b11ca3f721c8b33299be1f5b429f7c53eaf1967465278e53f3808def96390c`.
 
 ## 3. Arquitectura
 
@@ -128,7 +128,8 @@ La cola y la caché no intervienen en la elección del ganador. En Estímulo Poc
 | `ganadores` | Ganadores: cartón o ticket, titular del padrón o ticket de Estímulo Poceada, premio, posición, usuario y fecha. En PostgreSQL una restricción exige uno de los dos, titular o ticket, y no ambos |
 | `entregas_premios` | Entregas registradas. Una por ganador |
 | `sorteo_audits` | Registro de cada sorteo realizado y, si un reseteo lo anuló, cuándo y por qué registro |
-| `registro_acciones` | Acciones excepcionales: reseteo de ganadores, cierre de una instancia, quite del último premio pendiente y eliminación de una diaria. Con el usuario, la fecha, el motivo cuando se pide y el detalle de lo afectado |
+| `registro_acciones` | Acciones excepcionales: reseteo de ganadores, cierre de una instancia, quite del último premio pendiente y eliminación de una diaria, y el alta, el restablecimiento de contraseña, la desactivación y la reactivación de cuentas. Con el usuario, la fecha, el motivo cuando se pide, la cuenta afectada (`cuenta_id`) y el detalle de lo afectado |
+| `users` | Cuentas del panel: nombre, correo, contraseña (bcrypt), segundo factor, si es el administrador (`es_administrador`), si debe cambiar la contraseña al ingresar (`debe_cambiar_contrasena`) y desde cuándo está desactivada (`desactivada_en`). Un índice único parcial impide más de un administrador. Las cuentas no se borran |
 | `ajustes_pantalla` | Diseño general de la pantalla principal y si reproduce sonido. Tiene una sola fila |
 
 Ocultar un sorteo no borra información ni cambia su funcionamiento: deja de aparecer en los listados y no se puede activar hasta volver a mostrarlo.
@@ -259,7 +260,7 @@ Se usa en una sola línea, una vez por sorteo:
 $randomIndex = $this->randomizer->randomInt(0, $totalParticipantes - 1);
 ```
 
-Otros usos de azar en el código no intervienen en el resultado: el identificador del turno (`Str::random`), la contraseña inicial que generan los comandos de alta y restablecimiento de usuarios, y efectos visuales y de sonido del navegador (`Math.random`).
+Otros usos de azar en el código no intervienen en el resultado: el identificador del turno (`Str::random`), la contraseña que generan el alta y el restablecimiento de cuentas, desde el panel o por consola (`Str::password`), y efectos visuales y de sonido del navegador (`Math.random`).
 
 ## 7. Procedimiento del sorteo
 
@@ -334,7 +335,7 @@ Cada sorteo guarda un registro en `sorteo_audits`, en la misma transacción que 
 
 Los registros de `sorteo_audits` no se borran. Un reseteo de ganadores los marca como anulados (sección 10).
 
-`registro_acciones` guarda, con el usuario y la fecha, las acciones excepcionales de la sección 10: el reseteo de ganadores, con el motivo, cada ganador borrado y cada auditoría anulada; el cierre de una instancia, con el motivo y los premios que quedaron sin sortear; el quite del último premio pendiente de una instancia, y la eliminación de una diaria.
+`registro_acciones` guarda, con el usuario y la fecha, las acciones excepcionales de la sección 10: el reseteo de ganadores, con el motivo, cada ganador borrado y cada auditoría anulada; el cierre de una instancia, con el motivo y los premios que quedaron sin sortear; el quite del último premio pendiente de una instancia, y la eliminación de una diaria. También guarda las acciones sobre cuentas de la sección 11 (alta, restablecimiento de contraseña, desactivación y reactivación), con la cuenta afectada, su correo y nombre, y el origen: el panel, con el usuario administrador, o la consola, sin usuario. Nunca guarda contraseñas.
 
 El registro de la aplicación (`storage/logs/laravel.log`) anota, con el usuario que las hizo, las modificaciones de sorteos, de instancias y de premios en varias instancias, el ocultamiento de sorteos, las acciones de `registro_acciones` y la confirmación y el descarte de archivos. También anota la preparación de listas y los participantes descartados.
 
@@ -433,15 +434,16 @@ Son públicas la pantalla principal, la pantalla de ingreso, la consulta del est
 
 | Control | Detalle |
 |---|---|
-| Alta de usuarios | Cerrada en el sistema. La realiza el equipo técnico con `php artisan operadores:crear` |
-| Recuperación de contraseña | No hay recuperación por correo. El equipo técnico la restablece con `php artisan operadores:restablecer`, que genera una contraseña nueva, cierra las sesiones del usuario y, si se indica, quita su segundo factor |
-| Baja de usuarios | Deshabilitada en el sistema, para conservar quién realizó cada sorteo |
+| Alta de usuarios | No hay registro público. Las cuentas las crea el administrador en la sección Cuentas del panel. El equipo técnico conserva `php artisan operadores:crear` como respaldo; con la opción `--administrador` crea al administrador si todavía no hay uno |
+| Recuperación de contraseña | No hay recuperación por correo. La restablece el administrador en la sección Cuentas o el equipo técnico con `php artisan operadores:restablecer`. Los dos generan una contraseña nueva, cierran las sesiones del usuario y, si se indica, quitan su segundo factor. La contraseña del administrador solo se restablece por consola |
+| Contraseñas generadas | 24 caracteres entre letras y números, generados en el servidor al crear o restablecer una cuenta. Se muestran una sola vez: en el panel viajan solo en la respuesta del pedido, sin pasar por la sesión ni por el historial del navegador, y no se guardan en ningún registro. El usuario debe reemplazarla al ingresar: hasta hacerlo, las páginas del panel lo llevan al cambio de contraseña y los pedidos de datos se rechazan. La nueva debe ser distinta |
+| Desactivación de usuarios | Las cuentas no se borran, para conservar quién realizó cada sorteo. El administrador las desactiva: no pueden ingresar y sus sesiones se cierran, a más tardar en su siguiente pedido. Se pueden reactivar. La cuenta del administrador no se puede desactivar |
 | Contraseñas | Guardadas con bcrypt; 8 caracteres como mínimo. Cambiarla cierra las demás sesiones del usuario |
 | Correo de la cuenta | Cambiarlo exige la contraseña actual |
 | Intentos de ingreso | 5 por minuto por correo y dirección IP |
 | Segundo factor | TOTP, optativo por usuario; 5 intentos por minuto |
 | Sesión | 120 minutos de inactividad. No hay opción para mantenerla iniciada |
-| Perfiles | Uno solo: todo usuario puede realizar todas las operaciones |
+| Perfiles | Dos. Operador: realiza todas las operaciones de sorteo. Administrador: además gestiona las cuentas. Hay un solo administrador, `admin@lotcha.local`. La sección Cuentas y sus pedidos responden 403 a cualquier otro usuario |
 | Encabezados | `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: strict-origin-when-cross-origin`. HSTS lo envía el servidor web |
 | Proxies | Solo se aceptan los encabezados `X-Forwarded-*` de las direcciones indicadas en `TRUSTED_PROXIES` |
 | Archivos | Los archivos de Estímulo Poceada y las fotos de entregas se guardan fuera del directorio público |
@@ -569,7 +571,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.4.18 y PostgreSQL 18.1.
 
-La suite automática tiene 762 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 827 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|
@@ -580,17 +582,20 @@ La suite automática tiene 762 pruebas. Pasan todas en PostgreSQL; en SQLite pas
 | 6 pedidos de turno y 6 de sorteo simultáneos | Se otorga un turno y se realiza un sorteo |
 | Sorteos simultáneos con la confirmación o el descarte de un archivo | Sin bloqueos mutuos ni errores de la base; estado final coherente |
 | Migración sobre datos con el esquema anterior | Los datos existentes no cambian y se siguen leyendo |
+| Pedidos de un operador común a cada acción de la sección Cuentas | Responden 403 y no cambian ninguna cuenta ni el registro de acciones |
+| Cuenta desactivada con sesión abierta o con contraseña correcta | No ingresa, tampoco antes del segundo factor, y su sesión se cierra en el siguiente pedido |
+| Cuenta con contraseña generada | Las páginas del panel la llevan al cambio de contraseña y el pedido de turno se rechaza hasta que la cambie |
 
 Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de venta, en 3 corridas:
 
 | Etapa | Duración |
 |---|---|
-| Armado de la lista | 15,2 a 15,4 s |
-| Sorteo | 1,9 a 2,0 s |
+| Armado de la lista | 16,0 a 18,9 s |
+| Sorteo | 2,0 a 3,0 s |
 
 ## 15. Limitaciones conocidas
 
-- Hay un único perfil de usuario. No se separan las funciones de carga, sorteo y entrega.
+- Hay dos perfiles, operador y administrador de cuentas. No se separan las funciones de carga, sorteo y entrega.
 - El segundo factor es optativo.
 - La activación de sorteos, la preparación manual de una lista y el agregado o quite de un premio en una sola instancia no registran al usuario que los hizo, salvo el quite que finaliza una instancia.
 - `sorteo_audits` y `registro_acciones` son tablas comunes: el sistema no ofrece ninguna función para modificarlas, pero quien administre la base de datos puede hacerlo. La integridad depende del control de acceso al servidor y de sus copias de respaldo.

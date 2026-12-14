@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\RegistroAccion;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -72,4 +73,25 @@ it('fails for an unknown email without touching anyone', function () {
     expect(Artisan::call('operadores:restablecer', ['email' => 'nadie@loteria.test']))->toBe(1)
         ->and(Artisan::output())->toContain('No existe un operador con ese correo.')
         ->and(Hash::check('contrasena', $operador->refresh()->password))->toBeTrue();
+});
+
+it('asks for a new password at the next sign in and records the console as origin', function () {
+    $operador = User::factory()->create(['email' => 'ana@loteria.test']);
+
+    restablecerOperador('ana@loteria.test');
+
+    $registro = RegistroAccion::query()->sole();
+
+    expect($operador->refresh()->debe_cambiar_contrasena)->toBeTrue()
+        ->and($registro->tipo)->toBe(RegistroAccion::CONTRASENA_RESTABLECIDA)
+        ->and($registro->user_id)->toBeNull()
+        ->and($registro->cuenta_id)->toBe($operador->id)
+        ->and($registro->detalle['origen'])->toBe('consola');
+});
+
+it('warns that a deactivated account stays deactivated', function () {
+    User::factory()->desactivada()->create(['email' => 'ana@loteria.test']);
+
+    expect(Artisan::call('operadores:restablecer', ['email' => 'ana@loteria.test']))->toBe(0)
+        ->and(Artisan::output())->toContain('La cuenta está desactivada');
 });

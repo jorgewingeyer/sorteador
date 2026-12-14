@@ -36,7 +36,11 @@ Abrir la dirección del sistema, presionar **Iniciar Sesión** e ingresar el cor
 
 ![Pantalla de ingreso](imagenes/01-ingreso.png)
 
-Las cuentas las crea el equipo técnico; no hay registro abierto. Quien olvidó su contraseña debe pedirle al equipo técnico que la restablezca.
+Las cuentas las crea el administrador del sistema; no hay registro abierto. Quien olvidó su contraseña debe pedirle al administrador que la restablezca.
+
+La contraseña de una cuenta nueva o restablecida la genera el sistema. Al ingresar con ella, el sistema pide cambiarla antes de continuar: escribir la contraseña recibida y dos veces la nueva, que debe tener al menos 8 caracteres y ser distinta de la recibida. Hasta cambiarla no se puede usar el panel; **Cerrar sesión** sigue disponible.
+
+Una cuenta desactivada no puede ingresar. Si la cuenta se desactiva con la sesión abierta, la sesión se cierra en la siguiente acción.
 
 Cada persona debe usar su propia cuenta: el sistema registra quién realizó cada sorteo. La sesión se cierra sola después de dos horas sin uso.
 
@@ -292,11 +296,28 @@ Es irreversible: las instancias vuelven a quedar pendientes. En padrón hay que 
 
 En el menú del usuario, abajo a la izquierda, **Ajustes** permite cambiar el nombre, el correo, la contraseña y el tema, y activar la verificación en dos pasos. Para cambiar el correo se pide la contraseña actual. Al cambiar la contraseña se cierran las sesiones abiertas en otras computadoras.
 
+### Cuentas (administrador)
+
+La sección **Cuentas** del menú solo la ve el administrador del sistema, `admin@lotcha.local`. El administrador también puede realizar todas las tareas de los sorteos. La sección lista cada cuenta con su estado, si tiene pendiente el cambio de contraseña y si usa la verificación en dos pasos.
+
+- **Nueva cuenta.** Escribir nombre y apellido y el correo, y presionar **Crear cuenta**. El sistema genera la contraseña y la muestra una sola vez, con un botón para copiarla. Entregarla a la persona por un medio seguro: al cerrar la ventana no se puede volver a ver.
+- **Restablecer contraseña.** Para quien la olvidó. Genera una contraseña nueva, que se muestra una sola vez como en el alta, y cierra las sesiones abiertas de esa cuenta. Si la persona perdió el teléfono de la verificación en dos pasos y sus códigos de recuperación, marcar **Quitar también la verificación en dos pasos**.
+- **Desactivar.** La persona no puede volver a ingresar y se cierran sus sesiones. Las cuentas no se borran: los sorteos, las entregas y los registros siguen mostrando quién hizo cada cosa.
+- **Reactivar.** Devuelve el acceso a una cuenta desactivada, con la contraseña que tenía. Para restablecer la contraseña de una cuenta desactivada, primero hay que reactivarla.
+
+Después de un alta o un restablecimiento, la persona tiene que cambiar la contraseña al ingresar. Cada alta, restablecimiento, desactivación y reactivación queda registrada con quién la hizo.
+
+La cuenta del administrador no se puede desactivar ni restablecer desde esta sección: su contraseña se cambia en **Ajustes**. Si la olvida, la restablece el equipo técnico.
+
 ## 14. Mensajes y qué hacer
 
 | Mensaje | Qué hacer |
 |---|---|
 | El correo o la contraseña no son correctos. | Verificar los datos. Después de varios intentos hay que esperar un minuto |
+| La cuenta está desactivada. Consulta con el administrador. | Pedir al administrador que la reactive |
+| Antes de continuar tienes que cambiar tu contraseña. | Cambiar la contraseña en la página que muestra el sistema |
+| La nueva contraseña tiene que ser distinta de la actual. | Elegir una contraseña propia, distinta de la recibida |
+| Ya existe una cuenta con ese correo. | La persona ya tiene cuenta. Si está desactivada, reactivarla |
 | El sorteo no está activo. | Activarlo desde su página |
 | La instancia está programada para el... | Esperar a esa fecha o corregirla con **Editar** |
 | No hay participantes habilitados para este sorteo. | En padrón, presionar **Limpiar y Cargar Participantes** y verificar que haya un padrón cargado. En Estímulo Poceada, verificar que el archivo de esa fecha esté confirmado. Si la instancia ya tiene ganadores, cerrarla |

@@ -8,6 +8,7 @@ use App\Models\Premio;
 use App\Models\PremioInstancia;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
@@ -22,7 +23,7 @@ beforeEach(function () {
     ]);
 });
 
-function guardarPremios(object $caso, array $instancias, array $premios): Illuminate\Testing\TestResponse
+function guardarPremios(object $caso, array $instancias, array $premios): TestResponse
 {
     return test()->put(route('sorteo.premios.update', $caso->sorteo), ['instancias' => $instancias, 'premios' => $premios]);
 }

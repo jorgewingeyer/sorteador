@@ -5,6 +5,7 @@ use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Enums\DisenoPantalla;
 use App\Enums\ImportStatus;
 use App\Models\ImportLog;
+use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\User;
@@ -112,7 +113,7 @@ it('counts the drawn cartones and the deliveries that are pending', function () 
 it('counts a shared carton as one prize to deliver', function () {
     $caso = crearSorteo(cantidades: [1], cartones: ['1001']);
     crearImport($caso->sorteo, ['1001'], 'a');
-    \App\Models\Inscripto::where('dni', 'dni-1001')->update(['import_log_id' => ImportLog::max('id')]);
+    Inscripto::where('dni', 'dni-1001')->update(['import_log_id' => ImportLog::max('id')]);
     CleanParticipantesAction::execute($caso->instancia->id);
     sortear($caso->instancia);
 
@@ -232,11 +233,11 @@ it('lists every sorteo with its summary', function () {
 
 it('does not run one query per instance to list the sorteos', function () {
     $contar = function (): int {
-        \Illuminate\Support\Facades\DB::enableQueryLog();
-        \Illuminate\Support\Facades\DB::flushQueryLog();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
         $this->getJson(route('sorteo.list'))->assertOk();
 
-        return count(\Illuminate\Support\Facades\DB::getQueryLog());
+        return count(DB::getQueryLog());
     };
 
     crearSorteo();

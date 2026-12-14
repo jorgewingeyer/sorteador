@@ -8,6 +8,7 @@ use App\Models\Sorteo;
 use App\Models\SorteoAudit;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
@@ -23,7 +24,7 @@ beforeEach(function () {
     $this->actual = Sorteo::create(['nombre' => 'Actual', 'instancias_por_sorteo' => 1, 'is_active' => true]);
 });
 
-function ocultar(Sorteo $sorteo, bool $oculto = true): Illuminate\Testing\TestResponse
+function ocultar(Sorteo $sorteo, bool $oculto = true): TestResponse
 {
     return test()->postJson(route('sorteo.toggleVisibility', $sorteo), ['is_hidden' => $oculto]);
 }

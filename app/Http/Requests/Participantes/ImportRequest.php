@@ -5,6 +5,7 @@ namespace App\Http\Requests\Participantes;
 use App\Enums\ModalidadSorteo;
 use App\Models\Sorteo;
 use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 
@@ -28,7 +29,7 @@ class ImportRequest extends FormRequest
     }
 
     /**
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {

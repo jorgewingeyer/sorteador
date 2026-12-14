@@ -11,6 +11,7 @@ use App\Jobs\PrepararListasDeSorteo;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -143,7 +144,7 @@ abstract class ConfirmarImportacionPoceada extends Action
      * Limita la consulta a las filas cuya fecha de venta es una de las dadas (Y-m-d). Compara por día
      * (whereDate), así sirve igual en PostgreSQL y en SQLite, que guarda las fechas como texto.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<InstanciaSorteo>|\Illuminate\Database\Query\Builder  $query
+     * @param  Builder<InstanciaSorteo>|\Illuminate\Database\Query\Builder  $query
      * @param  array<int, string>  $fechas
      */
     public static function conFechaDeVentaEn($query, array $fechas, string $columna = 'fecha_venta'): void

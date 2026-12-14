@@ -2,13 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Una cuenta en la sección Cuentas del administrador. Sin contraseña ni datos de la verificación en dos pasos.
  *
- * @mixin \App\Models\User
+ * @mixin User
  */
 class CuentaResource extends JsonResource
 {

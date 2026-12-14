@@ -10,6 +10,8 @@ use App\Models\InstanciaSorteo;
 use App\Models\Premio;
 use App\Models\PremioInstancia;
 use App\Models\Sorteo;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 require_once __DIR__.'/Support/LineasPoceada.php';
 
@@ -24,13 +26,13 @@ require_once __DIR__.'/Support/LineasPoceada.php';
 |
 */
 
-pest()->extend(Tests\TestCase::class)->in('Feature');
+pest()->extend(TestCase::class)->in('Feature');
 
 /*
  * RefreshDatabase envuelve cada prueba en una transacción que nunca se confirma. Las pruebas de concurrencia
  * (sus procesos hijos no verían esos datos) y las de migraciones (arman el esquema ellas mismas) no la usan.
  */
-pest()->use(Illuminate\Foundation\Testing\RefreshDatabase::class)->in(...array_values(array_filter(
+pest()->use(RefreshDatabase::class)->in(...array_values(array_filter(
     glob(__DIR__.'/Feature/*') ?: [],
     fn (string $ruta): bool => ! in_array(basename($ruta), ['Concurrencia', 'Migraciones'], true),
 )));

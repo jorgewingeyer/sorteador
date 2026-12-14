@@ -6,6 +6,7 @@ use App\Actions\Instancia\VerificarTipoYFechaDeVenta;
 use App\Enums\DisenoPantalla;
 use App\Enums\ModalidadSorteo;
 use App\Enums\TipoInstancia;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -35,7 +36,7 @@ class StoreRequest extends FormRequest
     }
 
     /**
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {

@@ -4,7 +4,9 @@ use App\Http\Controllers\ArchivosPoceadaController;
 use App\Http\Controllers\Auth\CambioDeContrasenaController;
 use App\Http\Controllers\CuentasController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EntregaPremioController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InstanciaSorteoController;
 use App\Http\Controllers\PantallaAjustesController;
 use App\Http\Controllers\ParticipantesController;
 use App\Http\Controllers\PremioController;
@@ -28,17 +30,17 @@ Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function ()
     Route::get('sorteo', [SorteoController::class, 'index'])->name('sorteo');
     Route::get('sorteo/nuevo', [SorteoController::class, 'create'])->name('sorteo.create');
     Route::post('sorteo', [SorteoController::class, 'store'])->name('sorteo.store');
-    Route::post('sorteo/{sorteo}/instancias', [\App\Http\Controllers\InstanciaSorteoController::class, 'store'])->name('sorteo.instancias.store');
+    Route::post('sorteo/{sorteo}/instancias', [InstanciaSorteoController::class, 'store'])->name('sorteo.instancias.store');
 
     // Instancias de Sorteo
     Route::prefix('instancias')->name('instancias.')->group(function () {
-        Route::get('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'show'])->name('show');
-        Route::patch('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'update'])->name('update');
-        Route::delete('{instancia}', [\App\Http\Controllers\InstanciaSorteoController::class, 'destroy'])->name('destroy');
-        Route::post('{instancia}/clean', [\App\Http\Controllers\InstanciaSorteoController::class, 'clean'])->name('clean');
-        Route::post('{instancia}/cerrar', [\App\Http\Controllers\InstanciaSorteoController::class, 'cerrar'])->name('cerrar');
-        Route::post('{instancia}/premios/add', [\App\Http\Controllers\InstanciaSorteoController::class, 'addPremio'])->name('premios.add');
-        Route::delete('{instancia}/premios/remove', [\App\Http\Controllers\InstanciaSorteoController::class, 'removePremio'])->name('premios.remove');
+        Route::get('{instancia}', [InstanciaSorteoController::class, 'show'])->name('show');
+        Route::patch('{instancia}', [InstanciaSorteoController::class, 'update'])->name('update');
+        Route::delete('{instancia}', [InstanciaSorteoController::class, 'destroy'])->name('destroy');
+        Route::post('{instancia}/clean', [InstanciaSorteoController::class, 'clean'])->name('clean');
+        Route::post('{instancia}/cerrar', [InstanciaSorteoController::class, 'cerrar'])->name('cerrar');
+        Route::post('{instancia}/premios/add', [InstanciaSorteoController::class, 'addPremio'])->name('premios.add');
+        Route::delete('{instancia}/premios/remove', [InstanciaSorteoController::class, 'removePremio'])->name('premios.remove');
     });
 
     Route::post('api/sorteo/iniciar', [SorteoController::class, 'iniciar'])->name('api.sorteo.iniciar');
@@ -74,9 +76,9 @@ Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function ()
     Route::get('pantalla/vista-previa/{diseno}', [PantallaAjustesController::class, 'vistaPrevia'])->name('pantalla.vista-previa');
 
     // Entregas
-    Route::post('entregas', [\App\Http\Controllers\EntregaPremioController::class, 'store'])->name('entregas.store');
-    Route::get('entregas/{entrega}/download-receipt', [\App\Http\Controllers\EntregaPremioController::class, 'downloadReceipt'])->name('entregas.downloadReceipt');
-    Route::get('entregas/{entrega}/evidencia', [\App\Http\Controllers\EntregaPremioController::class, 'evidencia'])->name('entregas.evidencia');
+    Route::post('entregas', [EntregaPremioController::class, 'store'])->name('entregas.store');
+    Route::get('entregas/{entrega}/download-receipt', [EntregaPremioController::class, 'downloadReceipt'])->name('entregas.downloadReceipt');
+    Route::get('entregas/{entrega}/evidencia', [EntregaPremioController::class, 'evidencia'])->name('entregas.evidencia');
 
     Route::middleware('can:administrar,'.User::class)->prefix('cuentas')->name('cuentas.')->group(function () {
         Route::get('/', [CuentasController::class, 'index'])->name('index');

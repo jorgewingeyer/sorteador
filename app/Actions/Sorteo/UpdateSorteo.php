@@ -9,6 +9,7 @@ use App\Enums\TipoInstancia;
 use App\Jobs\PrepararListasDeSorteo;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ abstract class UpdateSorteo extends Action
      * Al pasar a Poceada, las diarias quedan sin lista armada: después de confirmar el cambio se
      * despacha el armado, igual que al crear una instancia, para que no queden esperando.
      *
-     * @param  \Illuminate\Database\Eloquent\Collection<int, InstanciaSorteo>  $instancias
+     * @param  Collection<int, InstanciaSorteo>  $instancias
      *
      * @throws ValidationException
      */
@@ -104,7 +105,7 @@ abstract class UpdateSorteo extends Action
     /**
      * Las instancias sin tipo pasan a diarias del día en que se ejecutan.
      *
-     * @param  \Illuminate\Database\Eloquent\Collection<int, InstanciaSorteo>  $instancias
+     * @param  Collection<int, InstanciaSorteo>  $instancias
      *
      * @throws ValidationException
      */

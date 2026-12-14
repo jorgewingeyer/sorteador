@@ -166,14 +166,19 @@ Cada archivo es de texto, con un ticket por línea en campos de ancho fijo. El r
 
 El archivo puede ocupar hasta 300 MB. PHP (`upload_max_filesize` y `post_max_size`) y el servidor web (`client_max_body_size`) deben aceptar al menos 310 MB; si aceptan menos, rige el límite menor, que la zona de carga indica.
 
-El archivo se guarda sin modificar en el almacenamiento privado, con su SHA-256 como nombre, y se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Se rechaza al subirlo si:
+La zona de carga envía el archivo comprimido con gzip, si el navegador lo permite; si no, lo envía sin comprimir. Al recibirlo, el servidor lo descomprime y lo recorre una sola vez: lo copia al almacenamiento privado, calcula su SHA-256 y ubica los bloques. Lo que se guarda, su SHA-256 y su tamaño son los del archivo original sin comprimir, con su SHA-256 como nombre. El límite de 300 MB rige también para el archivo descomprimido.
+
+El archivo se procesa en la cola en bloques de 10.000 líneas (`ProcesarBloquePoceada`). Los tickets de cada bloque se guardan de una vez (en PostgreSQL, con `COPY`). Si alguno ya está cargado en el sorteo, el índice único de sorteo y número de ticket rechaza el bloque entero: se deshace ese intento y el bloque se guarda apartando los repetidos.
+
+Se rechaza al subirlo si:
 
 - el sorteo no es de modalidad Estímulo Poceada;
 - hay otro archivo del sorteo en proceso o sin confirmar;
 - el mismo archivo (mismo SHA-256) ya está cargado y no fue descartado;
 - está vacío;
 - la final ya tiene ganadores;
-- hay un sorteo en curso (sección 8).
+- hay un sorteo en curso (sección 8);
+- llegó comprimido y está dañado, incompleto o tiene más de un tramo comprimido.
 
 Cada línea se clasifica así (`LeerLineaPoceada`):
 
@@ -509,7 +514,7 @@ Los archivos de Estímulo Poceada son la evidencia de cada auditoría de esa mod
 3. Detener el proceso de la cola.
 4. Publicar el código y ejecutar `composer install --no-dev -o` y `npm ci && npm run build`.
 5. Ejecutar `php artisan migrate --force`, `php artisan optimize:clear` y `php artisan queue:restart`.
-6. Iniciar la cola bajo un supervisor con reinicio automático: un solo proceso `php artisan queue:work --timeout=600`, con un tiempo de detención mayor que 600 segundos y `DB_QUEUE_RETRY_AFTER=660`.
+6. Iniciar la cola bajo un supervisor con reinicio automático: un solo proceso `php artisan queue:work --timeout=600`, con un tiempo de detención mayor que 600 segundos y `DB_QUEUE_RETRY_AFTER=660`. En el servidor el proceso corre con el JIT de PHP (`php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=64M artisan queue:work ...`), que acelera la lectura de los archivos de Estímulo Poceada. Es optativo: no cambia ningún resultado.
 7. Anotar el commit publicado y comprobar los SHA-256 de la sección 2.
 
 Las migraciones no se revierten en producción: las de Estímulo Poceada se niegan a revertirse si hay datos de esa modalidad. Ante un problema se restaura el respaldo.
@@ -573,7 +578,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.4.18 y PostgreSQL 18.1.
 
-La suite automática tiene 836 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 864 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|

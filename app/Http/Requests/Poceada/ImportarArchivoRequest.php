@@ -24,12 +24,15 @@ class ImportarArchivoRequest extends FormRequest
     }
 
     /**
+     * El navegador envía el archivo comprimido con gzip; también se acepta sin comprimir. El tamaño máximo
+     * rige para lo que llega y, descomprimido, para el archivo original (ImportarArchivoPoceada).
+     *
      * @return array<string, array<int, string>>
      */
     public function rules(): array
     {
         return [
-            'file' => ['required', 'file', 'mimetypes:text/plain,application/octet-stream', 'max:'.self::maxUploadKb()],
+            'file' => ['required', 'file', 'mimetypes:text/plain,application/octet-stream,application/gzip,application/x-gzip', 'max:'.self::maxUploadKb()],
         ];
     }
 

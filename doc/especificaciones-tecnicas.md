@@ -38,11 +38,11 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `1740e9e` de la rama `main` |
-| PHP | 8.2 o posterior. Desarrollo y ensayos: 8.4.18 |
-| Laravel Framework | 12.75.0 |
-| Laravel Fortify | 1.32.1 |
-| Inertia (servidor) | 2.0.11 |
+| Código fuente | Commit `eba63fd` de la rama `main` |
+| PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
+| Laravel Framework | 13.46.0 |
+| Laravel Fortify | 1.45.0 |
+| Inertia (servidor) | 2.0.28 |
 | Interfaz | React 19 |
 | Base de datos | PostgreSQL 14 o posterior. Ensayos: versiones 14 y 18.1 (sección 14) |
 
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `8368f4e57fb722afc31f975c858724c1c81f69ef2b88a5c3180ee05c7dc94a1e`.
+En el commit indicado el resultado es `4398ad8d932443c9715d7046ae6208da3016602e6f2a9824c8a37d85a20c12fd`.
 
 ## 3. Arquitectura
 
@@ -576,7 +576,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 ### 14.4 Pruebas automáticas y Estímulo Poceada
 
-Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.4.18 y PostgreSQL 18.1.
+Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
 
 La suite automática tiene 864 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
@@ -597,8 +597,8 @@ Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de 
 
 | Etapa | Duración |
 |---|---|
-| Armado de la lista | 15,0 a 17,4 s |
-| Sorteo | 2,0 a 2,8 s |
+| Armado de la lista | 16,5 a 18,8 s |
+| Sorteo | 2,0 a 2,2 s |
 
 ## 15. Limitaciones conocidas
 

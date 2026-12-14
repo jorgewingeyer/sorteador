@@ -18,6 +18,16 @@ interface ContrasenaGeneradaDialogProps {
     onClose: () => void;
 }
 
+/**
+ * Escape o un clic afuera no cierran el diálogo: la contraseña no se vuelve a mostrar, así que solo se
+ * cierra a propósito, con el botón o la cruz.
+ */
+export function evitarCierreAccidental(evento: {
+    preventDefault: () => void;
+}): void {
+    evento.preventDefault();
+}
+
 /** Muestra una sola vez la contraseña que generó el servidor, para entregarla a su dueño. */
 export default function ContrasenaGeneradaDialog({
     entrega,
@@ -31,7 +41,8 @@ export default function ContrasenaGeneradaDialog({
             onOpenChange={(abierto) => !abierto && onClose()}
         >
             <DialogContent
-                onInteractOutside={(evento) => evento.preventDefault()}
+                onInteractOutside={evitarCierreAccidental}
+                onEscapeKeyDown={evitarCierreAccidental}
             >
                 <DialogHeader>
                     <DialogTitle>{entrega?.titulo}</DialogTitle>

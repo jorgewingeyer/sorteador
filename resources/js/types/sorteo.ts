@@ -113,6 +113,61 @@ export interface FechaDeArchivoPoceada {
     descartados: boolean;
 }
 
+/** Un ticket descartado al confirmar su archivo: la diaria de su fecha de venta ya se había sorteado. */
+export interface TicketDescartadoAlConfirmar {
+    ticket: string;
+    /** `Y-m-d` */
+    fecha: string;
+    linea: number;
+}
+
+/** Qué tickets muestra el listado de la Poceada, como en ListarTicketsPoceada. */
+export type EstadoDeTicketsPoceada =
+    | 'incorporados'
+    | 'por_confirmar'
+    | 'descartados';
+
+/** Un ticket del listado de la Poceada. */
+export interface TicketPoceadaListado {
+    id: number;
+    ticket: string;
+    /** `Y-m-d` */
+    fecha_venta: string;
+    /** ISO 8601 */
+    vendido_en: string;
+    punto_venta: string;
+    terminal: string;
+    importe_centavos: number;
+    cantidad_apuestas: number;
+    reimpreso: boolean;
+    archivo: string;
+    linea: number;
+    /** Nombres de las instancias en que ganó. */
+    ganador_en: string[];
+}
+
+/** Listado paginado de tickets de la Poceada, con los filtros aplicados y sus opciones. */
+export interface ListadoTicketsPoceada {
+    data: TicketPoceadaListado[];
+    meta: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
+    filtros: {
+        estado: EstadoDeTicketsPoceada;
+        archivo: number | null;
+        fecha: string | null;
+        ticket: string | null;
+    };
+    archivos: { id: number; nombre: string }[];
+    /** Fechas de venta con tickets en esas cargas, `Y-m-d`. */
+    fechas: string[];
+}
+
 /** Una carga de Poceada con su desglose, tal como la arma ResumenImportacionPoceada. */
 export interface ArchivoPoceada {
     id: number;
@@ -130,6 +185,8 @@ export interface ArchivoPoceada {
      */
     errores: { line: number; error: string; type?: string }[];
     fechas: FechaDeArchivoPoceada[];
+    /** Los primeros tickets descartados al confirmar, por línea del archivo (hasta 100). */
+    descartados_al_confirmar: TicketDescartadoAlConfirmar[];
     puede_confirmar: boolean;
     motivo_no_confirmar: string | null;
     puede_descartar: boolean;

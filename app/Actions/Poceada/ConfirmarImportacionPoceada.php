@@ -11,6 +11,7 @@ use App\Jobs\PrepararListasDeSorteo;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
+use App\Models\TicketPoceadaDescartado;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
@@ -25,7 +26,8 @@ use Illuminate\Validation\ValidationException;
  * cargadas) y, una vez confirmada la transacción, se despacha el armado de listas.
  *
  * Los tickets de una fecha de venta cuya diaria ya se sorteó juegan solo la final, o se descartan si quien
- * confirma lo elige: se borran y sus fechas quedan en `fechas_descartadas`. Quien confirma indica qué fechas
+ * confirma lo elige: pasan de tickets_poceada a tickets_poceada_descartados, donde quedan para detallarlos sin
+ * participar ni contar como cargados, y sus fechas quedan en `fechas_descartadas`. Quien confirma indica qué fechas
  * vio con la diaria ya sorteada; si no son las que hay al confirmar (se sorteó o se reseteó una diaria
  * mientras tanto), la confirmación se rechaza para que revise el archivo otra vez.
  *
@@ -119,7 +121,13 @@ abstract class ConfirmarImportacionPoceada extends Action
             $fechasDescartadas = $descartarTicketsDeDiariasSorteadas ? $diariasSorteadas : [];
 
             if ($fechasDescartadas !== []) {
-                $import->tickets()->where(fn ($query) => self::conFechaDeVentaEn($query, $fechasDescartadas))->delete();
+                $deLasFechas = fn () => $import->tickets()->where(fn ($query) => self::conFechaDeVentaEn($query, $fechasDescartadas));
+
+                DB::table('tickets_poceada_descartados')->insertUsing(
+                    TicketPoceadaDescartado::COLUMNAS,
+                    $deLasFechas()->select(TicketPoceadaDescartado::COLUMNAS)->orderBy('id')->toBase(),
+                );
+                $deLasFechas()->delete();
             }
 
             $import->update([

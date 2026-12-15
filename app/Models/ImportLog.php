@@ -65,6 +65,16 @@ class ImportLog extends Model
     }
 
     /**
+     * Tickets descartados al confirmar la carga, por ser de diarias ya sorteadas.
+     *
+     * @return HasMany<TicketPoceadaDescartado, $this>
+     */
+    public function ticketsDescartados(): HasMany
+    {
+        return $this->hasMany(TicketPoceadaDescartado::class);
+    }
+
+    /**
      * Marca como fallida una importación en proceso. No modifica las que ya terminaron.
      */
     public function markAsFailed(string $reason): void

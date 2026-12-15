@@ -1,8 +1,10 @@
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { participantes } from '@/routes';
 import importacionesRoutes from '@/routes/importaciones';
 import type { ArchivoPoceada, SorteoItem } from '@/types/sorteo';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import {
     contar,
@@ -133,19 +135,32 @@ export default function ArchivosPoceada({
                     <h2 className="text-lg font-semibold">
                         Archivos de la Poceada
                     </h2>
-                    {confirmados > 0 && (
-                        <span
-                            className={cn(
-                                'text-sm font-medium',
-                                TONO_CLASES.listo,
+                    {archivos.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-3">
+                            {confirmados > 0 && (
+                                <span
+                                    className={cn(
+                                        'text-sm font-medium',
+                                        TONO_CLASES.listo,
+                                    )}
+                                >
+                                    {contar(
+                                        confirmados,
+                                        'ticket confirmado',
+                                        'tickets confirmados',
+                                    )}
+                                </span>
                             )}
-                        >
-                            {contar(
-                                confirmados,
-                                'ticket confirmado',
-                                'tickets confirmados',
-                            )}
-                        </span>
+                            <Button size="sm" variant="outline" asChild>
+                                <Link
+                                    href={participantes.url({
+                                        query: { sorteo_id: sorteo.id },
+                                    })}
+                                >
+                                    Ver los tickets
+                                </Link>
+                            </Button>
+                        </div>
                     )}
                 </div>
 
@@ -169,6 +184,7 @@ export default function ArchivosPoceada({
                         {archivos.map((archivo) => (
                             <CargaPoceada
                                 key={archivo.id}
+                                sorteoId={sorteo.id}
                                 archivo={archivo}
                                 ocupado={enviando || recargando}
                                 onConfirmar={() => abrir('confirmar', archivo)}

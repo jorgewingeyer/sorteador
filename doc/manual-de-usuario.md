@@ -161,6 +161,8 @@ Si el archivo trae tickets vendidos un día cuya diaria ya se sorteó, por ejemp
 
 **Confirmar archivo** se habilita después de elegir. Si un archivo posterior vuelve a traer un ticket descartado, ese ticket se incorpora como cualquier otro.
 
+Una vez confirmado, el desglose del archivo muestra cuántos tickets se descartaron. **Ver los tickets descartados** detalla los primeros 100, con su línea del archivo y su fecha de venta; si hay más, un enlace lleva al listado completo.
+
 Si mientras el diálogo estaba abierto se sorteó una diaria, el sistema rechaza la confirmación y muestra el desglose actualizado para revisarlo y volver a elegir.
 
 ### La final
@@ -170,6 +172,20 @@ La final se sortea después de todas las diarias, con los tickets de todos los d
 En forma optativa, la final puede tener un **día adicional**: una fecha de venta cuyos tickets juegan solo en la final, por ejemplo las ventas del mismo día de la final. Se indica con **Editar** en la instancia final, en **Día adicional (optativo)**. Si no hace falta, se deja vacío.
 
 Una vez sorteada la final no se pueden sumar más tickets.
+
+### Consultar los tickets
+
+**Ver los tickets**, en la sección **Archivos de la Poceada**, y **Ver sus tickets**, en cada archivo, llevan al listado de tickets del sorteo en **Participantes**. Se ordenan por número y muestran fecha y hora de venta, punto de venta, importe, cantidad de apuestas, archivo y línea, y en qué instancia ganó cada uno.
+
+El primer filtro elige qué tickets ver:
+
+| Opción | Qué muestra |
+|---|---|
+| Incorporados | Los tickets de los archivos confirmados |
+| De archivos por confirmar | Los tickets de un archivo que todavía no se confirmó |
+| Descartados al confirmar | Los tickets de diarias ya sorteadas que se descartaron al confirmar su archivo. No participan en ningún sorteo |
+
+También se puede filtrar por archivo y por fecha de venta, y buscar un número de ticket. No hace falta escribir los ceros iniciales.
 
 ### Descartar un archivo
 
@@ -277,7 +293,7 @@ La entrega no se puede deshacer desde el sistema. Si el cartón es compartido y 
 
 ### Consultar inscriptos
 
-En **Participantes** se elige un sorteo de padrón y se ven el historial de importaciones y el listado de inscriptos. Se puede buscar por nombre, documento o cartón y filtrar por ganadores.
+En **Participantes** se elige un sorteo de padrón y se ven el historial de importaciones y el listado de inscriptos. Se puede buscar por nombre, documento o cartón y filtrar por ganadores. En un sorteo Estímulo Poceada, la misma página lista sus tickets (sección 7).
 
 ![Participantes](imagenes/11-participantes.png)
 

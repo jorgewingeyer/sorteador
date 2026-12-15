@@ -13,9 +13,13 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { participantes } from '@/routes';
 import type { ArchivoPoceada } from '@/types/sorteo';
+import { Link } from '@inertiajs/react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { agruparCifras } from '../../welcome/disenos/numeros';
 import {
+    avisoDeDescartadosRecortados,
     avisoDeDetallesRecortados,
     avisoDeFecha,
     avisoDeTicketsDescartadosAlConfirmar,
@@ -27,6 +31,7 @@ import {
     contar,
     erroresPorMotivo,
     estadoDeArchivo,
+    estadoDeSusTickets,
     fechaDeVentaTexto,
     juegaSoloEnLaFinal,
     lineasConProblemas,
@@ -49,6 +54,7 @@ const fechaYHora = (iso: string) =>
     });
 
 interface CargaPoceadaProps {
+    sorteoId: number;
     archivo: ArchivoPoceada;
     ocupado: boolean;
     onConfirmar: () => void;
@@ -57,6 +63,7 @@ interface CargaPoceadaProps {
 
 /** Una carga de la lista: sus datos, su estado, el desglose y los botones Confirmar y Descartar. */
 export default function CargaPoceada({
+    sorteoId,
     archivo,
     ocupado,
     onConfirmar,
@@ -67,6 +74,7 @@ export default function CargaPoceada({
     const porConfirmar = archivo.status === 'por_confirmar';
     const descartada = archivo.status === 'descartada';
     const terminada = archivo.status === 'completada' || descartada;
+    const estadoDeTickets = estadoDeSusTickets(archivo);
     const avance =
         archivo.total_rows > 0
             ? Math.floor((archivo.procesadas / archivo.total_rows) * 100)
@@ -138,11 +146,14 @@ export default function CargaPoceada({
                         </Button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="space-y-3 pt-2">
-                        <DesgloseArchivoPoceada archivo={archivo} />
+                        <DesgloseArchivoPoceada
+                            sorteoId={sorteoId}
+                            archivo={archivo}
+                        />
                     </CollapsibleContent>
                 </Collapsible>
             ) : (
-                <DesgloseArchivoPoceada archivo={archivo} />
+                <DesgloseArchivoPoceada sorteoId={sorteoId} archivo={archivo} />
             )}
 
             {!descartada && (
@@ -165,6 +176,21 @@ export default function CargaPoceada({
                         >
                             Descartar
                         </Button>
+                        {estadoDeTickets && (
+                            <Button size="sm" variant="ghost" asChild>
+                                <Link
+                                    href={participantes.url({
+                                        query: {
+                                            sorteo_id: sorteoId,
+                                            estado: estadoDeTickets,
+                                            archivo: archivo.id,
+                                        },
+                                    })}
+                                >
+                                    Ver sus tickets
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                     {porConfirmar &&
                         !archivo.puede_confirmar &&
@@ -185,8 +211,17 @@ export default function CargaPoceada({
     );
 }
 
-/** Contadores, tickets por fecha de venta y líneas con problemas de una carga. */
-function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
+/**
+ * Contadores, tickets por fecha de venta, tickets descartados al confirmar y líneas con problemas de una
+ * carga.
+ */
+function DesgloseArchivoPoceada({
+    sorteoId,
+    archivo,
+}: {
+    sorteoId: number;
+    archivo: ArchivoPoceada;
+}) {
     const porConfirmar = archivo.status === 'por_confirmar';
     const descartada = archivo.status === 'descartada';
     const motivos = erroresPorMotivo(archivo.resumen);
@@ -196,6 +231,7 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
     const descartadosAlConfirmar = ticketsDescartadosAlConfirmar(
         archivo.fechas,
     );
+    const descartadosRecortados = avisoDeDescartadosRecortados(archivo);
     const lineas = lineasConProblemas(archivo);
     const recortados = avisoDeDetallesRecortados(archivo);
 
@@ -280,11 +316,72 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
             )}
 
             {!porConfirmar && descartadosAlConfirmar > 0 && (
-                <p className="text-sm text-muted-foreground">
-                    {avisoDeTicketsDescartadosAlConfirmar(
-                        descartadosAlConfirmar,
-                    )}
-                </p>
+                <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">
+                        {avisoDeTicketsDescartadosAlConfirmar(
+                            descartadosAlConfirmar,
+                        )}
+                    </p>
+                    <Collapsible>
+                        <CollapsibleTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="group -ml-3"
+                            >
+                                <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
+                                {`Ver los tickets descartados (${descartadosAlConfirmar.toLocaleString('es-AR')})`}
+                            </Button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className="space-y-2 pt-2">
+                            {descartadosRecortados && (
+                                <p className="text-sm text-muted-foreground">
+                                    {descartadosRecortados}{' '}
+                                    <Link
+                                        className="underline underline-offset-4"
+                                        href={participantes.url({
+                                            query: {
+                                                sorteo_id: sorteoId,
+                                                estado: 'descartados',
+                                                archivo: archivo.id,
+                                            },
+                                        })}
+                                    >
+                                        Verlos todos en el listado de tickets
+                                    </Link>
+                                </p>
+                            )}
+                            <ul className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm">
+                                {archivo.descartados_al_confirmar.map(
+                                    (descartado) => (
+                                        <li
+                                            key={descartado.ticket}
+                                            className="flex flex-wrap gap-x-4 px-3 py-1.5"
+                                        >
+                                            <span className="w-24 shrink-0 text-muted-foreground tabular-nums">
+                                                Línea{' '}
+                                                {descartado.linea.toLocaleString(
+                                                    'es-AR',
+                                                )}
+                                            </span>
+                                            <span className="font-mono tabular-nums">
+                                                {agruparCifras(
+                                                    descartado.ticket,
+                                                ).join(' ')}
+                                            </span>
+                                            <span className="text-muted-foreground tabular-nums">
+                                                Vendido el{' '}
+                                                {fechaDeVentaTexto(
+                                                    descartado.fecha,
+                                                )}
+                                            </span>
+                                        </li>
+                                    ),
+                                )}
+                            </ul>
+                        </CollapsibleContent>
+                    </Collapsible>
+                </div>
             )}
 
             {archivo.fechas.length > 0 && (

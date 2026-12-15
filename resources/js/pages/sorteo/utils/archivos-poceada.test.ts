@@ -5,6 +5,7 @@ import type {
 } from '@/types/sorteo';
 import { describe, expect, it } from 'vitest';
 import {
+    avisoDeDescartadosRecortados,
     avisoDeDetallesRecortados,
     avisoDeEliminarDiaria,
     avisoDeFecha,
@@ -18,6 +19,7 @@ import {
     dondeJuega,
     erroresPorMotivo,
     estadoDeArchivo,
+    estadoDeSusTickets,
     faltanTickets,
     fechaDeVentaTexto,
     fueraDePromocion,
@@ -55,6 +57,7 @@ function archivo(cambios: Partial<ArchivoPoceada>): ArchivoPoceada {
         resumen: {},
         errores: [],
         fechas: [],
+        descartados_al_confirmar: [],
         puede_confirmar: true,
         motivo_no_confirmar: null,
         puede_descartar: true,
@@ -292,6 +295,65 @@ describe('fechas de venta', () => {
             ]),
         ).toEqual(['2026-12-20']);
         expect(diariasSorteadas([fecha({})])).toEqual([]);
+    });
+
+    it('details the tickets discarded on confirmation in the breakdown', () => {
+        const descartada = fecha({
+            aviso: 'diaria_sorteada',
+            tickets: 340,
+            descartados: true,
+        });
+        const detalle = Array.from({ length: 100 }, (_, indice) => ({
+            ticket: String(indice).padStart(18, '0'),
+            fecha: '2026-12-21',
+            linea: indice + 1,
+        }));
+
+        expect(
+            contadoresDeArchivo(
+                archivo({
+                    status: 'completada',
+                    resumen: { tickets: 350 },
+                    fechas: [descartada, fecha({})],
+                }),
+            ).at(-1),
+        ).toEqual({
+            etiqueta: 'Descartados al confirmar',
+            valor: 340,
+            destacado: false,
+        });
+        expect(
+            contadoresDeArchivo(archivo({ fechas: [fecha({})] })).map(
+                (contador) => contador.etiqueta,
+            ),
+        ).not.toContain('Descartados al confirmar');
+        expect(
+            avisoDeDescartadosRecortados(
+                archivo({
+                    fechas: [descartada],
+                    descartados_al_confirmar: detalle,
+                }),
+            ),
+        ).toBe('Se muestran los primeros 100 de 340, por línea del archivo.');
+        expect(
+            avisoDeDescartadosRecortados(
+                archivo({
+                    fechas: [{ ...descartada, tickets: 100 }],
+                    descartados_al_confirmar: detalle,
+                }),
+            ),
+        ).toBeNull();
+    });
+
+    it('links each file to its tickets with the right state', () => {
+        expect(estadoDeSusTickets({ status: 'completada' })).toBe(
+            'incorporados',
+        );
+        expect(estadoDeSusTickets({ status: 'por_confirmar' })).toBe(
+            'por_confirmar',
+        );
+        expect(estadoDeSusTickets({ status: 'descartada' })).toBeNull();
+        expect(estadoDeSusTickets({ status: 'procesando' })).toBeNull();
     });
 
     it('stops counting as playing in the final the tickets discarded on confirmation', () => {

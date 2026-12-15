@@ -1,5 +1,6 @@
 import type {
     ArchivoPoceada,
+    EstadoDeTicketsPoceada,
     FechaDeArchivoPoceada,
     InstanciaDelSorteo,
 } from '@/types/sorteo';
@@ -140,6 +141,35 @@ export function avisoDeTicketsDescartadosAlConfirmar(cantidad: number): string {
         : `${numero(cantidad)} tickets se descartaron al confirmar: la diaria de su fecha de venta ya se había sorteado.`;
 }
 
+/**
+ * Con qué estado se ven en el listado de tickets los de este archivo: los de uno confirmado, como
+ * incorporados; los de uno por confirmar, como tales. Los demás no tienen tickets que mostrar.
+ */
+export function estadoDeSusTickets(
+    archivo: Pick<ArchivoPoceada, 'status'>,
+): EstadoDeTicketsPoceada | null {
+    switch (archivo.status) {
+        case 'completada':
+            return 'incorporados';
+        case 'por_confirmar':
+            return 'por_confirmar';
+        default:
+            return null;
+    }
+}
+
+/** "Se muestran los primeros 100 de 340." cuando el desglose no detalla todos los descartados. */
+export function avisoDeDescartadosRecortados(
+    archivo: Pick<ArchivoPoceada, 'fechas' | 'descartados_al_confirmar'>,
+): string | null {
+    const total = ticketsDescartadosAlConfirmar(archivo.fechas);
+    const mostrados = archivo.descartados_al_confirmar.length;
+
+    return mostrados < total
+        ? `Se muestran los primeros ${numero(mostrados)} de ${numero(total)}, por línea del archivo.`
+        : null;
+}
+
 /** Tickets que quedaron de un archivo confirmado: los aceptados menos los descartados al confirmar. */
 export function ticketsConfirmadosDelArchivo(
     archivo: Pick<ArchivoPoceada, 'resumen' | 'fechas'>,
@@ -257,13 +287,15 @@ export interface Contador {
  * por separado.
  */
 export function contadoresDeArchivo(
-    archivo: Pick<ArchivoPoceada, 'total_rows' | 'resumen'>,
+    archivo: Pick<ArchivoPoceada, 'total_rows' | 'resumen'> &
+        Partial<Pick<ArchivoPoceada, 'fechas'>>,
 ): Contador[] {
     const { resumen } = archivo;
     const errores = resumen.errores ?? 0;
     const repetidos = resumen.repetidos ?? 0;
+    const descartados = ticketsDescartadosAlConfirmar(archivo.fechas ?? []);
 
-    return [
+    const contadores: Contador[] = [
         {
             etiqueta: 'Líneas leídas',
             valor: archivo.total_rows,
@@ -300,6 +332,16 @@ export function contadoresDeArchivo(
             destacado: repetidos > 0,
         },
     ];
+
+    if (descartados > 0) {
+        contadores.push({
+            etiqueta: 'Descartados al confirmar',
+            valor: descartados,
+            destacado: false,
+        });
+    }
+
+    return contadores;
 }
 
 const MOTIVOS_DE_ERROR: Record<string, string> = {

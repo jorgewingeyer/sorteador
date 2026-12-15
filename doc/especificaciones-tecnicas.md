@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `9a6088f` de la rama `main` |
+| Código fuente | Commit `73a6129` de la rama `main` |
 | PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
 | Laravel Framework | 13.46.0 |
 | Laravel Fortify | 1.45.0 |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `e7abd4528bb0b06f8e4eb5e29f4148234abc6fd021a3fa3ae00d8d91d50206fc`.
+En el commit indicado el resultado es `682f6cf5e03e85557bb33b367fe312566cfc95e9b71d51d7bf047db4deb2171a`.
 
 ## 3. Arquitectura
 
@@ -605,8 +605,8 @@ Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de 
 
 | Etapa | Duración |
 |---|---|
-| Armado de la lista | 14,9 a 16,0 s |
-| Sorteo | 1,9 a 2,3 s |
+| Armado de la lista | 15,3 a 19,3 s |
+| Sorteo | 1,9 a 2,4 s |
 
 ## 15. Limitaciones conocidas
 

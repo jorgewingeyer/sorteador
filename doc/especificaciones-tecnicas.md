@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `d704e04` de la rama `main` |
+| Código fuente | Commit `9a6088f` de la rama `main` |
 | PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
 | Laravel Framework | 13.46.0 |
 | Laravel Fortify | 1.45.0 |
@@ -79,7 +79,7 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Actions/Poceada/LeerLineaPoceada.php` | Estímulo Poceada: lectura de cada línea | `c63e4cbdfd496d34a28cdcb5ebdbfbb83ee07eace9f47089c79470b8868863ed` |
 | `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `b06631063e49fa97330ad07ec52bf6554f11a06d904e5cc885cbcc714ba7d82d` |
 | `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `96bff426ce4e93b57214fdf6e81cc64b66bf3a26707f2141dfb7f72e10a05d60` |
-| `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `beca8c323d38e0089e512ff0ea0af7917b276f425217bbdeca9a478c29cc5983` |
+| `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `9394839ab97cd0e1dd6f582e6a45bb1dc1fd90544d9e04bb878bbc8b3c0f985b` |
 | `app/Actions/Poceada/DescartarImportacionPoceada.php` | Estímulo Poceada: descarte | `6f0d81efa8ec96f94372d148c59be6246fbd15b8812d3bb806d9bbb79fdeab83` |
 | `app/Actions/Poceada/ArmarListaPoceada.php` | Estímulo Poceada: lista de la instancia | `ec61a5a0e3f1367741993998de6a888fd13a10027fc0f827acc0e9655cc43089` |
 | `app/Jobs/PrepararListasDeSorteo.php` | Trabajo de la cola que arma las listas | `562ade2358b90c8d791d2549443605a2367a6ea7bd497f34d9cba517f5ab90b6` |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `7c21a703d7cc4f4107ada1c6b503797b2e1dfc7951335c9d7bc3ae1a46f7b121`.
+En el commit indicado el resultado es `e7abd4528bb0b06f8e4eb5e29f4148234abc6fd021a3fa3ae00d8d91d50206fc`.
 
 ## 3. Arquitectura
 
@@ -605,8 +605,8 @@ Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de 
 
 | Etapa | Duración |
 |---|---|
-| Armado de la lista | 15,9 a 16,5 s |
-| Sorteo | 2,0 a 2,3 s |
+| Armado de la lista | 14,9 a 16,0 s |
+| Sorteo | 1,9 a 2,3 s |
 
 ## 15. Limitaciones conocidas
 

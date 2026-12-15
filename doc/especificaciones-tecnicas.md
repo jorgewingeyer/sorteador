@@ -208,7 +208,7 @@ Los tickets de una carga participan solo después de que un usuario la confirma.
 
 Una diaria ya se sorteó si finalizó o si tiene algún ganador. Si la carga trae tickets de una diaria ya sorteada, quien confirma elige qué hacer con ellos: sumarlos solo a la final o descartarlos. Al descartarlos esos tickets pasan de `tickets_poceada` a `tickets_poceada_descartados`, se confirma el resto de la carga y las fechas descartadas quedan en `import_logs.fechas_descartadas`. Un ticket descartado no cuenta como cargado: si llega en un archivo posterior, se incorpora con la fecha de venta que traiga.
 
-El desglose de una carga confirmada muestra cuántos tickets se descartaron y detalla los primeros 100, por línea del archivo. La página Participantes de un sorteo Estímulo Poceada lista sus tickets, paginados y ordenados por número: los incorporados, los de cargas por confirmar y los descartados al confirmar, con filtros por carga, fecha de venta y número de ticket. Es solo de consulta: `ListarTicketsPoceada` no modifica datos.
+El desglose de una carga confirmada muestra cuántos tickets se descartaron y detalla los primeros 100, por línea del archivo. La página Participantes de un sorteo Estímulo Poceada lista sus tickets, paginados y ordenados por número: los incorporados, los de cargas por confirmar y los descartados al confirmar, con filtros por carga, fecha de venta y número de ticket. Para cada ticket no descartado indica dónde juega, con las reglas de la tabla anterior; si la diaria de su fecha ya se sorteó, la jugó si su carga se confirmó a más tardar al armarse la lista de esa diaria, la misma regla con que la auditoría registra las cargas de una lista (sección 9.1), y si no, juega solo la final. Es solo de consulta: `ListarTicketsPoceada` no modifica datos.
 
 El panel envía con la confirmación las fechas de venta que mostró con la diaria ya sorteada. `ConfirmarImportacionPoceada` las vuelve a calcular con las instancias y el sorteo bloqueados; si no coinciden, porque mientras tanto se sorteó o se reseteó una diaria, rechaza la confirmación y el panel muestra el desglose actualizado.
 
@@ -585,7 +585,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 15 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
 
-La suite automática tiene 884 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 885 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|

@@ -133,9 +133,42 @@ it('lists the tickets discarded on confirmation apart from the incorporated ones
     expect(array_column($descartados['data'], 'ticket'))->toBe([ticketListado(3), ticketListado(7)])
         ->and(array_column($descartados['data'], 'linea'))->toBe([2, 1])
         ->and($descartados['data'][0]['archivo'])->toBe('AQP_22.txt')
+        ->and($descartados['data'][0]['donde_juega'])->toBeNull()
         ->and($descartados['fechas'])->toBe(['2026-12-21'])
         ->and(ticketsListados($sorteo))->toBe([ticketListado(5)])
         ->and(ListarTicketsPoceada::execute($sorteo, [])['fechas'])->toBe(['2026-12-22']);
+});
+
+it('says where each ticket plays, with the rule the audit uses for late files', function () {
+    $sorteo = sorteoPoceada();
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    diariaPoceada($sorteo, '2026-12-23');
+    $final = finalPoceada($sorteo);
+    InstanciaSorteo::query()->whereKey($final->id)->update(['fecha_venta' => '2026-12-25']);
+    InstanciaSorteo::query()->whereKey($diaria21->id)->update(['estado' => InstanciaStatus::Finalizada, 'lista_armada_en' => '2026-12-21 18:00:00']);
+
+    $antes = cargaListada($sorteo, 'AQP_21.txt', ['2026-12-21' => [1], '2026-12-22' => [2], '2026-12-20' => [3], '2026-12-23' => [4], '2026-12-25' => [5]]);
+    $tarde = cargaListada($sorteo, 'AQP_22.txt', ['2026-12-21' => [6]]);
+    ImportLog::query()->whereKey($antes->id)->update(['confirmada_en' => '2026-12-21 17:00:00']);
+    ImportLog::query()->whereKey($tarde->id)->update(['confirmada_en' => '2026-12-22 09:00:00']);
+    cargaListada($sorteo, 'AQP_23.txt', ['2026-12-21' => [7], '2026-12-23' => [8]], ImportStatus::PorConfirmar);
+
+    $dondeJuega = fn (array $filtros): array => collect(ListarTicketsPoceada::execute($sorteo, $filtros)['data'])
+        ->mapWithKeys(fn (array $fila): array => [(int) $fila['ticket'] => $fila['donde_juega']])
+        ->all();
+
+    expect($dondeJuega([]))->toBe([
+        1 => ['tipo' => 'diaria_y_final', 'diaria' => 'Sorteo diario 2026-12-21'],
+        2 => ['tipo' => 'sin_diaria', 'diaria' => null],
+        3 => ['tipo' => 'fuera_de_promocion', 'diaria' => null],
+        4 => ['tipo' => 'diaria_y_final', 'diaria' => 'Sorteo diario 2026-12-23'],
+        5 => ['tipo' => 'solo_final_dia_adicional', 'diaria' => null],
+        6 => ['tipo' => 'solo_final_por_llegar_tarde', 'diaria' => 'Sorteo diario 2026-12-21'],
+    ])
+        ->and($dondeJuega(['estado' => 'por_confirmar']))->toBe([
+            7 => ['tipo' => 'a_elegir_al_confirmar', 'diaria' => 'Sorteo diario 2026-12-21'],
+            8 => ['tipo' => 'diaria_y_final', 'diaria' => 'Sorteo diario 2026-12-23'],
+        ]);
 });
 
 it('shows the tickets of a Poceada sorteo on the participants page', function () {

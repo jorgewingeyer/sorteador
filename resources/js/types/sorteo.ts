@@ -127,6 +127,15 @@ export type EstadoDeTicketsPoceada =
     | 'por_confirmar'
     | 'descartados';
 
+/** Dónde juega un ticket del listado, como lo calcula ListarTicketsPoceada. */
+export type DondeJuegaTicket =
+    | 'diaria_y_final'
+    | 'solo_final_por_llegar_tarde'
+    | 'solo_final_dia_adicional'
+    | 'a_elegir_al_confirmar'
+    | 'sin_diaria'
+    | 'fuera_de_promocion';
+
 /** Un ticket del listado de la Poceada. */
 export interface TicketPoceadaListado {
     id: number;
@@ -144,6 +153,8 @@ export interface TicketPoceadaListado {
     linea: number;
     /** Nombres de las instancias en que ganó. */
     ganador_en: string[];
+    /** Null en los descartados al confirmar, que no juegan en ningún sorteo. */
+    donde_juega: { tipo: DondeJuegaTicket; diaria: string | null } | null;
 }
 
 /** Listado paginado de tickets de la Poceada, con los filtros aplicados y sus opciones. */

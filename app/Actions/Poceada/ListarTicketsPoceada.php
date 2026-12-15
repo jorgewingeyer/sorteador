@@ -4,11 +4,15 @@ namespace App\Actions\Poceada;
 
 use App\Actions\Action;
 use App\Enums\ImportStatus;
+use App\Enums\TipoInstancia;
 use App\Models\Ganador;
 use App\Models\ImportLog;
+use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
 use App\Models\TicketPoceadaDescartado;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -18,6 +22,12 @@ use Illuminate\Support\Collection;
  * estado elegido muestra los incorporados (de archivos confirmados), los de archivos por confirmar o los
  * descartados al confirmar por ser de diarias ya sorteadas. Se filtra por archivo, fecha de venta y número de
  * ticket, y se ordena por número de ticket. Solo lee: no cambia tickets ni listas.
+ *
+ * Para cada ticket que no se descartó indica dónde juega, con las reglas de la confirmación: en la diaria de su
+ * fecha de venta y en la final; solo en la final si es del día adicional de la final o si su archivo se confirmó
+ * después de armarse la lista de su diaria ya sorteada (la misma regla con que la auditoría registra los archivos
+ * de una lista); en ningún sorteo si su fecha no tiene diaria. Los de un archivo por confirmar cuya diaria ya se
+ * sorteó quedan a elegir al confirmar.
  */
 abstract class ListarTicketsPoceada extends Action
 {
@@ -30,6 +40,18 @@ abstract class ListarTicketsPoceada extends Action
     public const DESCARTADOS = 'descartados';
 
     private const ESTADOS = [self::INCORPORADOS, self::POR_CONFIRMAR, self::DESCARTADOS];
+
+    public const DIARIA_Y_FINAL = 'diaria_y_final';
+
+    public const SOLO_FINAL_POR_LLEGAR_TARDE = 'solo_final_por_llegar_tarde';
+
+    public const SOLO_FINAL_DIA_ADICIONAL = 'solo_final_dia_adicional';
+
+    public const A_ELEGIR_AL_CONFIRMAR = 'a_elegir_al_confirmar';
+
+    public const SIN_DIARIA = 'sin_diaria';
+
+    public const FUERA_DE_PROMOCION = 'fuera_de_promocion';
 
     private const COLUMNAS = ['id', 'import_log_id', 'id_ticket', 'fecha_venta', 'vendido_en', 'zona', 'agencia', 'subagencia', 'terminal', 'importe_centavos', 'cantidad_apuestas', 'estado', 'linea'];
 
@@ -64,7 +86,10 @@ abstract class ListarTicketsPoceada extends Action
             ->paginate(self::POR_PAGINA, self::COLUMNAS, 'page', max(1, (int) ($filtros['page'] ?? 1)));
 
         $nombres = $cargas->pluck('file_name', 'id');
-        $ganadores = $estado === self::DESCARTADOS ? collect() : self::ganadores(collect($pagina->items())->pluck('id')->all());
+        $confirmadas = $cargas->pluck('confirmada_en', 'id');
+        $descartados = $estado === self::DESCARTADOS;
+        $ganadores = $descartados ? collect() : self::ganadores(collect($pagina->items())->pluck('id')->all());
+        $promocion = $descartados ? null : self::promocion($sorteo);
 
         return [
             'data' => collect($pagina->items())->map(fn (TicketPoceada|TicketPoceadaDescartado $item): array => [
@@ -80,6 +105,12 @@ abstract class ListarTicketsPoceada extends Action
                 'archivo' => (string) $nombres->get($item->import_log_id, ''),
                 'linea' => $item->linea,
                 'ganador_en' => $ganadores->get($item->id, []),
+                'donde_juega' => $promocion === null ? null : self::dondeJuega(
+                    $item->fecha_venta->format('Y-m-d'),
+                    $estado === self::POR_CONFIRMAR,
+                    $confirmadas->get($item->import_log_id),
+                    $promocion,
+                ),
             ])->all(),
             'meta' => [
                 'current_page' => $pagina->currentPage(),
@@ -106,7 +137,55 @@ abstract class ListarTicketsPoceada extends Action
             ->where('status', $estado === self::POR_CONFIRMAR ? ImportStatus::PorConfirmar : ImportStatus::Completada)
             ->when($estado === self::DESCARTADOS, fn ($query) => $query->whereNotNull('fechas_descartadas'))
             ->orderBy('id')
-            ->get(['id', 'file_name', 'resumen', 'fechas_descartadas']);
+            ->get(['id', 'file_name', 'resumen', 'fechas_descartadas', 'confirmada_en']);
+    }
+
+    /**
+     * Las diarias del sorteo por fecha de venta (si hubiera dos para una fecha, la primera), el día adicional
+     * de la final y la primera y la última fecha con diaria.
+     *
+     * @return array{diarias: Collection<string, InstanciaSorteo>, dia_de_la_final: string|null, primer_dia: string|null, ultimo_dia: string|null}
+     */
+    private static function promocion(Sorteo $sorteo): array
+    {
+        $diarias = $sorteo->instancias()
+            ->where('tipo', TipoInstancia::Diaria)
+            ->withCount('ganadores')
+            ->orderBy('id')
+            ->get(['id', 'sorteo_id', 'nombre', 'estado', 'fecha_venta', 'lista_armada_en'])
+            ->unique(fn (InstanciaSorteo $diaria): string => $diaria->fecha_venta->format('Y-m-d'))
+            ->keyBy(fn (InstanciaSorteo $diaria): string => $diaria->fecha_venta->format('Y-m-d'));
+        $diaDeLaFinal = $sorteo->instancias()->where('tipo', TipoInstancia::Final)->value('fecha_venta');
+
+        return [
+            'diarias' => $diarias,
+            'dia_de_la_final' => $diaDeLaFinal === null ? null : Carbon::parse($diaDeLaFinal)->toDateString(),
+            'primer_dia' => $diarias->keys()->min(),
+            'ultimo_dia' => $diarias->keys()->max(),
+        ];
+    }
+
+    /**
+     * Dónde juega un ticket según su fecha de venta y si su archivo está por confirmar o cuándo se confirmó.
+     *
+     * @param  array{diarias: Collection<string, InstanciaSorteo>, dia_de_la_final: string|null, primer_dia: string|null, ultimo_dia: string|null}  $promocion
+     * @return array{tipo: string, diaria: string|null}
+     */
+    private static function dondeJuega(string $fecha, bool $porConfirmar, ?CarbonInterface $confirmadaEn, array $promocion): array
+    {
+        $diaria = $promocion['diarias']->get($fecha);
+
+        $tipo = match (true) {
+            $diaria === null && $fecha === $promocion['dia_de_la_final'] => self::SOLO_FINAL_DIA_ADICIONAL,
+            $diaria === null && ($promocion['primer_dia'] === null || $fecha < $promocion['primer_dia'] || $fecha > $promocion['ultimo_dia']) => self::FUERA_DE_PROMOCION,
+            $diaria === null => self::SIN_DIARIA,
+            ! ConfirmarImportacionPoceada::diariaYaSorteada($diaria) => self::DIARIA_Y_FINAL,
+            $porConfirmar => self::A_ELEGIR_AL_CONFIRMAR,
+            $confirmadaEn !== null && $diaria->lista_armada_en !== null && $confirmadaEn->lte($diaria->lista_armada_en) => self::DIARIA_Y_FINAL,
+            default => self::SOLO_FINAL_POR_LLEGAR_TARDE,
+        };
+
+        return ['tipo' => $tipo, 'diaria' => $diaria?->nombre];
     }
 
     /**

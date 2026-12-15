@@ -175,7 +175,7 @@ Una vez sorteada la final no se pueden sumar más tickets.
 
 ### Consultar los tickets
 
-**Ver los tickets**, en la sección **Archivos de la Poceada**, y **Ver sus tickets**, en cada archivo, llevan al listado de tickets del sorteo en **Participantes**. Se ordenan por número y muestran fecha y hora de venta, punto de venta, importe, cantidad de apuestas, archivo y línea, y en qué instancia ganó cada uno.
+**Ver los tickets**, en la sección **Archivos de la Poceada**, y **Ver sus tickets**, en cada archivo, llevan al listado de tickets del sorteo en **Participantes**. Se ordenan por número y muestran fecha y hora de venta, dónde juega cada uno, punto de venta, importe y cantidad de apuestas, archivo y línea, y en qué instancia ganó.
 
 El primer filtro elige qué tickets ver:
 
@@ -186,6 +186,18 @@ El primer filtro elige qué tickets ver:
 | Descartados al confirmar | Los tickets de diarias ya sorteadas que se descartaron al confirmar su archivo. No participan en ningún sorteo |
 
 También se puede filtrar por archivo y por fecha de venta, y buscar un número de ticket. No hace falta escribir los ceros iniciales.
+
+La columna **Dónde juega** indica:
+
+| Indicación | Significado |
+|---|---|
+| *Nombre de la diaria* y la final | El ticket juega su diaria y la final |
+| Solo la final: llegó después del sorteo de su diaria | Su archivo se confirmó cuando la diaria ya se había sorteado, y se eligió sumarlo a la final |
+| Solo la final: día adicional de la final | Es del día adicional de la final |
+| En ningún sorteo | Su fecha de venta no tiene diaria, o está fuera de las fechas de la promoción |
+| Se elige al confirmar | Archivo por confirmar con tickets de una diaria ya sorteada (ver más arriba) |
+
+En los tickets de un archivo por confirmar, la columna se llama **Dónde jugará**: indica dónde jugarán al confirmarlo.
 
 ### Descartar un archivo
 

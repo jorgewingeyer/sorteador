@@ -24,18 +24,23 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import { participantes } from '@/routes';
 import type {
     EstadoDeTicketsPoceada,
     ListadoTicketsPoceada,
+    TicketPoceadaListado,
 } from '@/types/sorteo';
 import { router } from '@inertiajs/react';
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { fechaDeVentaTexto } from '../../sorteo/utils/archivos-poceada';
+import { TONO_CLASES } from '../../sorteo/utils/pasos';
 import { fechaDeVenta } from '../../sorteo/utils/ticket-poceada';
 import { agruparCifras } from '../../welcome/disenos/numeros';
 import {
+    apuestasTexto,
+    dondeJuegaTexto,
     ESTADOS_DE_TICKETS,
     explicacionDelEstado,
     importeTexto,
@@ -227,14 +232,18 @@ export default function TicketsPoceadaList({
                                 <TableHead className="px-3">
                                     Fecha de venta
                                 </TableHead>
+                                {!descartados && (
+                                    <TableHead className="px-3">
+                                        {filtros.estado === 'por_confirmar'
+                                            ? 'Dónde jugará'
+                                            : 'Dónde juega'}
+                                    </TableHead>
+                                )}
                                 <TableHead className="px-3">
                                     Punto de venta
                                 </TableHead>
                                 <TableHead className="px-3 text-right">
                                     Importe
-                                </TableHead>
-                                <TableHead className="px-3 text-right">
-                                    Apuestas
                                 </TableHead>
                                 <TableHead className="px-3">Archivo</TableHead>
                                 {!descartados && (
@@ -248,7 +257,7 @@ export default function TicketsPoceadaList({
                             {listado.data.length === 0 ? (
                                 <TableRow>
                                     <TableCell
-                                        colSpan={descartados ? 6 : 7}
+                                        colSpan={descartados ? 5 : 7}
                                         className="h-24 text-center text-muted-foreground"
                                     >
                                         No hay tickets con estos filtros.
@@ -273,6 +282,15 @@ export default function TicketsPoceadaList({
                                         <TableCell className="px-3 tabular-nums">
                                             {fechaDeVenta(item.vendido_en)}
                                         </TableCell>
+                                        {!descartados && (
+                                            <TableCell className="px-3">
+                                                {item.donde_juega && (
+                                                    <DondeJuega
+                                                        donde={item.donde_juega}
+                                                    />
+                                                )}
+                                            </TableCell>
+                                        )}
                                         <TableCell className="px-3">
                                             {item.punto_venta}
                                             <span className="block text-xs text-muted-foreground">
@@ -283,9 +301,11 @@ export default function TicketsPoceadaList({
                                             {importeTexto(
                                                 item.importe_centavos,
                                             )}
-                                        </TableCell>
-                                        <TableCell className="px-3 text-right tabular-nums">
-                                            {item.cantidad_apuestas}
+                                            <span className="block text-xs text-muted-foreground">
+                                                {apuestasTexto(
+                                                    item.cantidad_apuestas,
+                                                )}
+                                            </span>
                                         </TableCell>
                                         <TableCell className="px-3">
                                             <span className="break-all">
@@ -357,5 +377,26 @@ export default function TicketsPoceadaList({
                 )}
             </div>
         </PageSection>
+    );
+}
+
+function DondeJuega({
+    donde,
+}: {
+    donde: NonNullable<TicketPoceadaListado['donde_juega']>;
+}) {
+    const { texto, detalle, tono } = dondeJuegaTexto(donde);
+
+    return (
+        <>
+            <span className={cn('font-medium', TONO_CLASES[tono])}>
+                {texto}
+            </span>
+            {detalle && (
+                <span className="block text-xs text-muted-foreground">
+                    {detalle}
+                </span>
+            )}
+        </>
     );
 }

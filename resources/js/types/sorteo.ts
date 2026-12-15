@@ -109,6 +109,74 @@ export interface FechaDeArchivoPoceada {
     aviso: AvisoFechaPoceada;
     /** Nombre de la diaria de esa fecha, si hay una. */
     instancia: string | null;
+    /** Sus tickets se descartaron al confirmar el archivo: la diaria de ese día ya se había sorteado. */
+    descartados: boolean;
+}
+
+/** Un ticket descartado al confirmar su archivo: la diaria de su fecha de venta ya se había sorteado. */
+export interface TicketDescartadoAlConfirmar {
+    ticket: string;
+    /** `Y-m-d` */
+    fecha: string;
+    linea: number;
+}
+
+/** Qué tickets muestra el listado de la Poceada, como en ListarTicketsPoceada. */
+export type EstadoDeTicketsPoceada =
+    | 'incorporados'
+    | 'por_confirmar'
+    | 'descartados';
+
+/** Dónde juega un ticket del listado, como lo calcula ListarTicketsPoceada. */
+export type DondeJuegaTicket =
+    | 'diaria_y_final'
+    | 'solo_final_por_llegar_tarde'
+    | 'solo_final_dia_adicional'
+    | 'a_elegir_al_confirmar'
+    | 'sin_diaria'
+    | 'fuera_de_promocion';
+
+/** Un ticket del listado de la Poceada. */
+export interface TicketPoceadaListado {
+    id: number;
+    ticket: string;
+    /** `Y-m-d` */
+    fecha_venta: string;
+    /** ISO 8601 */
+    vendido_en: string;
+    punto_venta: string;
+    terminal: string;
+    importe_centavos: number;
+    cantidad_apuestas: number;
+    reimpreso: boolean;
+    archivo: string;
+    linea: number;
+    /** Nombres de las instancias en que ganó. */
+    ganador_en: string[];
+    /** Null en los descartados al confirmar, que no juegan en ningún sorteo. */
+    donde_juega: { tipo: DondeJuegaTicket; diaria: string | null } | null;
+}
+
+/** Listado paginado de tickets de la Poceada, con los filtros aplicados y sus opciones. */
+export interface ListadoTicketsPoceada {
+    data: TicketPoceadaListado[];
+    meta: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
+    filtros: {
+        estado: EstadoDeTicketsPoceada;
+        archivo: number | null;
+        fecha: string | null;
+        ticket: string | null;
+    };
+    archivos: { id: number; nombre: string }[];
+    /** Fechas de venta con tickets en esas cargas, `Y-m-d`. */
+    fechas: string[];
 }
 
 /** Una carga de Poceada con su desglose, tal como la arma ResumenImportacionPoceada. */
@@ -128,6 +196,8 @@ export interface ArchivoPoceada {
      */
     errores: { line: number; error: string; type?: string }[];
     fechas: FechaDeArchivoPoceada[];
+    /** Los primeros tickets descartados al confirmar, por línea del archivo (hasta 100). */
+    descartados_al_confirmar: TicketDescartadoAlConfirmar[];
     puede_confirmar: boolean;
     motivo_no_confirmar: string | null;
     puede_descartar: boolean;

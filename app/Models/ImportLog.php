@@ -29,6 +29,7 @@ class ImportLog extends Model
         'descartada_en',
         'confirmada_por',
         'descartada_por',
+        'fechas_descartadas',
     ];
 
     protected $hidden = [
@@ -42,6 +43,7 @@ class ImportLog extends Model
         'resumen' => 'array',
         'confirmada_en' => 'datetime',
         'descartada_en' => 'datetime',
+        'fechas_descartadas' => 'array',
     ];
 
     public function sorteo(): BelongsTo
@@ -60,6 +62,16 @@ class ImportLog extends Model
     public function tickets(): HasMany
     {
         return $this->hasMany(TicketPoceada::class);
+    }
+
+    /**
+     * Tickets descartados al confirmar la carga, por ser de diarias ya sorteadas.
+     *
+     * @return HasMany<TicketPoceadaDescartado, $this>
+     */
+    public function ticketsDescartados(): HasMany
+    {
+        return $this->hasMany(TicketPoceadaDescartado::class);
     }
 
     /**

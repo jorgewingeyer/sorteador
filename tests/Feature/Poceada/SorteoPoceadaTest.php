@@ -243,7 +243,7 @@ it('audits only the files that built the list, with the time it was built', func
 
     $this->travelTo(Carbon::parse('2026-12-21 22:30:00'));
     $segunda = cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(4)]], ImportStatus::PorConfirmar);
-    ConfirmarImportacionPoceada::execute($segunda);
+    ConfirmarImportacionPoceada::execute($segunda, ['2026-12-21']);
 
     expect($segunda->refresh()->status)->toBe(ImportStatus::Completada)
         ->and($diaria->refresh()->lista_armada_en->toDateTimeString())->toBe('2026-12-21 22:00:00')
@@ -406,7 +406,7 @@ it('builds the final list after confirming the last import with no daily pending
         ->and($final->refresh()->lista_armada_en)->toBeNull();
 
     sortear($diaria21);
-    ConfirmarImportacionPoceada::execute(cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(2), idTicket(3)]], ImportStatus::PorConfirmar));
+    ConfirmarImportacionPoceada::execute(cargaParaSortear($sorteo, ['2026-12-21' => [idTicket(2), idTicket(3)]], ImportStatus::PorConfirmar), ['2026-12-21']);
 
     expect($final->refresh()->lista_armada_en)->not->toBeNull()
         ->and(ticketsEnLista($final))->toBe([idTicket(1), idTicket(2), idTicket(3)])

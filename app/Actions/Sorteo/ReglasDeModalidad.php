@@ -32,8 +32,9 @@ use RuntimeException;
  * La elección del ganador no depende de la modalidad.
  *
  * El origen que devuelve verificarOrigen y reciben los demás métodos tiene una forma por modalidad:
- * en padrón, array{import_log_id: int|null}; en Poceada, array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>},
- * con las cargas que estaban confirmadas cuando se armó la lista de la instancia.
+ * en padrón, array{import_log_id: int|null}; en Poceada, array{importaciones: array<int, array{id: int, archivo: string, sha256: string, fechas_descartadas?: list<string>}>},
+ * con las cargas que estaban confirmadas cuando se armó la lista de la instancia. `fechas_descartadas` figura solo
+ * en las cargas a las que, al confirmarlas, se les descartaron los tickets de diarias ya sorteadas.
  *
  * En Poceada no se bloquea ninguna carga: el sorteo ya tiene bloqueados la instancia y el sorteo, y la
  * confirmación y el descarte bloquean las instancias pendientes y el sorteo antes que la carga (orden común:
@@ -55,7 +56,7 @@ abstract class ReglasDeModalidad extends Action
      * la lista de la instancia: una confirmada después no entró en la lista (por ejemplo, si la instancia ya
      * tenía ganadores y su lista no se volvió a armar).
      *
-     * @return array{import_log_id: int|null}|array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>}
+     * @return array{import_log_id: int|null}|array{importaciones: array<int, array{id: int, archivo: string, sha256: string, fechas_descartadas?: list<string>}>}
      *
      * @throws RuntimeException Si la última importación del padrón no terminó de cargarse.
      * @throws Exception Si en Poceada hay un archivo sin terminar o, en la final, una diaria pendiente.
@@ -213,7 +214,7 @@ abstract class ReglasDeModalidad extends Action
     }
 
     /**
-     * @return array{importaciones: array<int, array{id: int, archivo: string, sha256: string}>}
+     * @return array{importaciones: array<int, array{id: int, archivo: string, sha256: string, fechas_descartadas?: list<string>}>}
      *
      * @throws Exception
      */
@@ -236,8 +237,9 @@ abstract class ReglasDeModalidad extends Action
                 fn ($query) => $query->whereRaw('1 = 0'),
             )
             ->orderBy('id')
-            ->get(['id', 'file_name', 'sha256'])
-            ->map(fn (ImportLog $import): array => ['id' => $import->id, 'archivo' => $import->file_name, 'sha256' => $import->sha256])
+            ->get(['id', 'file_name', 'sha256', 'fechas_descartadas'])
+            ->map(fn (ImportLog $import): array => ['id' => $import->id, 'archivo' => $import->file_name, 'sha256' => $import->sha256]
+                + ($import->fechas_descartadas ? ['fechas_descartadas' => $import->fechas_descartadas] : []))
             ->all();
 
         return ['importaciones' => $importaciones];

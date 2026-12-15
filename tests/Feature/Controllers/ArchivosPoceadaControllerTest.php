@@ -1,8 +1,10 @@
 <?php
 
 use App\Enums\ImportStatus;
+use App\Enums\InstanciaStatus;
 use App\Http\Requests\Poceada\ImportarArchivoRequest;
 use App\Models\ImportLog;
+use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -126,7 +128,7 @@ it('confirms an import', function () {
     $this->actingAs(User::factory()->create());
     $carga = cargaPoceadaPorConfirmar(sorteoPoceada());
 
-    $this->post(route('importaciones.confirmar', $carga))
+    $this->post(route('importaciones.confirmar', $carga), ['diarias_sorteadas' => []])
         ->assertSessionHasNoErrors()
         ->assertSessionHas('status', 'Archivo confirmado.');
 
@@ -138,8 +140,63 @@ it('shows the validation message when confirming twice', function () {
     $this->actingAs(User::factory()->create());
     $carga = cargaPoceadaPorConfirmar(sorteoPoceada());
 
-    $this->post(route('importaciones.confirmar', $carga))->assertSessionHasNoErrors();
-    $this->post(route('importaciones.confirmar', $carga))->assertSessionHasErrors('error');
+    $this->post(route('importaciones.confirmar', $carga), ['diarias_sorteadas' => []])->assertSessionHasNoErrors();
+    $this->post(route('importaciones.confirmar', $carga), ['diarias_sorteadas' => []])->assertSessionHasErrors('error');
+});
+
+/**
+ * Carga por confirmar con un ticket de la diaria del 21/12, ya sorteada, y otro del 22/12.
+ */
+function cargaConDiariaSorteada(): ImportLog
+{
+    $sorteo = sorteoPoceada();
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    diariaPoceada($sorteo, '2026-12-22');
+    InstanciaSorteo::query()->whereKey($diaria21->id)->update(['estado' => InstanciaStatus::Finalizada]);
+    $carga = cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001'], '2026-12-22' => ['000000000000000002']], ImportStatus::PorConfirmar);
+    $carga->update(['resumen' => ['por_fecha' => ['2026-12-21' => 1, '2026-12-22' => 1]]]);
+
+    return $carga;
+}
+
+it('asks what to do with the tickets of a drawn daily before confirming', function (array $datos, string $campo) {
+    Queue::fake();
+    $this->actingAs(User::factory()->create());
+    $carga = cargaConDiariaSorteada();
+
+    $this->post(route('importaciones.confirmar', $carga), $datos)->assertSessionHasErrors($campo);
+
+    expect($carga->fresh()->status)->toBe(ImportStatus::PorConfirmar);
+})->with([
+    'sin decir qué diarias vio sorteadas' => [[], 'diarias_sorteadas'],
+    'sin elegir' => [['diarias_sorteadas' => ['2026-12-21']], 'tickets_de_diarias_sorteadas'],
+    'con una elección desconocida' => [['diarias_sorteadas' => ['2026-12-21'], 'tickets_de_diarias_sorteadas' => 'otra'], 'tickets_de_diarias_sorteadas'],
+]);
+
+it('confirms an import sending the tickets of a drawn daily only to the final', function () {
+    Queue::fake();
+    $this->actingAs(User::factory()->create());
+    $carga = cargaConDiariaSorteada();
+
+    $this->post(route('importaciones.confirmar', $carga), ['diarias_sorteadas' => ['2026-12-21'], 'tickets_de_diarias_sorteadas' => 'final'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Archivo confirmado.');
+
+    expect($carga->fresh()->fechas_descartadas)->toBeNull()
+        ->and($carga->tickets()->count())->toBe(2);
+});
+
+it('confirms an import discarding the tickets of a drawn daily', function () {
+    Queue::fake();
+    $this->actingAs(User::factory()->create());
+    $carga = cargaConDiariaSorteada();
+
+    $this->post(route('importaciones.confirmar', $carga), ['diarias_sorteadas' => ['2026-12-21'], 'tickets_de_diarias_sorteadas' => 'descartar'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Archivo confirmado, sin los tickets de diarias ya sorteadas.');
+
+    expect($carga->fresh()->fechas_descartadas)->toBe(['2026-12-21'])
+        ->and($carga->tickets()->pluck('id_ticket')->all())->toBe(['000000000000000002']);
 });
 
 it('discards an import', function () {

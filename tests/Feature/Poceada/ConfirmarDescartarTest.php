@@ -116,7 +116,7 @@ it('leaves finished or already drawn instances untouched when confirming', funct
     darGanadorPoceada($conGanador, $previa);
 
     $carga = cargaPoceadaConResumen($sorteo, ['2026-12-21' => ['1'], '2026-12-23' => ['2']], ImportStatus::PorConfirmar);
-    ConfirmarImportacionPoceada::execute($carga);
+    ConfirmarImportacionPoceada::execute($carga, ['2026-12-21', '2026-12-23']);
 
     expect($conGanador->refresh()->lista_armada_en)->not->toBeNull()
         ->and($finalizada->refresh()->lista_armada_en)->not->toBeNull();

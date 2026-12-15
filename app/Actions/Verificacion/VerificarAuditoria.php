@@ -217,7 +217,8 @@ abstract class VerificarAuditoria extends Action
     }
 
     /**
-     * Cada carga de la auditoría sigue en import_logs con el mismo SHA-256, y su archivo está y coincide.
+     * Cada carga de la auditoría sigue en import_logs con el mismo SHA-256 y las mismas fechas descartadas al
+     * confirmarla, y su archivo está y coincide.
      *
      * @param  array<int, mixed>  $importaciones
      * @param  array<int, array{archivo: array{resultado: string, detalle: string}|null, tickets: array<string, list<int>>|null, motivo: string|null}>  $archivos
@@ -228,7 +229,7 @@ abstract class VerificarAuditoria extends Action
         $nombre = 'Archivos de las cargas';
         $registradas = ImportLog::query()
             ->whereKey(collect($importaciones)->pluck('id')->filter(fn (mixed $id): bool => is_numeric($id))->all())
-            ->get(['id', 'sha256'])
+            ->get(['id', 'sha256', 'fechas_descartadas'])
             ->keyBy('id');
         $problemas = [];
 
@@ -244,6 +245,10 @@ abstract class VerificarAuditoria extends Action
 
             if (! hash_equals((string) $carga->sha256, (string) ($importacion['sha256'] ?? ''))) {
                 $problemas[] = self::comprobacion($nombre, self::DIFERENTE, "El SHA-256 de la carga {$id} en import_logs no es el que registra la auditoría.");
+            }
+
+            if (($carga->fechas_descartadas ?? []) !== ($importacion['fechas_descartadas'] ?? [])) {
+                $problemas[] = self::comprobacion($nombre, self::DIFERENTE, "Las fechas descartadas al confirmar la carga {$id} en import_logs no son las que registra la auditoría.");
             }
 
             $archivo = $archivos[$id]['archivo'] ?? self::comprobacion($nombre, self::NO_VERIFICABLE, "No se controló el archivo de la carga {$id}.");

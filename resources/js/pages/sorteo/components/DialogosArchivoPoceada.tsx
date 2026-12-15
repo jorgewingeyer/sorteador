@@ -28,6 +28,7 @@ import {
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
     TONO_NO_PARTICIPAN,
+    type DestinoDeTicketsTardios,
 } from '../utils/archivos-poceada';
 import { TONO_CLASES } from '../utils/pasos';
 
@@ -40,6 +41,9 @@ interface DialogoArchivoPoceadaProps {
     enviando: boolean;
     /** Motivo con el que el servidor rechazó la acción. */
     error: string | null;
+    /** Al confirmar, qué hacer con los tickets de diarias ya sorteadas; `null` mientras no se eligió. */
+    destino: DestinoDeTicketsTardios | null;
+    onDestino: (destino: DestinoDeTicketsTardios) => void;
     onCancelar: () => void;
     onAceptar: () => void;
 }
@@ -53,10 +57,18 @@ export default function DialogoArchivoPoceada({
     archivo,
     enviando,
     error,
+    destino,
+    onDestino,
     onCancelar,
     onAceptar,
 }: DialogoArchivoPoceadaProps) {
     const abierto = accion !== null && archivo !== null;
+    // Con tickets de diarias ya sorteadas no se confirma hasta elegir qué hacer con ellos
+    const faltaElegir =
+        accion === 'confirmar' &&
+        archivo !== null &&
+        ticketsSoloEnLaFinal(archivo.fechas) > 0 &&
+        destino === null;
 
     return (
         <Dialog
@@ -69,7 +81,12 @@ export default function DialogoArchivoPoceada({
                 className="max-h-[95vh] overflow-y-auto"
             >
                 {abierto && accion === 'confirmar' && (
-                    <ConfirmarArchivo archivo={archivo} />
+                    <ConfirmarArchivo
+                        archivo={archivo}
+                        destino={destino}
+                        enviando={enviando}
+                        onDestino={onDestino}
+                    />
                 )}
                 {abierto && accion === 'descartar' && (
                     <DescartarArchivo archivo={archivo} />
@@ -102,7 +119,7 @@ export default function DialogoArchivoPoceada({
                     ) : (
                         <Button
                             type="button"
-                            disabled={enviando}
+                            disabled={enviando || faltaElegir}
                             onClick={onAceptar}
                         >
                             {enviando ? 'Confirmando...' : 'Confirmar archivo'}
@@ -114,8 +131,23 @@ export default function DialogoArchivoPoceada({
     );
 }
 
-/** Repite lo esencial del desglose, para confirmar con eso a la vista. */
-function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
+interface ConfirmarArchivoProps {
+    archivo: ArchivoPoceada;
+    destino: DestinoDeTicketsTardios | null;
+    enviando: boolean;
+    onDestino: (destino: DestinoDeTicketsTardios) => void;
+}
+
+/**
+ * Repite lo esencial del desglose, para confirmar con eso a la vista. Si hay tickets de diarias ya
+ * sorteadas, pide elegir si se suman solo a la final o se descartan.
+ */
+function ConfirmarArchivo({
+    archivo,
+    destino,
+    enviando,
+    onDestino,
+}: ConfirmarArchivoProps) {
     const soloEnLaFinal = ticketsSoloEnLaFinal(archivo.fechas);
     const noParticipan = ticketsQueNoParticipan(archivo.fechas);
     const fuera = ticketsFueraDePromocion(archivo.fechas);
@@ -134,7 +166,10 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
             {archivo.fechas.length > 0 && (
                 <ul className="divide-y rounded-md border text-sm">
                     {archivo.fechas.map((fecha) => {
-                        const afuera = noParticipa(fecha);
+                        const afuera =
+                            noParticipa(fecha) ||
+                            (juegaSoloEnLaFinal(fecha) &&
+                                destino === 'descartar');
                         const alerta = afuera || juegaSoloEnLaFinal(fecha);
 
                         return (
@@ -164,7 +199,7 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
                                                 : TONO_CLASES.falta),
                                     )}
                                 >
-                                    {dondeJuega(fecha)}
+                                    {dondeJuega(fecha, destino)}
                                 </span>
                             </li>
                         );
@@ -193,23 +228,49 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
             )}
 
             {soloEnLaFinal > 0 && (
-                <div className={cn(CAJA_AVISO, 'flex gap-3')} role="note">
-                    <AlertTriangle
-                        className={cn(
-                            'mt-0.5 size-4 shrink-0',
-                            TONO_CLASES.falta,
-                        )}
-                    />
-                    <span>
-                        {contar(
-                            soloEnLaFinal,
-                            'ticket juega',
-                            'tickets juegan',
-                        )}{' '}
-                        solo en la final: la diaria de su fecha de venta ya se
-                        sorteó.
-                    </span>
-                </div>
+                <fieldset className={cn(CAJA_AVISO, 'space-y-3')}>
+                    <legend className="sr-only">
+                        Tickets de diarias ya sorteadas
+                    </legend>
+                    <div className="flex gap-3">
+                        <AlertTriangle
+                            className={cn(
+                                'mt-0.5 size-4 shrink-0',
+                                TONO_CLASES.falta,
+                            )}
+                        />
+                        <span>
+                            <strong className={TONO_CLASES.falta}>
+                                {contar(
+                                    soloEnLaFinal,
+                                    'ticket es',
+                                    'tickets son',
+                                )}{' '}
+                                de diarias ya sorteadas:
+                            </strong>{' '}
+                            no pueden jugar su diaria. Elige qué hacer con{' '}
+                            {soloEnLaFinal === 1 ? 'él' : 'ellos'}.
+                        </span>
+                    </div>
+                    <div className="space-y-2 pl-7">
+                        <OpcionDeTicketsTardios
+                            valor="final"
+                            elegido={destino}
+                            enviando={enviando}
+                            onElegir={onDestino}
+                            titulo="Sumarlos a la final"
+                            detalle="Juegan solo en la final."
+                        />
+                        <OpcionDeTicketsTardios
+                            valor="descartar"
+                            elegido={destino}
+                            enviando={enviando}
+                            onElegir={onDestino}
+                            titulo="Descartarlos"
+                            detalle="No participan en ningún sorteo. El resto del archivo se confirma igual."
+                        />
+                    </div>
+                </fieldset>
             )}
 
             {fuera > 0 && (
@@ -219,9 +280,48 @@ function ConfirmarArchivo({ archivo }: { archivo: ArchivoPoceada }) {
             )}
 
             <p className="text-sm text-muted-foreground">
-                {queHaceConfirmar(noParticipan + fuera)}
+                {queHaceConfirmar(
+                    noParticipan + fuera,
+                    soloEnLaFinal > 0 ? destino : null,
+                )}
             </p>
         </>
+    );
+}
+
+interface OpcionDeTicketsTardiosProps {
+    valor: DestinoDeTicketsTardios;
+    elegido: DestinoDeTicketsTardios | null;
+    enviando: boolean;
+    onElegir: (destino: DestinoDeTicketsTardios) => void;
+    titulo: string;
+    detalle: string;
+}
+
+function OpcionDeTicketsTardios({
+    valor,
+    elegido,
+    enviando,
+    onElegir,
+    titulo,
+    detalle,
+}: OpcionDeTicketsTardiosProps) {
+    return (
+        <label className="flex cursor-pointer items-start gap-2">
+            <input
+                type="radio"
+                name="tickets-de-diarias-sorteadas"
+                value={valor}
+                checked={elegido === valor}
+                disabled={enviando}
+                onChange={() => onElegir(valor)}
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+            />
+            <span>
+                <span className="font-medium">{titulo}</span>
+                <span className="block text-muted-foreground">{detalle}</span>
+            </span>
+        </label>
     );
 }
 

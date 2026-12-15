@@ -29,6 +29,7 @@ class ImportLog extends Model
         'descartada_en',
         'confirmada_por',
         'descartada_por',
+        'fechas_descartadas',
     ];
 
     protected $hidden = [
@@ -42,6 +43,7 @@ class ImportLog extends Model
         'resumen' => 'array',
         'confirmada_en' => 'datetime',
         'descartada_en' => 'datetime',
+        'fechas_descartadas' => 'array',
     ];
 
     public function sorteo(): BelongsTo

@@ -133,7 +133,7 @@ Solo en sorteos de modalidad **Estímulo Poceada**. Los archivos se cargan en la
 1. Elegir el archivo de texto y presionar **Subir archivo**. El sistema lo comprime antes de enviarlo (el botón muestra **Comprimiendo...** y después **Subiendo...**). No cerrar la página ni usar otra acción hasta que termine la subida.
 2. Esperar mientras se procesa. La página se actualiza sola.
 3. Revisar el desglose: cantidad de tickets, anulados, reimpresos, líneas con error y repetidos, y, para cada fecha de venta, dónde juegan sus tickets.
-4. Presionar **Confirmar**, revisar el resumen y presionar **Confirmar archivo**. Si algo no corresponde, presionar **Descartar** y subir el archivo correcto.
+4. Presionar **Confirmar**, revisar el resumen y presionar **Confirmar archivo**. Si el archivo trae tickets de una diaria ya sorteada, antes hay que elegir qué hacer con ellos (ver más abajo). Si algo no corresponde, presionar **Descartar** y subir el archivo correcto.
 
 Los tickets participan solo después de confirmar el archivo. Al confirmarlo, el sistema prepara solo las listas de las instancias afectadas.
 
@@ -146,10 +146,22 @@ Un archivo puede traer ventas de varias fechas. Para cada fecha, el desglose ind
 | Aviso | Qué significa |
 |---|---|
 | Juega en *nombre de la diaria* | La diaria todavía no se sorteó: los tickets juegan en ella y en la final |
-| La diaria de este día ya se sorteó | Los tickets juegan solo en la final |
+| La diaria de este día ya se sorteó | Los tickets llegaron después del sorteo de su diaria. Al confirmar se elige si juegan solo en la final o se descartan |
+| Descartados al confirmar | Archivo ya confirmado: los tickets de ese día se descartaron porque su diaria ya se había sorteado. No participan en ningún sorteo |
 | Día adicional de la final | Los tickets juegan solo en la final |
 | No hay diaria para este día | Es un día de la promoción sin diaria: los tickets no participan en ningún sorteo. Si falta crear esa diaria, crearla antes de confirmar |
 | Fuera de las fechas de la promoción | Son ventas anteriores a la primera diaria o posteriores a la última: no participan, como corresponde |
+
+### Tickets de una diaria ya sorteada
+
+Si el archivo trae tickets vendidos un día cuya diaria ya se sorteó, por ejemplo tickets del lunes que llegan en el archivo del martes, esos tickets ya no pueden jugar su diaria. Al confirmar, el sistema muestra cuántos son y pide elegir una opción:
+
+- **Sumarlos a la final**: juegan solo en la final.
+- **Descartarlos**: no participan en ningún sorteo. El resto del archivo se confirma igual.
+
+**Confirmar archivo** se habilita después de elegir. Si un archivo posterior vuelve a traer un ticket descartado, ese ticket se incorpora como cualquier otro.
+
+Si mientras el diálogo estaba abierto se sorteó una diaria, el sistema rechaza la confirmación y muestra el desglose actualizado para revisarlo y volver a elegir.
 
 ### La final
 
@@ -325,6 +337,8 @@ La cuenta del administrador no se puede desactivar ni restablecer desde esta sec
 | La última importación todavía se está procesando. | Esperar a que termine |
 | La última importación quedó incompleta. | Volver a importar el archivo completo |
 | Hay un archivo de la Poceada en proceso o sin confirmar. | Esperar a que termine de procesarse y confirmarlo o descartarlo |
+| Cambió qué diarias de las fechas del archivo ya se sortearon... | Revisar el desglose actualizado, volver a elegir qué hacer con los tickets de diarias ya sorteadas y confirmar |
+| Elige qué hacer con los tickets de diarias ya sorteadas... | Elegir **Sumarlos a la final** o **Descartarlos** antes de confirmar |
 | La lista de la instancia está desactualizada: prepárala de nuevo. | Esperar a que la lista se prepare sola; si muestra un error, presionar **Preparar lista** |
 | La final ya tiene ganadores: no se pueden sumar tickets. | No corresponde cargar más archivos en ese sorteo |
 | No hay más premios configurados para sortear. | Agregar premios a la instancia |

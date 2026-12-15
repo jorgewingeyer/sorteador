@@ -56,9 +56,20 @@ export function fechaDeVentaTexto(fecha: string): string {
     return `${dia}/${mes}/${anio}`;
 }
 
-/** Si la diaria de su fecha ya se sorteó, los tickets juegan solo en la final. */
+/**
+ * Qué hacer al confirmar con los tickets de una fecha cuya diaria ya se sorteó: sumarlos solo a la final o
+ * descartarlos. Son los valores que espera el servidor en `tickets_de_diarias_sorteadas`.
+ */
+export type DestinoDeTicketsTardios = 'final' | 'descartar';
+
+/** Si la diaria de su fecha ya se sorteó, los tickets juegan solo en la final (salvo que se hayan descartado). */
 export function juegaSoloEnLaFinal(fecha: FechaDeArchivoPoceada): boolean {
-    return fecha.aviso === 'diaria_sorteada';
+    return fecha.aviso === 'diaria_sorteada' && !fecha.descartados;
+}
+
+/** Las fechas de venta (`Y-m-d`) cuya diaria ya se sorteó, tal como se muestran al confirmar. */
+export function diariasSorteadas(fechas: FechaDeArchivoPoceada[]): string[] {
+    return fechas.filter(juegaSoloEnLaFinal).map((fecha) => fecha.fecha);
 }
 
 /**
@@ -85,6 +96,10 @@ export function avisoDeFecha(
     fecha: FechaDeArchivoPoceada,
     porConfirmar: boolean,
 ): string {
+    if (fecha.descartados) {
+        return 'Descartados al confirmar: la diaria de este día ya se había sorteado';
+    }
+
     switch (fecha.aviso) {
         case 'diaria_pendiente':
             return `Juega en ${fecha.instancia ?? 'su diaria'}`;
@@ -94,7 +109,7 @@ export function avisoDeFecha(
                 : 'No hay diaria para este día: no participan en ningún sorteo';
         case 'diaria_sorteada':
             return porConfirmar
-                ? 'La diaria de este día ya se sorteó: si confirmas, estos tickets juegan solo en la final'
+                ? 'La diaria de este día ya se sorteó: al confirmar eliges si estos tickets juegan solo en la final o se descartan'
                 : `${fecha.instancia ?? 'La diaria de este día'} ya se sorteó`;
         case 'final':
             return 'Día adicional de la final: juegan solo en la final';
@@ -109,6 +124,30 @@ const sumarTickets = (fechas: FechaDeArchivoPoceada[]) =>
 /** Cuántos tickets del archivo juegan solo en la final: los de una diaria ya sorteada. */
 export function ticketsSoloEnLaFinal(fechas: FechaDeArchivoPoceada[]): number {
     return sumarTickets(fechas.filter(juegaSoloEnLaFinal));
+}
+
+/** Cuántos tickets del archivo se descartaron al confirmarlo: los de diarias ya sorteadas. */
+export function ticketsDescartadosAlConfirmar(
+    fechas: FechaDeArchivoPoceada[],
+): number {
+    return sumarTickets(fechas.filter((fecha) => fecha.descartados));
+}
+
+/** "40 tickets se descartaron al confirmar: la diaria de su fecha de venta ya se había sorteado." */
+export function avisoDeTicketsDescartadosAlConfirmar(cantidad: number): string {
+    return cantidad === 1
+        ? '1 ticket se descartó al confirmar: la diaria de su fecha de venta ya se había sorteado.'
+        : `${numero(cantidad)} tickets se descartaron al confirmar: la diaria de su fecha de venta ya se había sorteado.`;
+}
+
+/** Tickets que quedaron de un archivo confirmado: los aceptados menos los descartados al confirmar. */
+export function ticketsConfirmadosDelArchivo(
+    archivo: Pick<ArchivoPoceada, 'resumen' | 'fechas'>,
+): number {
+    return (
+        (archivo.resumen.tickets ?? 0) -
+        ticketsDescartadosAlConfirmar(archivo.fechas)
+    );
 }
 
 /** Cuántos tickets del archivo no participan en ningún sorteo: los vendidos en días sin diaria. */
@@ -150,17 +189,37 @@ export function remedioDeDiasSinDiaria(
 
 /**
  * Lo que pasa al confirmar, para el cierre del diálogo: con tickets que no participan (días sin diaria o
- * fuera de la promoción), solo participan los demás.
+ * fuera de la promoción), solo participan los demás; si se eligió descartar los de diarias ya sorteadas,
+ * se aclara que esos se borran.
  */
-export function queHaceConfirmar(noParticipan: number): string {
+export function queHaceConfirmar(
+    noParticipan: number,
+    destino: DestinoDeTicketsTardios | null = null,
+): string {
+    const listas =
+        'pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.';
+
+    if (destino === 'descartar') {
+        const demas =
+            noParticipan > 0 ? 'Los de los demás días con diaria' : 'Los demás';
+
+        return `Al confirmar, los tickets de diarias ya sorteadas se descartan: no participan en ningún sorteo. ${demas} ${listas}`;
+    }
+
     const quienes =
         noParticipan > 0 ? 'los tickets de los días con diaria' : 'los tickets';
 
-    return `Al confirmar, ${quienes} pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.`;
+    return `Al confirmar, ${quienes} ${listas}`;
 }
 
-/** Dónde juegan los tickets de una fecha si se confirma el archivo, para el diálogo de confirmación. */
-export function dondeJuega(fecha: FechaDeArchivoPoceada): string {
+/**
+ * Dónde juegan los tickets de una fecha si se confirma el archivo, para el diálogo de confirmación. Para
+ * los de una diaria ya sorteada depende de lo elegido: solo la final, o ninguno si se descartan.
+ */
+export function dondeJuega(
+    fecha: FechaDeArchivoPoceada,
+    destino: DestinoDeTicketsTardios | null = null,
+): string {
     if (noParticipa(fecha)) {
         return 'En ningún sorteo';
     }
@@ -173,9 +232,17 @@ export function dondeJuega(fecha: FechaDeArchivoPoceada): string {
         return 'Solo en la final: es su día adicional';
     }
 
-    return juegaSoloEnLaFinal(fecha)
+    if (!juegaSoloEnLaFinal(fecha)) {
+        return `En ${fecha.instancia ?? 'su diaria'} y en la final`;
+    }
+
+    if (destino === 'descartar') {
+        return 'En ningún sorteo: se descartan';
+    }
+
+    return destino === 'final'
         ? 'Solo en la final'
-        : `En ${fecha.instancia ?? 'su diaria'} y en la final`;
+        : 'Su diaria ya se sorteó: elige abajo';
 }
 
 export interface Contador {
@@ -343,7 +410,9 @@ export function ticketsConfirmadosDelDia(
     return archivos
         .filter((archivo) => archivo.status === 'completada')
         .flatMap((archivo) => archivo.fechas)
-        .filter((deLaFecha) => deLaFecha.fecha === fecha)
+        .filter(
+            (deLaFecha) => deLaFecha.fecha === fecha && !deLaFecha.descartados,
+        )
         .reduce((total, deLaFecha) => total + deLaFecha.tickets, 0);
 }
 
@@ -424,11 +493,14 @@ export function problemaDelArchivo(
     return null;
 }
 
-/** Qué pasa con los tickets al descartar la carga, según su estado. */
+/**
+ * Qué pasa con los tickets al descartar la carga, según su estado. De una carga confirmada no se cuentan
+ * los tickets que ya se descartaron al confirmarla.
+ */
 export function consecuenciaDeDescartar(
-    archivo: Pick<ArchivoPoceada, 'status' | 'resumen'>,
+    archivo: Pick<ArchivoPoceada, 'status' | 'resumen' | 'fechas'>,
 ): string {
-    const tickets = `Se borran sus tickets (${numero(archivo.resumen.tickets ?? 0)})`;
+    const tickets = `Se borran sus tickets (${numero(ticketsConfirmadosDelArchivo(archivo))})`;
 
     switch (archivo.status) {
         case 'procesando':

@@ -18,6 +18,7 @@ import { AlertTriangle, ChevronRight } from 'lucide-react';
 import {
     avisoDeDetallesRecortados,
     avisoDeFecha,
+    avisoDeTicketsDescartadosAlConfirmar,
     avisoDeTicketsFueraDePromocion,
     avisoDeTicketsQueNoParticipan,
     CAJA_AVISO,
@@ -33,6 +34,7 @@ import {
     noParticipa,
     remedioDeDiasSinDiaria,
     shaAbreviado,
+    ticketsDescartadosAlConfirmar,
     ticketsFueraDePromocion,
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
@@ -191,6 +193,9 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
     const soloEnLaFinal = ticketsSoloEnLaFinal(archivo.fechas);
     const noParticipan = ticketsQueNoParticipan(archivo.fechas);
     const fuera = ticketsFueraDePromocion(archivo.fechas);
+    const descartadosAlConfirmar = ticketsDescartadosAlConfirmar(
+        archivo.fechas,
+    );
     const lineas = lineasConProblemas(archivo);
     const recortados = avisoDeDetallesRecortados(archivo);
 
@@ -259,15 +264,11 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                     />
                     <span>
                         <strong className={TONO_CLASES.falta}>
-                            {contar(
-                                soloEnLaFinal,
-                                'ticket juega',
-                                'tickets juegan',
-                            )}{' '}
-                            solo en la final.
+                            {contar(soloEnLaFinal, 'ticket es', 'tickets son')}{' '}
+                            de diarias ya sorteadas.
                         </strong>{' '}
-                        La diaria de su fecha de venta ya se sorteó. Revisa la
-                        tabla antes de confirmar.
+                        Al confirmar eliges si juegan solo en la final o se
+                        descartan. Revisa la tabla antes de confirmar.
                     </span>
                 </div>
             )}
@@ -275,6 +276,14 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
             {porConfirmar && fuera > 0 && (
                 <p className="text-sm text-muted-foreground">
                     {avisoDeTicketsFueraDePromocion(fuera)}
+                </p>
+            )}
+
+            {!porConfirmar && descartadosAlConfirmar > 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {avisoDeTicketsDescartadosAlConfirmar(
+                        descartadosAlConfirmar,
+                    )}
                 </p>
             )}
 
@@ -317,6 +326,8 @@ function DesgloseArchivoPoceada({ archivo }: { archivo: ArchivoPoceada }) {
                                             <TableCell
                                                 className={cn(
                                                     'px-3 whitespace-normal',
+                                                    fecha.descartados &&
+                                                        'text-muted-foreground',
                                                     alerta && 'font-medium',
                                                     alerta &&
                                                         (afuera

@@ -4,7 +4,13 @@ import importacionesRoutes from '@/routes/importaciones';
 import type { ArchivoPoceada, SorteoItem } from '@/types/sorteo';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
-import { contar, hayArchivoSinTerminar } from '../utils/archivos-poceada';
+import {
+    contar,
+    diariasSorteadas,
+    hayArchivoSinTerminar,
+    ticketsConfirmadosDelArchivo,
+    type DestinoDeTicketsTardios,
+} from '../utils/archivos-poceada';
 import { TONO_CLASES } from '../utils/pasos';
 import CargaPoceada from './DesgloseArchivoPoceada';
 import DialogoArchivoPoceada, {
@@ -34,6 +40,9 @@ export default function ArchivosPoceada({
     const [enviando, setEnviando] = useState(false);
     const [recargando, setRecargando] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [destino, setDestino] = useState<DestinoDeTicketsTardios | null>(
+        null,
+    );
 
     // El diálogo muestra siempre la versión más reciente de la carga
     const archivoDeLaAccion = accion
@@ -42,10 +51,14 @@ export default function ArchivosPoceada({
 
     const confirmados = archivos
         .filter((archivo) => archivo.status === 'completada')
-        .reduce((total, archivo) => total + (archivo.resumen.tickets ?? 0), 0);
+        .reduce(
+            (total, archivo) => total + ticketsConfirmadosDelArchivo(archivo),
+            0,
+        );
 
     const abrir = (tipo: AccionSobreArchivo, archivo: ArchivoPoceada) => {
         setError(null);
+        setDestino(null);
 
         if (tipo !== 'confirmar') {
             setAccion({ tipo, id: archivo.id });
@@ -82,27 +95,35 @@ export default function ArchivosPoceada({
             tipo === 'confirmar'
                 ? importacionesRoutes.confirmar
                 : importacionesRoutes.descartar;
+        // Al confirmar viajan las fechas que el diálogo mostró con la diaria ya sorteada: si cambiaron, el
+        // servidor rechaza la confirmación y el diálogo se actualiza
+        const datos =
+            tipo === 'confirmar' && archivoDeLaAccion
+                ? {
+                      diarias_sorteadas: diariasSorteadas(
+                          archivoDeLaAccion.fechas,
+                      ),
+                      tickets_de_diarias_sorteadas: destino,
+                  }
+                : {};
 
         setEnviando(true);
         setError(null);
-        router.post(
-            ruta.url({ importLog: id }),
-            {},
-            {
-                preserveScroll: true,
-                // El aviso de que salió bien lo deja el servidor en la sesión
-                onSuccess: () => setAccion(null),
-                // El diálogo queda abierto con el motivo
-                onError: (errores) =>
-                    setError(
-                        errores.error ??
-                            (tipo === 'confirmar'
-                                ? 'No se pudo confirmar el archivo.'
-                                : 'No se pudo descartar el archivo.'),
-                    ),
-                onFinish: () => setEnviando(false),
-            },
-        );
+        router.post(ruta.url({ importLog: id }), datos, {
+            preserveScroll: true,
+            // El aviso de que salió bien lo deja el servidor en la sesión
+            onSuccess: () => setAccion(null),
+            // El diálogo queda abierto con el motivo
+            onError: (errores) =>
+                setError(
+                    errores.error ??
+                        Object.values(errores)[0] ??
+                        (tipo === 'confirmar'
+                            ? 'No se pudo confirmar el archivo.'
+                            : 'No se pudo descartar el archivo.'),
+                ),
+            onFinish: () => setEnviando(false),
+        });
     };
 
     return (
@@ -163,6 +184,8 @@ export default function ArchivosPoceada({
                 archivo={archivoDeLaAccion}
                 enviando={enviando}
                 error={error}
+                destino={destino}
+                onDestino={setDestino}
                 onCancelar={cerrar}
                 onAceptar={ejecutar}
             />

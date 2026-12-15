@@ -109,6 +109,8 @@ export interface FechaDeArchivoPoceada {
     aviso: AvisoFechaPoceada;
     /** Nombre de la diaria de esa fecha, si hay una. */
     instancia: string | null;
+    /** Sus tickets se descartaron al confirmar el archivo: la diaria de ese día ya se había sorteado. */
+    descartados: boolean;
 }
 
 /** Una carga de Poceada con su desglose, tal como la arma ResumenImportacionPoceada. */

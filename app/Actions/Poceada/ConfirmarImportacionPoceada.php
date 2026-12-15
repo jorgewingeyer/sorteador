@@ -24,6 +24,11 @@ use Illuminate\Validation\ValidationException;
  * como desactualizadas las listas que ellos afectan (la final y las diarias de las fechas de venta
  * cargadas) y, una vez confirmada la transacción, se despacha el armado de listas.
  *
+ * Los tickets de una fecha de venta cuya diaria ya se sorteó juegan solo la final, o se descartan si quien
+ * confirma lo elige: se borran y sus fechas quedan en `fechas_descartadas`. Quien confirma indica qué fechas
+ * vio con la diaria ya sorteada; si no son las que hay al confirmar (se sorteó o se reseteó una diaria
+ * mientras tanto), la confirmación se rechaza para que revise el archivo otra vez.
+ *
  * Orden de bloqueo: instancias pendientes, después el sorteo y por último la carga. Es el mismo orden
  * que sigue ExecuteSorteoAction (instancia y luego sorteo), de modo que una confirmación o un
  * descarte concurrentes con un sorteo no se traban entre sí ni pisan a un ganador que se está grabando.
@@ -32,6 +37,8 @@ abstract class ConfirmarImportacionPoceada extends Action
 {
     /** Con la final sorteada ya no entran tickets: ni se confirma ni se sube otro archivo (ImportarArchivoPoceada). */
     public const FINAL_CON_GANADORES = 'La final ya tiene ganadores: no se pueden sumar tickets.';
+
+    public const DIARIAS_CAMBIARON = 'Cambió qué diarias de las fechas del archivo ya se sortearon: revisa el desglose actualizado y vuelve a confirmar.';
 
     public static function motivoParaNoConfirmar(ImportLog $import): ?string
     {
@@ -83,11 +90,14 @@ abstract class ConfirmarImportacionPoceada extends Action
     }
 
     /**
+     * @param  array<int, string>  $diariasSorteadasVistas  Fechas de venta (Y-m-d) del archivo que quien confirma vio con la diaria ya sorteada
+     * @param  bool  $descartarTicketsDeDiariasSorteadas  Descartar los tickets de esas fechas en lugar de sumarlos solo a la final
+     *
      * @throws ValidationException
      */
-    public static function execute(ImportLog $import): void
+    public static function execute(ImportLog $import, array $diariasSorteadasVistas = [], bool $descartarTicketsDeDiariasSorteadas = false): void
     {
-        DB::transaction(function () use ($import): void {
+        DB::transaction(function () use ($import, $diariasSorteadasVistas, $descartarTicketsDeDiariasSorteadas): void {
             $import = self::bloquearEnOrden($import->sorteo_id, $import->id);
 
             ExigirSinSorteoEnCurso::execute($import->sorteo_id);
@@ -98,10 +108,25 @@ abstract class ConfirmarImportacionPoceada extends Action
                 throw ValidationException::withMessages(['error' => $motivo]);
             }
 
+            $diariasSorteadas = self::fechasConDiariaSorteada($import->sorteo_id, array_keys($import->resumen['por_fecha'] ?? []));
+            $vistas = array_values(array_unique($diariasSorteadasVistas));
+            sort($vistas);
+
+            if ($vistas !== $diariasSorteadas) {
+                throw ValidationException::withMessages(['error' => self::DIARIAS_CAMBIARON]);
+            }
+
+            $fechasDescartadas = $descartarTicketsDeDiariasSorteadas ? $diariasSorteadas : [];
+
+            if ($fechasDescartadas !== []) {
+                $import->tickets()->where(fn ($query) => self::conFechaDeVentaEn($query, $fechasDescartadas))->delete();
+            }
+
             $import->update([
                 'status' => ImportStatus::Completada,
                 'confirmada_en' => now(),
                 'confirmada_por' => Auth::id(),
+                'fechas_descartadas' => $fechasDescartadas === [] ? null : $fechasDescartadas,
             ]);
 
             self::invalidarListasAfectadas($import->sorteo_id, $import);
@@ -154,6 +179,43 @@ abstract class ConfirmarImportacionPoceada extends Action
         foreach ($fechas as $fecha) {
             $query->orWhereDate($columna, $fecha);
         }
+    }
+
+    /**
+     * Las fechas de venta dadas (Y-m-d) cuya diaria ya se sorteó, ordenadas. Si hay varias diarias con la misma
+     * fecha de venta decide la primera, como en el desglose de la carga (ResumenImportacionPoceada).
+     *
+     * @param  array<int, string>  $fechas
+     * @return list<string>
+     */
+    public static function fechasConDiariaSorteada(int $sorteoId, array $fechas): array
+    {
+        if ($fechas === []) {
+            return [];
+        }
+
+        return InstanciaSorteo::query()
+            ->where('sorteo_id', $sorteoId)
+            ->where('tipo', TipoInstancia::Diaria)
+            ->where(fn ($query) => self::conFechaDeVentaEn($query, $fechas))
+            ->withCount('ganadores')
+            ->orderBy('id')
+            ->get()
+            ->unique(fn (InstanciaSorteo $diaria): string => $diaria->fecha_venta->format('Y-m-d'))
+            ->filter(fn (InstanciaSorteo $diaria): bool => self::diariaYaSorteada($diaria))
+            ->map(fn (InstanciaSorteo $diaria): string => $diaria->fecha_venta->format('Y-m-d'))
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Una diaria ya se sorteó si finalizó o si tiene algún ganador: su lista ya no cambia y los tickets que
+     * lleguen después de su fecha juegan solo la final. Requiere `ganadores_count` (withCount).
+     */
+    public static function diariaYaSorteada(InstanciaSorteo $diaria): bool
+    {
+        return $diaria->estado !== InstanciaStatus::Pendiente || $diaria->ganadores_count > 0;
     }
 
     public static function finalConGanadores(int $sorteoId): bool

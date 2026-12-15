@@ -3,7 +3,6 @@
 namespace App\Actions\Poceada;
 
 use App\Actions\Action;
-use App\Enums\InstanciaStatus;
 use App\Enums\TipoInstancia;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
@@ -18,7 +17,8 @@ use Illuminate\Support\Carbon;
  * Aviso de cada fecha de venta: `diaria_pendiente` (juega su diaria y la final), `diaria_sorteada` (solo la
  * final), `final` (el día adicional de la final: solo la final), `sin_diaria` (un día sin diaria entre la
  * primera y la última diaria: no participa) y `fuera_de_promocion` (antes de la primera diaria o después de
- * la última: no participa).
+ * la última: no participa). `descartados` indica que los tickets de esa fecha se descartaron al confirmar
+ * porque su diaria ya se había sorteado.
  */
 abstract class ResumenImportacionPoceada extends Action
 {
@@ -48,6 +48,7 @@ abstract class ResumenImportacionPoceada extends Action
             $resumen = $import->resumen ?? [];
             $porFecha = $resumen['por_fecha'] ?? [];
             ksort($porFecha);
+            $descartadas = $import->fechas_descartadas ?? [];
 
             $fechas = [];
             foreach ($porFecha as $fecha => $tickets) {
@@ -60,10 +61,11 @@ abstract class ResumenImportacionPoceada extends Action
                         $diaria === null && $fecha === $diaDeLaFinal => 'final',
                         $diaria === null && ($primerDia === null || $fecha < $primerDia || $fecha > $ultimoDia) => 'fuera_de_promocion',
                         $diaria === null => 'sin_diaria',
-                        $diaria->estado === InstanciaStatus::Pendiente && $diaria->ganadores_count === 0 => 'diaria_pendiente',
-                        default => 'diaria_sorteada',
+                        ConfirmarImportacionPoceada::diariaYaSorteada($diaria) => 'diaria_sorteada',
+                        default => 'diaria_pendiente',
                     },
                     'instancia' => $diaria?->nombre,
+                    'descartados' => in_array($fecha, $descartadas, true),
                 ];
             }
 

@@ -17,7 +17,9 @@ use RuntimeException;
  * Vuelve a calcular, desde los archivos .txt guardados y sin consultar tickets_poceada, qué tickets incorporó
  * cada carga de Poceada de un sorteo. Repite lo que hace la carga (ProcesarBloquePoceada): lee cada línea con
  * LeerLineaPoceada, descarta las vacías, las anuladas (A) y las erróneas, y aparta los tickets repetidos, tanto
- * dentro del archivo (vale la primera línea) como los que ya estaban cargados en el sorteo.
+ * dentro del archivo (vale la primera línea) como los que ya estaban cargados en el sorteo. Si al confirmar la
+ * carga se descartaron los tickets de diarias ya sorteadas, quita los de esas fechas (`fechas_descartadas`):
+ * se borraron al confirmar, antes de que se pudiera subir otro archivo, así que tampoco cuentan como cargados.
  *
  * Las cargas se procesan de a una, en orden de id: no se puede subir un archivo mientras otro está en proceso o
  * sin confirmar. Un ticket ya estaba cargado si lo incorporó una carga anterior que no falló y que no se había
@@ -42,7 +44,7 @@ abstract class TicketsDeLosArchivosPoceada extends Action
             ->where('sorteo_id', $sorteoId)
             ->where('id', '<=', $hastaCargaId)
             ->orderBy('id')
-            ->get(['id', 'sorteo_id', 'status', 'archivo', 'sha256', 'created_at', 'descartada_en']);
+            ->get(['id', 'sorteo_id', 'status', 'archivo', 'sha256', 'created_at', 'descartada_en', 'fechas_descartadas']);
 
         $resultado = [];
         $presentes = [];
@@ -165,7 +167,8 @@ abstract class TicketsDeLosArchivosPoceada extends Action
     }
 
     /**
-     * Los tickets que la carga incorporó, por fecha de venta. Los suma a los presentes en el sorteo.
+     * Los tickets que la carga incorporó, por fecha de venta, sin los de las fechas descartadas al confirmarla.
+     * Los suma a los presentes en el sorteo.
      *
      * @param  array<int, int>  $presentes  Ticket => id de la carga que lo incorporó
      * @return array<string, list<int>>
@@ -194,6 +197,11 @@ abstract class TicketsDeLosArchivosPoceada extends Action
             }
         } finally {
             fclose($stream);
+        }
+
+        foreach ($carga->fechas_descartadas ?? [] as $fecha) {
+            self::quitar($presentes, [$fecha => $tickets[$fecha] ?? []], $carga->id);
+            unset($tickets[$fecha]);
         }
 
         return $tickets;

@@ -198,7 +198,7 @@ it('lets a late ticket of a drawn daily play only in the final', function () {
 
     expect(avisosDeCarga($sorteo, $archivo14))->toBe(['2026-12-13' => 'diaria_sorteada', '2026-12-14' => 'diaria_pendiente']);
 
-    ConfirmarImportacionPoceada::execute($archivo14);
+    ConfirmarImportacionPoceada::execute($archivo14, ['2026-12-13']);
 
     expect(listaDePromocion($diaria13))->toBe([])
         ->and(listaDePromocion($diaria14))->toBe([ticketDePromocion(3)])
@@ -208,6 +208,88 @@ it('lets a late ticket of a drawn daily play only in the final', function () {
 
     expect($final->refresh()->lista_armada_en)->not->toBeNull()
         ->and(listaDePromocion($final))->toBe([ticketDePromocion(1), ticketDePromocion(2), ticketDePromocion(3)]);
+});
+
+it('discards on confirmation the late tickets of a drawn daily and keeps the rest of the file', function () {
+    $sorteo = sorteoPoceada();
+    $diaria13 = diariaPoceada($sorteo, '2026-12-13');
+    $diaria14 = diariaPoceada($sorteo, '2026-12-14');
+    $final = finalPoceada($sorteo);
+    ConfirmarImportacionPoceada::execute(cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(1)]], ImportStatus::PorConfirmar));
+    sortear($diaria13);
+    $archivo14 = cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(2), ticketDePromocion(4)], '2026-12-14' => [ticketDePromocion(3)]], ImportStatus::PorConfirmar);
+
+    ConfirmarImportacionPoceada::execute($archivo14, ['2026-12-13'], true);
+
+    $resumen = collect(ResumenImportacionPoceada::execute($sorteo))->firstWhere('id', $archivo14->id);
+    expect($archivo14->refresh()->status)->toBe(ImportStatus::Completada)
+        ->and($archivo14->fechas_descartadas)->toBe(['2026-12-13'])
+        ->and($archivo14->tickets()->pluck('id_ticket')->all())->toBe([ticketDePromocion(3)])
+        ->and($archivo14->ticketsDescartados()->orderBy('linea')->get(['id_ticket', 'fecha_venta', 'linea', 'sorteo_id'])->map(fn ($ticket) => [$ticket->id_ticket, $ticket->fecha_venta->format('Y-m-d'), $ticket->linea, $ticket->sorteo_id])->all())
+        ->toBe([[ticketDePromocion(2), '2026-12-13', 1, $sorteo->id], [ticketDePromocion(4), '2026-12-13', 2, $sorteo->id]])
+        ->and(collect($resumen['fechas'])->pluck('descartados', 'fecha')->all())->toBe(['2026-12-13' => true, '2026-12-14' => false])
+        ->and($resumen['descartados_al_confirmar'])->toBe([
+            ['ticket' => ticketDePromocion(2), 'fecha' => '2026-12-13', 'linea' => 1],
+            ['ticket' => ticketDePromocion(4), 'fecha' => '2026-12-13', 'linea' => 2],
+        ])
+        ->and(listaDePromocion($diaria14))->toBe([ticketDePromocion(3)]);
+
+    sortear($diaria14);
+
+    expect(listaDePromocion($final))->toBe([ticketDePromocion(1), ticketDePromocion(3)]);
+});
+
+it('accepts again in a later file a ticket discarded on confirmation', function () {
+    Storage::fake('local');
+    $sorteo = sorteoPoceada();
+    $diaria13 = diariaPoceada($sorteo, '2026-12-13');
+    InstanciaSorteo::query()->whereKey($diaria13->id)->update(['estado' => InstanciaStatus::Finalizada]);
+    ConfirmarImportacionPoceada::execute(cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(1)]], ImportStatus::PorConfirmar), ['2026-12-13'], true);
+
+    $carga = ImportarArchivoPoceada::execute(archivoPoceada([lineaPoceada(['id_ticket' => ticketDePromocion(1), 'fecha' => '13122026'])]), $sorteo)->refresh();
+
+    expect($carga->resumen['repetidos'] ?? 0)->toBe(0)
+        ->and($carga->tickets()->pluck('id_ticket')->all())->toBe([ticketDePromocion(1)]);
+});
+
+it('refuses to confirm when the drawn dailies of the file changed since they were shown', function (array $vistas, bool $sorteadaAlConfirmar) {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $diaria13 = diariaPoceada($sorteo, '2026-12-13');
+    $carga = cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(1)], '2026-12-14' => [ticketDePromocion(2)]], ImportStatus::PorConfirmar);
+
+    if ($sorteadaAlConfirmar) {
+        InstanciaSorteo::query()->whereKey($diaria13->id)->update(['estado' => InstanciaStatus::Finalizada]);
+    }
+
+    expect(fn () => ConfirmarImportacionPoceada::execute($carga, $vistas, true))
+        ->toThrow(ValidationException::class, ConfirmarImportacionPoceada::DIARIAS_CAMBIARON);
+
+    expect($carga->refresh()->status)->toBe(ImportStatus::PorConfirmar)
+        ->and($carga->fechas_descartadas)->toBeNull()
+        ->and($carga->tickets()->count())->toBe(2);
+    Queue::assertNothingPushed();
+})->with([
+    'se sorteó después de mostrarla' => [[], true],
+    'se mostró sorteada y no lo está' => [['2026-12-13'], false],
+]);
+
+it('only discards the dates whose daily was drawn, never the others', function () {
+    Queue::fake();
+    $sorteo = sorteoPoceada();
+    $diaria13 = diariaPoceada($sorteo, '2026-12-13');
+    diariaPoceada($sorteo, '2026-12-14');
+    InstanciaSorteo::query()->whereKey($diaria13->id)->update(['estado' => InstanciaStatus::Finalizada]);
+    $carga = cargaDePromocion($sorteo, [
+        '2026-12-12' => [ticketDePromocion(1)],
+        '2026-12-13' => [ticketDePromocion(2)],
+        '2026-12-14' => [ticketDePromocion(3)],
+    ], ImportStatus::PorConfirmar);
+
+    ConfirmarImportacionPoceada::execute($carga, ['2026-12-13'], true);
+
+    expect($carga->refresh()->fechas_descartadas)->toBe(['2026-12-13'])
+        ->and($carga->tickets()->orderBy('id_ticket')->pluck('id_ticket')->all())->toBe([ticketDePromocion(1), ticketDePromocion(3)]);
 });
 
 it('adds the tickets of a daily created later to that daily and to the final', function () {
@@ -502,7 +584,7 @@ it('sends a late ticket of a daily that already has winners only to the final', 
     expect($diaria13->refresh()->estado)->toBe(InstanciaStatus::Pendiente)
         ->and(avisosDeCarga($sorteo, $tardio))->toBe(['2026-12-13' => 'diaria_sorteada']);
 
-    ConfirmarImportacionPoceada::execute($tardio);
+    ConfirmarImportacionPoceada::execute($tardio, ['2026-12-13']);
 
     expect(listaDePromocion($diaria13))->toBe([ticketDePromocion(2)]);
 
@@ -580,7 +662,7 @@ it('clears the stored sale dates whenever the final list is outdated', function 
         ->and($final->lista_fechas_de_venta)->toBeNull();
 })->with([
     'crear una diaria' => fn (Sorteo $sorteo) => StoreInstanciaSorteo::execute(['sorteo_id' => $sorteo->id, ...datosDeDiaria('2026-12-14')]),
-    'confirmar un archivo' => fn (Sorteo $sorteo) => ConfirmarImportacionPoceada::execute(cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(2)]], ImportStatus::PorConfirmar)),
+    'confirmar un archivo' => fn (Sorteo $sorteo) => ConfirmarImportacionPoceada::execute(cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(2)]], ImportStatus::PorConfirmar), ['2026-12-13']),
     'descartar un archivo confirmado' => fn (Sorteo $sorteo, ImportLog $carga) => DescartarImportacionPoceada::execute($carga),
 ]);
 

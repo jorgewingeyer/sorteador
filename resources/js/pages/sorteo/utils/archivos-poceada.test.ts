@@ -5,17 +5,21 @@ import type {
 } from '@/types/sorteo';
 import { describe, expect, it } from 'vitest';
 import {
+    avisoDeDescartadosRecortados,
     avisoDeDetallesRecortados,
     avisoDeEliminarDiaria,
     avisoDeFecha,
+    avisoDeTicketsDescartadosAlConfirmar,
     avisoDeTicketsFueraDePromocion,
     avisoDeTicketsQueDejanDeParticipar,
     avisoDeTicketsQueNoParticipan,
     consecuenciaDeDescartar,
     contadoresDeArchivo,
+    diariasSorteadas,
     dondeJuega,
     erroresPorMotivo,
     estadoDeArchivo,
+    estadoDeSusTickets,
     faltanTickets,
     fechaDeVentaTexto,
     fueraDePromocion,
@@ -32,7 +36,9 @@ import {
     sinTicketsHastaHoy,
     tamanoLegible,
     tamanoMaximo,
+    ticketsConfirmadosDelArchivo,
     ticketsConfirmadosDelDia,
+    ticketsDescartadosAlConfirmar,
     ticketsFueraDePromocion,
     ticketsQueNoParticipan,
     ticketsSoloEnLaFinal,
@@ -51,6 +57,7 @@ function archivo(cambios: Partial<ArchivoPoceada>): ArchivoPoceada {
         resumen: {},
         errores: [],
         fechas: [],
+        descartados_al_confirmar: [],
         puede_confirmar: true,
         motivo_no_confirmar: null,
         puede_descartar: true,
@@ -65,6 +72,7 @@ function fecha(cambios: Partial<FechaDeArchivoPoceada>): FechaDeArchivoPoceada {
         tickets: 10,
         aviso: 'diaria_pendiente',
         instancia: 'Diaria 21/12',
+        descartados: false,
         ...cambios,
     };
 }
@@ -234,7 +242,7 @@ describe('fechas de venta', () => {
             'No hay diaria para este día: si confirmas, estos tickets no participan en ningún sorteo',
         );
         expect(avisoDeFecha(fecha({ aviso: 'diaria_sorteada' }), true)).toBe(
-            'La diaria de este día ya se sorteó: si confirmas, estos tickets juegan solo en la final',
+            'La diaria de este día ya se sorteó: al confirmar eliges si estos tickets juegan solo en la final o se descartan',
         );
     });
 
@@ -249,6 +257,14 @@ describe('fechas de venta', () => {
         expect(avisoDeFecha(fecha({ aviso: 'diaria_sorteada' }), false)).toBe(
             'Diaria 21/12 ya se sorteó',
         );
+        expect(
+            avisoDeFecha(
+                fecha({ aviso: 'diaria_sorteada', descartados: true }),
+                false,
+            ),
+        ).toBe(
+            'Descartados al confirmar: la diaria de este día ya se había sorteado',
+        );
     });
 
     it('says where each date plays for the confirmation dialog', () => {
@@ -257,7 +273,113 @@ describe('fechas de venta', () => {
             dondeJuega(fecha({ aviso: 'sin_diaria', instancia: null })),
         ).toBe('En ningún sorteo');
         expect(dondeJuega(fecha({ aviso: 'diaria_sorteada' }))).toBe(
+            'Su diaria ya se sorteó: elige abajo',
+        );
+        expect(dondeJuega(fecha({ aviso: 'diaria_sorteada' }), 'final')).toBe(
             'Solo en la final',
+        );
+        expect(
+            dondeJuega(fecha({ aviso: 'diaria_sorteada' }), 'descartar'),
+        ).toBe('En ningún sorteo: se descartan');
+        expect(dondeJuega(fecha({}), 'descartar')).toBe(
+            'En Diaria 21/12 y en la final',
+        );
+    });
+
+    it('lists the dates shown with a drawn daily, to send them when confirming', () => {
+        expect(
+            diariasSorteadas([
+                fecha({ fecha: '2026-12-20', aviso: 'diaria_sorteada' }),
+                fecha({ fecha: '2026-12-21' }),
+                fecha({ fecha: '2026-12-19', aviso: 'sin_diaria' }),
+            ]),
+        ).toEqual(['2026-12-20']);
+        expect(diariasSorteadas([fecha({})])).toEqual([]);
+    });
+
+    it('details the tickets discarded on confirmation in the breakdown', () => {
+        const descartada = fecha({
+            aviso: 'diaria_sorteada',
+            tickets: 340,
+            descartados: true,
+        });
+        const detalle = Array.from({ length: 100 }, (_, indice) => ({
+            ticket: String(indice).padStart(18, '0'),
+            fecha: '2026-12-21',
+            linea: indice + 1,
+        }));
+
+        expect(
+            contadoresDeArchivo(
+                archivo({
+                    status: 'completada',
+                    resumen: { tickets: 350 },
+                    fechas: [descartada, fecha({})],
+                }),
+            ).at(-1),
+        ).toEqual({
+            etiqueta: 'Descartados al confirmar',
+            valor: 340,
+            destacado: false,
+        });
+        expect(
+            contadoresDeArchivo(archivo({ fechas: [fecha({})] })).map(
+                (contador) => contador.etiqueta,
+            ),
+        ).not.toContain('Descartados al confirmar');
+        expect(
+            avisoDeDescartadosRecortados(
+                archivo({
+                    fechas: [descartada],
+                    descartados_al_confirmar: detalle,
+                }),
+            ),
+        ).toBe('Se muestran los primeros 100 de 340, por línea del archivo.');
+        expect(
+            avisoDeDescartadosRecortados(
+                archivo({
+                    fechas: [{ ...descartada, tickets: 100 }],
+                    descartados_al_confirmar: detalle,
+                }),
+            ),
+        ).toBeNull();
+    });
+
+    it('links each file to its tickets with the right state', () => {
+        expect(estadoDeSusTickets({ status: 'completada' })).toBe(
+            'incorporados',
+        );
+        expect(estadoDeSusTickets({ status: 'por_confirmar' })).toBe(
+            'por_confirmar',
+        );
+        expect(estadoDeSusTickets({ status: 'descartada' })).toBeNull();
+        expect(estadoDeSusTickets({ status: 'procesando' })).toBeNull();
+    });
+
+    it('stops counting as playing in the final the tickets discarded on confirmation', () => {
+        const descartada = fecha({
+            aviso: 'diaria_sorteada',
+            tickets: 40,
+            descartados: true,
+        });
+
+        expect(juegaSoloEnLaFinal(descartada)).toBe(false);
+        expect(diariasSorteadas([descartada])).toEqual([]);
+        expect(ticketsDescartadosAlConfirmar([descartada, fecha({})])).toBe(40);
+        expect(
+            ticketsConfirmadosDelArchivo(
+                archivo({
+                    status: 'completada',
+                    resumen: { tickets: 50 },
+                    fechas: [descartada, fecha({})],
+                }),
+            ),
+        ).toBe(10);
+        expect(avisoDeTicketsDescartadosAlConfirmar(40)).toBe(
+            '40 tickets se descartaron al confirmar: la diaria de su fecha de venta ya se había sorteado.',
+        );
+        expect(avisoDeTicketsDescartadosAlConfirmar(1)).toBe(
+            '1 ticket se descartó al confirmar: la diaria de su fecha de venta ya se había sorteado.',
         );
     });
 
@@ -314,6 +436,15 @@ describe('fechas de venta', () => {
         );
         expect(queHaceConfirmar(7)).toBe(
             'Al confirmar, los tickets de los días con diaria pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.',
+        );
+        expect(queHaceConfirmar(0, 'final')).toBe(
+            'Al confirmar, los tickets pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.',
+        );
+        expect(queHaceConfirmar(0, 'descartar')).toBe(
+            'Al confirmar, los tickets de diarias ya sorteadas se descartan: no participan en ningún sorteo. Los demás pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.',
+        );
+        expect(queHaceConfirmar(7, 'descartar')).toBe(
+            'Al confirmar, los tickets de diarias ya sorteadas se descartan: no participan en ningún sorteo. Los de los demás días con diaria pasan a participar y las listas de las instancias afectadas se vuelven a armar solas.',
         );
     });
 });
@@ -471,6 +602,25 @@ describe('descarte', () => {
                 archivo({ status: 'por_confirmar', resumen: { tickets: 1 } }),
             ),
         ).toBe('Se borran sus tickets (1): no van a participar.');
+        expect(
+            consecuenciaDeDescartar(
+                archivo({
+                    status: 'completada',
+                    resumen: { tickets: 50 },
+                    fechas: [
+                        fecha({ tickets: 10 }),
+                        fecha({
+                            fecha: '2026-12-20',
+                            tickets: 40,
+                            aviso: 'diaria_sorteada',
+                            descartados: true,
+                        }),
+                    ],
+                }),
+            ),
+        ).toBe(
+            'Se borran sus tickets (10): dejan de participar y las listas de las instancias afectadas se vuelven a armar.',
+        );
         expect(consecuenciaDeDescartar(archivo({ status: 'procesando' }))).toBe(
             'Se detiene el procesamiento y se borran los tickets ya leídos.',
         );
@@ -576,7 +726,14 @@ describe('eliminar una diaria', () => {
             }),
             archivo({
                 status: 'completada',
-                fechas: [fecha({ fecha: '2026-12-21', tickets: 34 })],
+                fechas: [
+                    fecha({ fecha: '2026-12-21', tickets: 34 }),
+                    fecha({
+                        fecha: '2026-12-21',
+                        tickets: 9,
+                        descartados: true,
+                    }),
+                ],
             }),
             archivo({
                 status: 'por_confirmar',

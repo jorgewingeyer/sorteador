@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Participantes\GetAllParticipantes;
 use App\Actions\Participantes\GetParticipantesStats;
 use App\Actions\Participantes\ImportParticipantesFromCSV;
+use App\Actions\Poceada\ListarTicketsPoceada;
 use App\Http\Requests\Participantes\ImportRequest;
 use App\Http\Resources\SorteoResource;
 use App\Models\ImportLog;
@@ -36,7 +37,10 @@ class ParticipantesController extends Controller
             ->get();
 
         $participantes = null;
-        if ($sorteoId) {
+        $ticketsPoceada = null;
+        if ($sorteo?->esPoceada()) {
+            $ticketsPoceada = ListarTicketsPoceada::execute($sorteo, $request->query());
+        } elseif ($sorteoId) {
             $participantes = GetAllParticipantes::execute($request->all());
         }
 
@@ -45,6 +49,7 @@ class ParticipantesController extends Controller
             'sorteo' => $sorteo ? (new SorteoResource($sorteo))->resolve() : null,
             'sorteos' => $sorteos,
             'participantes' => $participantes,
+            'ticketsPoceada' => $ticketsPoceada,
             'maxUploadKb' => ImportRequest::maxUploadKb(),
         ]);
     }

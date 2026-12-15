@@ -226,6 +226,40 @@ it('applies the repeated ticket rule of a load discarded after the next one was 
         ->and($verificacion['ganador'])->toBe(ticketVerificado(8));
 });
 
+it('verifies from the files the draws after a confirmation that discarded late tickets', function () {
+    $sorteo = sorteoPoceada();
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria22 = diariaPoceada($sorteo, '2026-12-22');
+    $final = finalPoceada($sorteo);
+    subirYConfirmar($sorteo, [lineaVerificada(1, '2026-12-21'), lineaVerificada(2, '2026-12-21')], 'AQP_21.txt');
+    fijarIndiceSorteado(0);
+    sortear($diaria21->refresh());
+
+    $segunda = ImportarArchivoPoceada::execute(archivoPoceada([
+        lineaVerificada(3, '2026-12-21'),
+        lineaVerificada(4, '2026-12-22'),
+        lineaVerificada(5, '2026-12-21'),
+    ], 'AQP_22.txt'), $sorteo)->refresh();
+    ConfirmarImportacionPoceada::execute($segunda, ['2026-12-21'], true);
+    subirYConfirmar($sorteo, [lineaVerificada(3, '2026-12-22')], 'AQP_22_bis.txt');
+
+    sortear($diaria22->refresh());
+    sortear($final->refresh());
+
+    $verificaciones = verificarSorteo($sorteo);
+
+    expect(array_column($verificaciones, 'resultado'))->each->toBe(VerificarAuditoria::OK)
+        ->and(SorteoAudit::query()->orderBy('id')->pluck('participants_pool_size')->all())->toBe([2, 2, 4])
+        ->and(SorteoAudit::query()->latest('id')->first()->snapshot_data['importaciones'][1]['fechas_descartadas'])->toBe(['2026-12-21']);
+
+    ImportLog::query()->whereKey($segunda->id)->update(['fechas_descartadas' => null]);
+    $final = VerificarAuditoria::execute(SorteoAudit::query()->latest('id')->first());
+
+    expect($final['resultado'])->toBe(VerificarAuditoria::DIFERENTE)
+        ->and(resultadoDe($final, 'Archivos de las cargas'))->toBe(VerificarAuditoria::DIFERENTE)
+        ->and($final['motivo'])->toContain("Las fechas descartadas al confirmar la carga {$segunda->id}");
+});
+
 it('verifies again after a reset, from the files', function () {
     $caso = promocionSorteada();
     $auditoria = SorteoAudit::query()->where('instancia_sorteo_id', $caso->diaria->id)->sole();

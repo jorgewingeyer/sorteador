@@ -61,7 +61,8 @@ function leerTicketsSegunEspecificacion(string $contenido, array &$yaVistos): vo
 
 /**
  * Recalcula la lista de un sorteo desde los archivos guardados que registra su auditoría y la compara con
- * lo auditado: tamaño, SHA-256 de la lista y ticket de la posición sorteada.
+ * lo auditado: tamaño, SHA-256 de la lista y ticket de la posición sorteada. De cada archivo quita los tickets
+ * de las fechas que la auditoría registra como descartadas al confirmarlo.
  *
  * @return array<int, string> La lista recalculada, en el orden en que se sorteó
  */
@@ -78,7 +79,14 @@ function verificarAuditoriaContraArchivos(SorteoAudit $auditoria): array
             ->and(hash('sha256', $contenido))->toBe($importacion['sha256'])
             ->and($importacion['archivo'])->toBe($carga->file_name);
 
+        $anteriores = $tickets;
         leerTicketsSegunEspecificacion($contenido, $tickets);
+
+        foreach (array_diff_key($tickets, $anteriores) as $idTicket => $fecha) {
+            if (in_array($fecha, $importacion['fechas_descartadas'] ?? [], true)) {
+                unset($tickets[$idTicket]);
+            }
+        }
     }
 
     $fechas = $datos['tipo_instancia'] === 'final' ? $datos['fechas_de_venta'] : [$datos['fecha_venta']];
@@ -187,4 +195,24 @@ it('matches every audit with an independent reading of the stored files', functi
         ->and($auditorias[4]->snapshot_data['fechas_de_venta'])->toBe(['2026-12-21', '2026-12-22'])
         ->and(array_column($auditorias[0]->snapshot_data['importaciones'], 'archivo'))->toBe(['AQP_1.txt', 'AQP_2.txt'])
         ->and(InstanciaSorteo::where('sorteo_id', $sorteo->id)->pluck('estado')->unique()->all())->toBe([InstanciaStatus::Finalizada]);
+});
+
+it('matches the audits when the late tickets of a drawn daily were discarded on confirmation', function () {
+    $sorteo = sorteoPoceada();
+    $diaria21 = diariaPoceada($sorteo, '2026-12-21');
+    $diaria22 = diariaPoceada($sorteo, '2026-12-22');
+    $final = finalPoceada($sorteo);
+    $subir = fn (array $lineas, string $nombre): ImportLog => ImportarArchivoPoceada::execute(archivoPoceada($lineas, $nombre), $sorteo)->refresh();
+
+    ConfirmarImportacionPoceada::execute($subir([lineaDeAuditoria(101, '21122026'), lineaDeAuditoria(102, '21122026')], 'AQP_21.txt'));
+    sortear($diaria21);
+    ConfirmarImportacionPoceada::execute($subir([lineaDeAuditoria(103, '21122026'), lineaDeAuditoria(201, '22122026')], 'AQP_22.txt'), ['2026-12-21'], true);
+    ConfirmarImportacionPoceada::execute($subir([lineaDeAuditoria(103, '22122026')], 'AQP_22_bis.txt'));
+    sortear($diaria22);
+    sortear($final);
+
+    $listas = SorteoAudit::orderBy('id')->get()->map(fn (SorteoAudit $auditoria): array => verificarAuditoriaContraArchivos($auditoria))->all();
+
+    expect($listas[1])->toBe(array_map(ticketDeAuditoria(...), [103, 201]))
+        ->and($listas[2])->toBe(array_map(ticketDeAuditoria(...), [101, 102, 103, 201]));
 });

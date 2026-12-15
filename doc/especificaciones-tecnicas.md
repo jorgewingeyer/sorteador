@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `e638ebc` de la rama `main` |
+| Código fuente | Commit `73a6129` de la rama `main` |
 | PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
 | Laravel Framework | 13.46.0 |
 | Laravel Fortify | 1.45.0 |
@@ -65,7 +65,7 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Services/Randomizer/CryptographicRandomizer.php` | Generador (`random_int`) | `8ffb6e147a98842b6d4128a38fc69b8bd150649caab1b262aace620f7f8fd481` |
 | `app/Providers/AppServiceProvider.php` | Asocia el contrato con el generador | `c8ac52ecd7c85516a00b0126821a7ae9faa6c176f18935e0382848de230feed0` |
 | `app/Actions/Sorteo/ExecuteSorteoAction.php` | Procedimiento del sorteo (sección 7) | `7bef33ecf22278e4f95f5e6944be2c97f392a49728ab1d39cbcea7cd71676744` |
-| `app/Actions/Sorteo/ReglasDeModalidad.php` | Reglas de cada modalidad: origen, exclusiones, vigencia de la lista y registro del ganador | `752b47213949308c0dab257af488959814e5ce9711daba5edecd56bf34be5dd2` |
+| `app/Actions/Sorteo/ReglasDeModalidad.php` | Reglas de cada modalidad: origen, exclusiones, vigencia de la lista y registro del ganador | `450fafe9a777fef4f4ce133a6f8259913930a9248b61555ef5f5f8a2f6f90f11` |
 | `app/Actions/Sorteo/VerificarSorteoPosible.php` | Revisión previa al turno | `4b2c2434283d7b44a1f795e038443209253f24662eda26db7390271307cbaec3` |
 | `app/Actions/Sorteo/TurnoDeSorteo.php` | Turno (sección 8) | `372d47c9a2ca8c29af65cbda9a6f7c2bcc53b6eda59a3fbb6bdabd1ec77f8bd1` |
 | `app/Http/Controllers/SorteoController.php` | Pedidos de turno y de sorteo | `935795f43f23b418e393580b659b70bb4634b8de172ebee23fa66c413590002a` |
@@ -79,13 +79,13 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Actions/Poceada/LeerLineaPoceada.php` | Estímulo Poceada: lectura de cada línea | `c63e4cbdfd496d34a28cdcb5ebdbfbb83ee07eace9f47089c79470b8868863ed` |
 | `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `b06631063e49fa97330ad07ec52bf6554f11a06d904e5cc885cbcc714ba7d82d` |
 | `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `96bff426ce4e93b57214fdf6e81cc64b66bf3a26707f2141dfb7f72e10a05d60` |
-| `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `7d612be7f5d66409d078dc50f0d629017bb2f0f0cc7651c7428e6a0672478640` |
+| `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `9394839ab97cd0e1dd6f582e6a45bb1dc1fd90544d9e04bb878bbc8b3c0f985b` |
 | `app/Actions/Poceada/DescartarImportacionPoceada.php` | Estímulo Poceada: descarte | `6f0d81efa8ec96f94372d148c59be6246fbd15b8812d3bb806d9bbb79fdeab83` |
 | `app/Actions/Poceada/ArmarListaPoceada.php` | Estímulo Poceada: lista de la instancia | `ec61a5a0e3f1367741993998de6a888fd13a10027fc0f827acc0e9655cc43089` |
 | `app/Jobs/PrepararListasDeSorteo.php` | Trabajo de la cola que arma las listas | `562ade2358b90c8d791d2549443605a2367a6ea7bd497f34d9cba517f5ab90b6` |
 | `app/Models/InstanciaSorteo.php` | Instancia; arma la final al terminar la última diaria | `1da84964356aa09d217086d0cc54535ca062ef10db7ff2a646526ea5633c5f6f` |
-| `app/Actions/Verificacion/VerificarAuditoria.php` | Verificación de auditorías (sección 9.2) | `02b544112348fa6eafe7c659b97fbce65f75de27c8fa524a58eb2fa318b4b664` |
-| `app/Actions/Verificacion/TicketsDeLosArchivosPoceada.php` | Verificación: lectura de los archivos guardados | `00b3c75199be9479069103218014f89c7f689c4fa467b203e9659e205c38d8cd` |
+| `app/Actions/Verificacion/VerificarAuditoria.php` | Verificación de auditorías (sección 9.2) | `d6c12900eb376dee5dcd0300d3d78203c02306b5a1d0abf7d2d49a4a3e9c51b6` |
+| `app/Actions/Verificacion/TicketsDeLosArchivosPoceada.php` | Verificación: lectura de los archivos guardados | `8714745a06c7c580da47c9d4ac2a2fec630bef7c0edc87ae4f7f46b71e5f7041` |
 | `app/Console/Commands/VerificarSorteo.php` | Comando `sorteo:verificar` | `dd3e6f7ea461f28b9fa47234444a3307a378f61bc45be7506065537b33ac766f` |
 
 Se comprueban en el servidor con `sha256sum <archivo>`.
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `39c4cda765fcc26ef31d3f2e2a5cb99fa630c14872e552959c6e6d2f21214eec`.
+En el commit indicado el resultado es `682f6cf5e03e85557bb33b367fe312566cfc95e9b71d51d7bf047db4deb2171a`.
 
 ## 3. Arquitectura
 
@@ -121,9 +121,10 @@ La cola y la caché no intervienen en la elección del ganador. En Estímulo Poc
 | `instancias_sorteo` | Cada fecha del sorteo: fecha programada, estado (`pendiente` o `finalizada`) y, en padrón, la importación con la que se armó su lista (`import_log_id`). En Estímulo Poceada, además: tipo (`diaria` o `final`), fecha de venta (`fecha_venta`), cuándo se armó la lista (`lista_armada_en`), las fechas de venta con que se armó la de la final (`lista_fechas_de_venta`) y el motivo si no se pudo armar (`lista_error`). Dos instancias de un mismo sorteo no comparten fecha de venta |
 | `premios` | Catálogo de premios |
 | `premio_instancia` | Premios de cada instancia: posición y cantidad. La posición no se repite dentro de una instancia |
-| `import_logs` | Cargas de archivos de origen: nombre, SHA-256 del archivo, filas, estado, errores, usuario y fecha. En Estímulo Poceada, además: ubicación del archivo guardado, resumen por fecha de venta, y quién y cuándo la confirmó o la descartó. Estados: `procesando`, `por_confirmar`, `completada`, `fallida` y `descartada` |
+| `import_logs` | Cargas de archivos de origen: nombre, SHA-256 del archivo, filas, estado, errores, usuario y fecha. En Estímulo Poceada, además: ubicación del archivo guardado, resumen por fecha de venta, quién y cuándo la confirmó o la descartó, y las fechas de venta cuyos tickets se descartaron al confirmarla (`fechas_descartadas`). Estados: `procesando`, `por_confirmar`, `completada`, `fallida` y `descartada` |
 | `inscriptos` | Personas del padrón con su cartón y la última importación en la que figuraron. La combinación de sorteo, documento y cartón es única |
 | `tickets_poceada` | Tickets de Estímulo Poceada: número de ticket, fecha y hora de venta, zona, agencia, subagencia, terminal, sorteo de la apuesta, transacción, importe, cantidad de apuestas, estado, carga de origen y línea del archivo. Un número de ticket figura una sola vez por sorteo |
+| `tickets_poceada_descartados` | Tickets descartados al confirmar una carga porque la diaria de su fecha de venta ya se había sorteado, con los mismos datos que `tickets_poceada`. No participan en ningún sorteo ni cuentan como cargados; se conservan para consultarlos |
 | `participantes_sorteo` | Lista de cada instancia: números de cartón o de ticket. Cada uno figura una sola vez por instancia |
 | `ganadores` | Ganadores: cartón o ticket, titular del padrón o ticket de Estímulo Poceada, premio, posición, usuario y fecha. En PostgreSQL una restricción exige uno de los dos, titular o ticket, y no ambos |
 | `entregas_premios` | Entregas registradas. Una por ganador |
@@ -200,10 +201,16 @@ Los tickets de una carga participan solo después de que un usuario la confirma.
 | Fecha de venta | Dónde juegan |
 |---|---|
 | La de una diaria pendiente | En esa diaria y en la final |
-| La de una diaria ya sorteada | Solo en la final |
+| La de una diaria ya sorteada | Solo en la final, o en ningún sorteo si al confirmar se descartan |
 | El día adicional de la final (sección 5.5) | Solo en la final |
 | Un día sin diaria, entre la primera diaria y la última | En ningún sorteo |
 | Anterior a la primera diaria o posterior a la última | En ningún sorteo |
+
+Una diaria ya se sorteó si finalizó o si tiene algún ganador. Si la carga trae tickets de una diaria ya sorteada, quien confirma elige qué hacer con ellos: sumarlos solo a la final o descartarlos. Al descartarlos esos tickets pasan de `tickets_poceada` a `tickets_poceada_descartados`, se confirma el resto de la carga y las fechas descartadas quedan en `import_logs.fechas_descartadas`. Un ticket descartado no cuenta como cargado: si llega en un archivo posterior, se incorpora con la fecha de venta que traiga.
+
+El desglose de una carga confirmada muestra cuántos tickets se descartaron y detalla los primeros 100, por línea del archivo. La página Participantes de un sorteo Estímulo Poceada lista sus tickets, paginados y ordenados por número: los incorporados, los de cargas por confirmar y los descartados al confirmar, con filtros por carga, fecha de venta y número de ticket. Para cada ticket no descartado indica dónde juega, con las reglas de la tabla anterior; si la diaria de su fecha ya se sorteó, la jugó si su carga se confirmó a más tardar al armarse la lista de esa diaria, la misma regla con que la auditoría registra las cargas de una lista (sección 9.1), y si no, juega solo la final. Es solo de consulta: `ListarTicketsPoceada` no modifica datos.
+
+El panel envía con la confirmación las fechas de venta que mostró con la diaria ya sorteada. `ConfirmarImportacionPoceada` las vuelve a calcular con las instancias y el sorteo bloqueados; si no coinciden, porque mientras tanto se sorteó o se reseteó una diaria, rechaza la confirmación y el panel muestra el desglose actualizado.
 
 Al confirmar, quedan desactualizadas las listas pendientes y sin ganadores que la carga afecta (las diarias de sus fechas de venta y la final) y se encola su armado. Con la final sorteada no se confirma ni se sube ningún archivo.
 
@@ -336,7 +343,7 @@ Cada sorteo guarda un registro en `sorteo_audits`, en la misma transacción que 
 | `snapshot_data.import_log_id` | Padrón: importación con la que se armó la lista |
 | `snapshot_data.tipo_instancia`, `fecha_venta` | Estímulo Poceada: tipo de instancia y fecha de venta |
 | `snapshot_data.lista_armada_en` | Estímulo Poceada: fecha y hora del armado de la lista |
-| `snapshot_data.importaciones` | Estímulo Poceada: cargas confirmadas cuando se armó la lista, con el nombre y el SHA-256 de cada archivo |
+| `snapshot_data.importaciones` | Estímulo Poceada: cargas confirmadas cuando se armó la lista, con el nombre y el SHA-256 de cada archivo y, si al confirmarla se descartaron tickets de diarias ya sorteadas, sus `fechas_descartadas` |
 | `snapshot_data.fechas_de_venta` | Final de Estímulo Poceada: fechas de venta con que se armó la lista |
 | `anulada_en`, `anulada_por_accion_id` | Si un reseteo de ganadores anuló el sorteo: cuándo y qué registro de `registro_acciones` lo hizo |
 
@@ -417,11 +424,11 @@ ORDER BY t.id_ticket;
 Y desde los archivos originales, sin usar la base:
 
 1. Para cada carga citada, `sha256sum` del archivo guardado (`storage/app/private/poceada/<sorteo>/<sha256>.txt`) debe ser igual al SHA-256 de la auditoría.
-2. Se leen los archivos en el orden de carga con las reglas de la sección 5.3: se descartan las líneas anuladas, vacías o con error, y de cada número de ticket vale la primera aparición.
+2. Se leen los archivos en el orden de carga con las reglas de la sección 5.3: se descartan las líneas anuladas, vacías o con error, y de cada número de ticket vale la primera aparición. De una carga con `fechas_descartadas` se quitan, después de leerla, los tickets de esas fechas, que dejan de contar para las cargas siguientes.
 3. Se conservan los tickets de la fecha de venta de la diaria, o de las `fechas_de_venta` de la final, y se ordenan por número de ticket.
 4. Se quitan los ganadores de los sorteos anteriores de la misma instancia con la misma `lista_armada_en`.
 
-El comando `php artisan sorteo:verificar` hace estas comprobaciones sin modificar datos. Acepta el `id` de una auditoría, `--instancia=<id>` o `--sorteo=<id>`. En Estímulo Poceada comprueba los archivos de cada carga, arma la lista desde los archivos y desde `tickets_poceada` y compara N, el SHA-256 y el ganador del índice. En padrón reconstruye la lista según el procedimiento anterior. Informa OK, DIFERENTE o NO VERIFICABLE por comprobación, con el motivo, y termina con código 1 si alguna da DIFERENTE.
+El comando `php artisan sorteo:verificar` hace estas comprobaciones sin modificar datos. Acepta el `id` de una auditoría, `--instancia=<id>` o `--sorteo=<id>`. En Estímulo Poceada comprueba los archivos de cada carga y que sus fechas descartadas en `import_logs` sean las de la auditoría, arma la lista desde los archivos y desde `tickets_poceada` y compara N, el SHA-256 y el ganador del índice. En padrón reconstruye la lista según el procedimiento anterior. Informa OK, DIFERENTE o NO VERIFICABLE por comprobación, con el motivo, y termina con código 1 si alguna da DIFERENTE.
 
 ## 10. Operaciones posteriores al sorteo
 
@@ -576,14 +583,15 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 ### 14.4 Pruebas automáticas y Estímulo Poceada
 
-Del 14 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
+Del 15 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
 
-La suite automática tiene 864 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 885 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|
 | Generador sustituido por uno que devuelve el máximo del rango | En padrón y en las dos instancias de Estímulo Poceada: una sola consulta al generador por sorteo, con el rango 0 a N - 1; el índice registrado es el devuelto, el SHA-256 corresponde a la lista y el ganador es el último de la lista por `id` |
 | Lectura independiente de los archivos | Dos archivos con anulados, reimpresos, errores de seis tipos, repetidos dentro de un archivo y entre archivos y una fecha sin diaria. Dos diarias y la final, con dos premios cada una: las seis auditorías coinciden con la lista recalculada desde los archivos guardados |
+| Confirmación que descarta los tickets de una diaria ya sorteada | Las auditorías de la diaria siguiente y de la final coinciden con la lista recalculada desde los archivos guardados; un ticket descartado que llega en un archivo posterior se incorpora. `sorteo:verificar` da OK, y DIFERENTE si cambian las fechas descartadas en `import_logs` |
 | 8 sorteos simultáneos sobre una instancia con 5 premios | 5 ganadores, sin repetir |
 | 6 instancias del mismo sorteo, sorteadas a la vez, que compiten por 2 cartones | Ningún cartón gana dos veces |
 | 6 pedidos de turno y 6 de sorteo simultáneos | Se otorga un turno y se realiza un sorteo |
@@ -597,8 +605,8 @@ Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de 
 
 | Etapa | Duración |
 |---|---|
-| Armado de la lista | 16,5 a 18,8 s |
-| Sorteo | 2,0 a 2,2 s |
+| Armado de la lista | 15,3 a 19,3 s |
+| Sorteo | 1,9 a 2,4 s |
 
 ## 15. Limitaciones conocidas
 

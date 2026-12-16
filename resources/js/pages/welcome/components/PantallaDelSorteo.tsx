@@ -8,7 +8,6 @@ import { Confetti } from './Confetti';
 import { CountdownOverlay } from './CountdownOverlay';
 import { DrawButton } from './DrawButton';
 import { Footer } from './Footer';
-import { Header } from './Header';
 import { InfoCard } from './InfoCard';
 import { LotteryTitle } from './LotteryTitle';
 import { WinnerCard } from './WinnerCard';
@@ -23,10 +22,13 @@ interface PantallaDelSorteoProps {
     countdown: number | null;
     winner: WinnerResult | null;
     showConfetti: boolean;
-    puedeSortear: boolean;
     isDrawing: boolean;
-    isLocked: boolean;
-    isAuthenticated: boolean;
+    /** Solo en la vista previa. La pantalla al aire no muestra ningún botón: se sortea desde el panel. */
+    controles?: ControlesDelSorteo;
+}
+
+/** Botones para realizar un sorteo y para cerrar al ganador. */
+export interface ControlesDelSorteo {
     onDraw: () => void;
     onClose: () => void;
 }
@@ -41,12 +43,8 @@ export function PantallaDelSorteo({
     countdown,
     winner,
     showConfetti,
-    puedeSortear,
     isDrawing,
-    isLocked,
-    isAuthenticated,
-    onDraw,
-    onClose,
+    controles,
 }: PantallaDelSorteoProps) {
     if (modulo) {
         return (
@@ -57,12 +55,8 @@ export function PantallaDelSorteo({
                 instanciaNombre={instanciaNombre}
                 countdown={countdown}
                 winner={winner}
-                puedeSortear={puedeSortear}
                 isDrawing={isDrawing}
-                isLocked={isLocked}
-                isAuthenticated={isAuthenticated}
-                onDraw={onDraw}
-                onClose={onClose}
+                controles={controles}
             />
         );
     }
@@ -75,9 +69,6 @@ export function PantallaDelSorteo({
             {/* Cuenta regresiva: cubre la pantalla antes del sorteo */}
             <CountdownOverlay value={countdown} />
 
-            {/* Header de navegación */}
-            <Header isAuthenticated={isAuthenticated} />
-
             {/* Contenido principal — oculto cuando hay ganador para no filtrarse bajo WinnerCard */}
             {!winner && (
                 <main className="relative z-0 flex flex-1 flex-col items-center justify-center px-8 py-4">
@@ -85,12 +76,10 @@ export function PantallaDelSorteo({
                         title={sorteoNombre}
                         subtitle={instanciaNombre}
                     />
-                    {puedeSortear && (
+                    {controles && (
                         <DrawButton
-                            onClick={onDraw}
+                            onClick={controles.onDraw}
                             isDrawing={isDrawing || countdown !== null}
-                            isLocked={isLocked}
-                            isAuthenticated={isAuthenticated}
                         />
                     )}
                     {!isDrawing && <InfoCard modalidad={modalidad} />}
@@ -101,7 +90,9 @@ export function PantallaDelSorteo({
             <Footer />
 
             {/* WinnerCard: pantalla completa sobre todo el contenido */}
-            {winner && <WinnerCard winner={winner} onClose={onClose} />}
+            {winner && (
+                <WinnerCard winner={winner} onClose={controles?.onClose} />
+            )}
         </>
     );
 }

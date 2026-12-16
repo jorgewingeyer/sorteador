@@ -30,6 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->authenticateSessions();
 
+        // Quien ya inició sesión y abre el ingreso va al panel.
+        $middleware->redirectUsersTo(fn (): string => config('fortify.home'));
+
         $middleware->alias([
             'contrasena.vigente' => ExigirCambioDeContrasena::class,
         ]);

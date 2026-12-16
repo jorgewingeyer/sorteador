@@ -1,10 +1,8 @@
-import { useDrawTurn } from '@/hooks/useDrawTurn';
 import {
     useScreenState,
     type LiveDraw,
     type ScreenState,
 } from '@/hooks/useScreenState';
-import { mostrarError } from '@/lib/mensajes';
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { FasePantalla } from '../disenos/cambio';
@@ -40,7 +38,6 @@ interface UseRaffleProps {
 
 interface UseRaffleReturn {
     isDrawing: boolean;
-    isLocked: boolean;
     winner: WinnerResult | null;
     showConfetti: boolean;
     countdown: number | null;
@@ -50,8 +47,6 @@ interface UseRaffleReturn {
     modalidadRecibida: Modalidad | null;
     /** La instancia del sorteo que se muestra (cuenta o ganador); `null` en el inicio. */
     instanciaEnPantalla: string | null;
-    handleDraw: () => Promise<void>;
-    resetRaffle: () => void;
 }
 
 /**
@@ -66,10 +61,8 @@ const isTurnOver = (draw: LiveDraw) =>
     draw.transcurrido_ms >= draw.segundos * 1000;
 
 /**
- * Pantalla principal del sorteo. Muestra los sorteos iniciados acá y también los que se inician
- * desde la administración, en cualquier computadora.
- *
- * El turno se toma antes de la cuenta regresiva y el ganador se sortea al terminarla.
+ * Pantalla del sorteo. Muestra los sorteos que se inician desde el panel, en cualquier computadora:
+ * la cuenta regresiva y, al terminarla, el ganador, que queda hasta el sorteo siguiente.
  */
 export function useRaffle({
     instanciaSorteoId,
@@ -88,8 +81,6 @@ export function useRaffle({
     const [instanciaEnPantalla, setInstanciaEnPantalla] = useState<
         string | null
     >(null);
-    const { isLocked, applyLive, takeTurn, draw } =
-        useDrawTurn(instanciaSorteoId);
 
     // El diseño puede cambiar justo antes de la cuenta: cada paso usa el presentador vigente
     const presentadorRef = useRef(presentador);
@@ -103,23 +94,7 @@ export function useRaffle({
     const shownDrawId = useRef<string | null>(null);
     const isFirstState = useRef(true);
 
-    const resetRaffle = () => {
-        setWinner(null);
-        setShowConfetti(false);
-        setInstanciaEnPantalla(null);
-    };
-
-    // Sin alert: un cuadro del navegador taparía la pantalla que está al aire
-    const showError = (error: unknown) => {
-        console.error('Error:', error);
-        mostrarError(
-            error instanceof Error
-                ? error.message
-                : 'Hubo un error al realizar el sorteo. Vuelve a intentarlo.',
-        );
-    };
-
-    /** Ignora el pedido si ya hay un sorteo corriendo en esta pantalla, incluso antes de que se apague el botón. */
+    /** Ignora el sorteo si ya hay otro corriendo en esta pantalla. */
     const exclusively = async (task: () => Promise<void>) => {
         if (isBusy.current) return;
 
@@ -168,18 +143,6 @@ export function useRaffle({
         }
     };
 
-    const handleDraw = () =>
-        exclusively(async () => {
-            try {
-                const turn = await takeTurn();
-                await runDrawAnimation(turn.id, instanciaNombre ?? null, () =>
-                    draw(turn.turno),
-                );
-            } catch (error) {
-                showError(error);
-            }
-        });
-
     const waitForResult = async (id: string): Promise<WinnerResult> => {
         const deadline = Date.now() + RESULT_TIMEOUT_MS;
 
@@ -212,7 +175,6 @@ export function useRaffle({
 
         isFirstState.current = false;
         live.current = draw;
-        applyLive(draw);
 
         // Si se cambia la modalidad del sorteo activo, los textos previos al sorteo la siguen sin recargar
         if (state.sorteo?.modalidad) {
@@ -265,7 +227,6 @@ export function useRaffle({
 
     return {
         isDrawing,
-        isLocked,
         winner,
         showConfetti,
         countdown,
@@ -273,7 +234,5 @@ export function useRaffle({
         pantallaRecibida,
         modalidadRecibida,
         instanciaEnPantalla,
-        handleDraw,
-        resetRaffle,
     };
 }

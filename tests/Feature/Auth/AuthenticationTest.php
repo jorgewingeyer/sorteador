@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
 use Symfony\Component\HttpFoundation\Cookie;
 
@@ -10,6 +11,17 @@ test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
     $response->assertStatus(200);
+});
+
+test('the home page is the login screen', function () {
+    $this->get(route('home'))->assertInertia(fn (AssertableInertia $page) => $page->component('auth/login'));
+});
+
+test('signed-in users opening the home page or the login go to the panel', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('home'))->assertRedirect(route('sorteo', absolute: false));
+    $this->get(route('login'))->assertRedirect(route('sorteo', absolute: false));
 });
 
 test('users can authenticate using the login screen', function () {

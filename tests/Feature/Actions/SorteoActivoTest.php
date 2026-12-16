@@ -3,6 +3,7 @@
 use App\Actions\Sorteo\StoreSorteo;
 use App\Actions\Sorteo\ToggleSorteoStatus;
 use App\Models\Sorteo;
+use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
@@ -20,7 +21,8 @@ it('shows the newest sorteo when old data has several active ones', function () 
     Sorteo::create(['nombre' => 'Nuevo', 'instancias_por_sorteo' => 1, 'is_active' => true]);
     $viejo->update(['descripcion' => 'tocado después']);
 
-    $this->get(route('home'))
+    $this->actingAs(User::factory()->create())
+        ->get(route('pantalla.en-vivo'))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('sorteoNombre', 'Nuevo'));
 });
 

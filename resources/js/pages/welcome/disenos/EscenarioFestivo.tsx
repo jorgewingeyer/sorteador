@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import type { RefObject } from 'react';
-import { Header } from '../components';
+import type { ControlesDelSorteo } from '../components/PantallaDelSorteo';
 import type { WinnerResult } from '../types';
 import { textosDelGanador } from '../utils/textos-modalidad';
 import type { Tema } from './catalogo';
@@ -13,17 +13,14 @@ interface EscenarioFestivoProps {
     instanciaNombre?: string | null;
     countdown: number | null;
     winner: WinnerResult | null;
-    puedeSortear: boolean;
     isDrawing: boolean;
-    isLocked: boolean;
-    isAuthenticated: boolean;
-    onDraw: () => void;
-    onClose: () => void;
+    /** Solo en la vista previa: la pantalla al aire no muestra ningún botón. */
+    controles?: ControlesDelSorteo;
 }
 
 /**
  * Pantalla de un diseño festivo: la escena animada y, encima, lo común a todos
- * (logos, nombres, botón, cuenta y datos del ganador). El número ganador lo dibuja la escena.
+ * (logos, nombres, cuenta y datos del ganador). El número ganador lo dibuja la escena.
  */
 export function EscenarioFestivo({
     tema,
@@ -32,12 +29,8 @@ export function EscenarioFestivo({
     instanciaNombre,
     countdown,
     winner,
-    puedeSortear,
     isDrawing,
-    isLocked,
-    isAuthenticated,
-    onDraw,
-    onClose,
+    controles,
 }: EscenarioFestivoProps) {
     const enReposo = !isDrawing && countdown === null && !winner;
     const clases = cn(
@@ -49,8 +42,6 @@ export function EscenarioFestivo({
     return (
         <div className={clases} data-theme={tema}>
             <div className="scene" ref={raizRef} />
-
-            {enReposo && <Header isAuthenticated={isAuthenticated} />}
 
             <div className={cn('hud', !enReposo && 'compact')}>
                 <div className="logos">
@@ -69,18 +60,14 @@ export function EscenarioFestivo({
                 <h2 className="subtitle">
                     {instanciaNombre || 'Lotería Chaqueña'}
                 </h2>
-                {isAuthenticated && puedeSortear && (
+                {controles && (
                     <button
                         className="draw-btn"
                         type="button"
-                        onClick={onDraw}
-                        disabled={isDrawing || isLocked}
+                        onClick={controles.onDraw}
+                        disabled={isDrawing}
                     >
-                        {isDrawing
-                            ? 'SORTEANDO...'
-                            : isLocked
-                              ? 'ESPERE...'
-                              : 'REALIZAR SORTEO'}
+                        {isDrawing ? 'SORTEANDO...' : 'REALIZAR SORTEO'}
                     </button>
                 )}
             </div>
@@ -146,9 +133,15 @@ export function EscenarioFestivo({
                 </div>
             )}
 
-            <button className="stage-new" type="button" onClick={onClose}>
-                ✕ Nuevo sorteo
-            </button>
+            {controles && (
+                <button
+                    className="stage-new"
+                    type="button"
+                    onClick={controles.onClose}
+                >
+                    ✕ Nuevo sorteo
+                </button>
+            )}
         </div>
     );
 }

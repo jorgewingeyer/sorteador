@@ -15,7 +15,7 @@ Este manual explica cómo preparar un sorteo, realizarlo en vivo y registrar la 
 7. [Estímulo Poceada: cargar los tickets](#7-estímulo-poceada-cargar-los-tickets)
 8. [Cargar los premios](#8-cargar-los-premios)
 9. [Activar el sorteo](#9-activar-el-sorteo)
-10. [Preparar la pantalla principal](#10-preparar-la-pantalla-principal)
+10. [Preparar la pantalla del sorteo](#10-preparar-la-pantalla-del-sorteo)
 11. [Realizar el sorteo](#11-realizar-el-sorteo)
 12. [Entregar los premios](#12-entregar-los-premios)
 13. [Otras tareas](#13-otras-tareas)
@@ -32,7 +32,7 @@ Cada sorteo tiene una **modalidad**, que define quiénes participan:
 
 ## 2. Ingreso al sistema
 
-Abrir la dirección del sistema, presionar **Iniciar Sesión** e ingresar el correo y la contraseña. Si la cuenta tiene activada la verificación en dos pasos, el sistema pide además el código de la aplicación del teléfono.
+Abrir la dirección del sistema e ingresar el correo y la contraseña. Si la cuenta tiene activada la verificación en dos pasos, el sistema pide además el código de la aplicación del teléfono.
 
 ![Pantalla de ingreso](imagenes/01-ingreso.png)
 
@@ -55,10 +55,10 @@ El botón **Continuar** o **Abrir** lleva a la página del sorteo. **Ocultar** s
 ## 4. Crear un sorteo
 
 1. Presionar **Nuevo sorteo**.
-2. Escribir el nombre. Es el que se ve en la pantalla principal durante la transmisión.
+2. Escribir el nombre. Es el que se ve en la pantalla del sorteo durante la transmisión.
 3. Elegir la **Modalidad**: **Padrón CSV** o **Estímulo Poceada**.
 4. Completar el nombre y la fecha de cada instancia. **Agregar otra** propone el día siguiente a la misma hora. Para quitar una, usar la cruz. En Estímulo Poceada, indicar también si es una diaria o la final y, en cada diaria, su fecha de venta.
-5. Si el sorteo lleva un diseño propio para la pantalla principal, elegirlo en **Diseño de la pantalla**. Si no, dejar **Usar el general** (ver [Diseño y sonido](#diseño-y-sonido)).
+5. Si el sorteo lleva un diseño propio para la pantalla, elegirlo en **Diseño de la pantalla**. Si no, dejar **Usar el general** (ver [Diseño y sonido](#diseño-y-sonido)).
 6. Presionar **Crear y continuar**.
 
 ![Nuevo sorteo](imagenes/03-nuevo-sorteo.png)
@@ -223,25 +223,28 @@ Las instancias que ya tienen ganadores no se pueden elegir. Para agregar o quita
 
 ## 9. Activar el sorteo
 
-Solo puede haber un sorteo activo a la vez. El activo es el que se muestra en la pantalla principal y el único que se puede sortear.
+Solo puede haber un sorteo activo a la vez. El activo es el que se muestra en la pantalla del sorteo y el único que se puede sortear.
 
 El primer sorteo que se crea queda activo. Para cambiarlo, abrir la página del otro sorteo y presionar **Activar sorteo**: el anterior se desactiva. La página indica cuál es el activo en ese momento.
 
-## 10. Preparar la pantalla principal
+## 10. Preparar la pantalla del sorteo
 
-La pantalla principal es la que se transmite. Se abre en la dirección del sistema, sin iniciar sesión.
+La pantalla del sorteo es la que se transmite por la televisión o el proyector. Muestra el sorteo activo, la cuenta regresiva y el número ganador, sin ningún botón.
 
-![Pantalla principal](imagenes/07-pantalla-principal.jpg)
+![Pantalla del sorteo](imagenes/07-pantalla-principal.jpg)
 
-1. En la computadora que se transmite, abrir la dirección del sistema sin iniciar sesión, por ejemplo en una ventana privada. Así no se ven el botón de sortear ni el acceso al panel.
-2. Hacer un clic en cualquier lugar de la pantalla. Los navegadores no reproducen sonido hasta que hay una interacción.
-3. Dejar la ventana abierta y a la vista. Sigue al sorteo activo sin necesidad de recargarla.
+1. En la computadora que se transmite, ingresar al sistema y presionar **Pantalla del sorteo**, al pie del menú. La pantalla se abre en una pestaña nueva.
+2. Llevar esa pestaña a la televisión o al proyector.
+3. Hacer un clic en cualquier lugar de la pantalla. Los navegadores no reproducen sonido hasta que hay una interacción.
+4. Dejar la pestaña abierta y a la vista. Sigue al sorteo activo sin necesidad de recargarla.
 
-La operación se hace desde otra computadora o ventana, con la sesión iniciada.
+El sorteo se realiza desde el panel, en otra pestaña de la misma computadora o en otra computadora (ver [Realizar el sorteo](#11-realizar-el-sorteo)).
+
+La pantalla exige la sesión iniciada. Si se abre su dirección sin sesión, el sistema pide ingresar y después la muestra. Si la sesión de la computadora que transmite se cierra por falta de uso, la pantalla sigue mostrando los sorteos, pero al pasar a otra instancia o a otro sorteo muestra la pantalla de ingreso. Usar el panel en esa misma computadora mantiene la sesión abierta.
 
 ### Diseño y sonido
 
-La pantalla principal puede mostrarse con distintos diseños según la ocasión. El diseño cambia la animación de la cuenta regresiva y del número ganador, los colores y el sonido. No cambia el sorteo.
+La pantalla del sorteo puede mostrarse con distintos diseños según la ocasión. El diseño cambia la animación de la cuenta regresiva y del número ganador, los colores y el sonido. No cambia el sorteo.
 
 En el menú, **Pantalla** reúne los ajustes:
 
@@ -254,7 +257,7 @@ Los cambios se aplican al presionar **Guardar**.
 
 Un sorteo puede tener su propio diseño: se elige en **Diseño de la pantalla** al crearlo, o después con **Editar nombre** en su página. La opción **Usar el general** deja el de la página **Pantalla**.
 
-Las pantallas abiertas cambian solas, sin recargarlas, en uno o dos segundos. Si el cambio llega durante un sorteo, se aplica después: al cerrar el ganador o al comenzar el sorteo siguiente.
+Las pantallas abiertas cambian solas, sin recargarlas, en uno o dos segundos. Si el cambio llega durante un sorteo o con un ganador en pantalla, se aplica al comenzar el sorteo siguiente.
 
 Los diseños disponibles son **Clásico**, **Urna de sorteo**, **Bolillero clásico**, **Máquina de aire**, los tres de Navidad (**Regalo sorpresa**, **Esferas del árbol** y **Árbol de luces**) y **Año Nuevo · Reloj y fuegos artificiales**. Todos, salvo el Clásico y Esferas del árbol, usan animaciones en tres dimensiones. Si la computadora no puede mostrarlas, los diseños de Navidad usan una versión más simple y los demás muestran el Clásico. Si un diseño no carga, también muestra el Clásico. En todos los casos el número ganador aparece igual.
 
@@ -268,17 +271,17 @@ El navegador reproduce sonido recién después de un clic en la página. Vale ta
 
 ![Instancia lista para sortear](imagenes/06-instancia.png)
 
-En la pantalla principal comienza la cuenta regresiva. Al terminar se realiza el sorteo y aparece el número ganador: el cartón o, en Estímulo Poceada, el ticket con su punto de venta. En el panel, el ganador se agrega a la lista sin recargar la página.
+En la pantalla del sorteo comienza la cuenta regresiva. Al terminar se realiza el sorteo y aparece el número ganador: el cartón o, en Estímulo Poceada, el ticket con su punto de venta. En el panel, el ganador se agrega a la lista sin recargar la página.
 
-![Cartón ganador en la pantalla principal](imagenes/08-pantalla-ganador.jpg)
+![Cartón ganador en la pantalla del sorteo](imagenes/08-pantalla-ganador.jpg)
 
 Los números de más de siete cifras se muestran en grupos de tres para facilitar la lectura. La separación no forma parte del número.
 
 Mientras dura el sorteo, desde la cuenta regresiva hasta que se muestra el resultado, el botón queda bloqueado en todas las computadoras para que no se superpongan dos sorteos. En ese lapso el sistema tampoco acepta cambios en ese sorteo, como subir o confirmar archivos, modificar instancias o premios, o resetear ganadores: responde que hay un sorteo en curso. Cuando el botón vuelve a habilitarse se puede sortear el premio siguiente.
 
-El número ganador queda en la pantalla principal hasta el próximo sorteo.
+El número ganador queda en la pantalla del sorteo hasta el próximo sorteo.
 
-Cuando se sortearon todos los premios, la instancia finaliza y la pantalla principal pasa a la siguiente.
+Cuando se sortearon todos los premios, la instancia finaliza y la pantalla del sorteo pasa a la siguiente.
 
 Una instancia se puede sortear desde el día programado, a cualquier hora. No se puede sortear antes.
 
@@ -390,4 +393,4 @@ La cuenta del administrador no se puede desactivar ni restablecer desde esta sec
 
 Si la importación no avanza o las listas no se preparan, avisar al equipo técnico: el proceso que las ejecuta puede estar detenido.
 
-Si la pantalla principal no reacciona, recargarla y hacer un clic sobre ella. Un sorteo ya realizado no se pierde: el ganador figura en la pantalla de la instancia.
+Si la pantalla del sorteo no reacciona, recargarla y hacer un clic sobre ella. Un sorteo ya realizado no se pierde: el ganador figura en la pantalla de la instancia.

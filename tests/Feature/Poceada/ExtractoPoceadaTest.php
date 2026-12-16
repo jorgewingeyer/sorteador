@@ -44,7 +44,8 @@ function finalizarParaExtracto(InstanciaSorteo $instancia, string $fechaEjecucio
 }
 
 /**
- * Diaria del lunes 21/12/2026, finalizada, con cuatro ganadores en dos zonas.
+ * Diaria de los tickets vendidos el lunes 21/12/2026, sorteada el martes 22 a la mañana, con cuatro ganadores en
+ * dos zonas.
  */
 function diariaConGanadores(Sorteo $sorteo): InstanciaSorteo
 {
@@ -56,15 +57,15 @@ function diariaConGanadores(Sorteo $sorteo): InstanciaSorteo
     ganadorDelExtracto($diaria, '000000000000000013', 2, 1, 755, 0);
     ganadorDelExtracto($diaria, '000000000000000014', 2, 3, 196, 11);
 
-    return finalizarParaExtracto($diaria, '2026-12-21 21:00:00');
+    return finalizarParaExtracto($diaria, '2026-12-22 10:00:00');
 }
 
-it('lists the winners of a daily by zone, in the order of the prizes', function () {
+it('lists the winners of a daily by zone, under the sale date of its tickets', function () {
     $diaria = diariaConGanadores(sorteoPoceada());
 
     expect(ExtractoPoceada::execute($diaria))->toBe([
-        'dia' => 'LUNES',
-        'fecha' => '21/12/26',
+        'dia' => 'MARTES',
+        'fecha' => '22/12/26',
         'titulo' => 'SORTEO ESTÍMULO DE POCEADA DEL 21/12/26',
         'secciones' => [
             [
@@ -89,13 +90,14 @@ it('lists the winners of a daily by zone, in the order of the prizes', function 
     ]);
 });
 
-it('lists every daily and then the final in the final extract', function () {
+it('lists every daily by sale date and then the final in the final extract', function () {
     $sorteo = sorteoPoceada();
     $lunes = diariaConGanadores($sorteo);
     cargaPoceada($sorteo, ['2026-12-22' => ['000000000000000021']]);
     $martes = diariaPoceada($sorteo, '2026-12-22');
     ganadorDelExtracto($martes, '000000000000000021', 1, 9, 441, 1);
-    finalizarParaExtracto($martes, '2026-12-22 21:00:00');
+    // Sorteada antes que la del lunes: las partes siguen la fecha de venta, no la del sorteo
+    finalizarParaExtracto($martes, '2026-12-22 09:00:00');
     $final = finalPoceada($sorteo);
     ganadorDelExtracto($final, '000000000000000012', 1, 3, 73, 5);
     finalizarParaExtracto($final, '2026-12-26 21:00:00');

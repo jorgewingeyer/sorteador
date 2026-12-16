@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * ExtractoPoceada
  *
- * Datos del extracto de ganadores de Estímulo Poceada. El de una diaria lista sus ganadores; el de la final,
- * los de todas las instancias del sorteo: cada diaria en orden y la final al cierre. En cada parte los
+ * Datos del extracto de ganadores de Estímulo Poceada. El de una diaria lista sus ganadores y su título lleva
+ * la fecha de venta de los tickets que participan; arriba va el día del sorteo. El de la final lista los de
+ * todas las instancias del sorteo: cada diaria por fecha de venta y la final al cierre. En cada parte los
  * ganadores se agrupan por zona de venta y, dentro de la zona, siguen el orden de los premios y del sorteo.
  * Solo lee: no cambia nada.
  */
@@ -41,6 +42,7 @@ abstract class ExtractoPoceada extends Action
     public static function execute(InstanciaSorteo $instancia): array
     {
         $fecha = self::fechaDelSorteo($instancia);
+        $fechaDeLosTickets = self::fechaDeLaParte($instancia);
         $esFinal = $instancia->esFinal();
 
         $instancias = $esFinal
@@ -57,16 +59,16 @@ abstract class ExtractoPoceada extends Action
             'fecha' => $fecha?->format('d/m/y'),
             'titulo' => $esFinal
                 ? 'EXTRACTO FINAL DEL SORTEO ESTÍMULO DE POCEADA'
-                : 'SORTEO ESTÍMULO DE POCEADA'.($fecha ? ' DEL '.$fecha->format('d/m/y') : ''),
+                : 'SORTEO ESTÍMULO DE POCEADA'.($fechaDeLosTickets ? ' DEL '.$fechaDeLosTickets->format('d/m/y') : ''),
             'secciones' => $secciones,
             'firmantes' => self::firmantes($instancia->sorteo),
             'archivo' => ($esFinal ? 'extracto-final-poceada-' : 'extracto-poceada-')
-                .($fecha ? $fecha->format('Y-m-d') : 'instancia-'.$instancia->id).'.pdf',
+                .($fechaDeLosTickets ? $fechaDeLosTickets->format('Y-m-d') : 'instancia-'.$instancia->id).'.pdf',
         ];
     }
 
     /**
-     * Instancias del sorteo con ganadores: las diarias por fecha y la final al cierre.
+     * Instancias del sorteo con ganadores: las diarias por fecha de venta y la final al cierre.
      *
      * @return Collection<int, InstanciaSorteo>
      */
@@ -78,7 +80,7 @@ abstract class ExtractoPoceada extends Action
             ->get()
             ->sortBy([
                 fn (InstanciaSorteo $a, InstanciaSorteo $b): int => $a->esFinal() <=> $b->esFinal(),
-                fn (InstanciaSorteo $a, InstanciaSorteo $b): int => self::fechaDelSorteo($a)?->getTimestamp() <=> self::fechaDelSorteo($b)?->getTimestamp(),
+                fn (InstanciaSorteo $a, InstanciaSorteo $b): int => self::fechaDeLaParte($a)?->getTimestamp() <=> self::fechaDeLaParte($b)?->getTimestamp(),
                 fn (InstanciaSorteo $a, InstanciaSorteo $b): int => $a->id <=> $b->id,
             ]);
     }
@@ -139,14 +141,24 @@ abstract class ExtractoPoceada extends Action
     }
 
     /**
-     * Título de cada parte del extracto final, por ejemplo "DIARIA DEL LUNES 21/12/26".
+     * Título de cada parte del extracto final, por ejemplo "DIARIA DEL LUNES 21/12/26" para la diaria de los
+     * tickets vendidos ese día.
      */
     private static function tituloDeLaParte(InstanciaSorteo $instancia): string
     {
-        $fecha = self::fechaDelSorteo($instancia);
+        $fecha = self::fechaDeLaParte($instancia);
         $tipo = $instancia->esFinal() ? 'FINAL' : 'DIARIA';
 
         return $fecha ? "{$tipo} DEL ".self::dia($fecha).' '.$fecha->format('d/m/y') : $tipo;
+    }
+
+    /**
+     * Fecha que identifica a la parte: en una diaria, la de venta de sus tickets; en la final, que reúne
+     * tickets de varios días, la del sorteo.
+     */
+    private static function fechaDeLaParte(InstanciaSorteo $instancia): ?CarbonInterface
+    {
+        return $instancia->esFinal() ? self::fechaDelSorteo($instancia) : ($instancia->fecha_venta ?? self::fechaDelSorteo($instancia));
     }
 
     /**

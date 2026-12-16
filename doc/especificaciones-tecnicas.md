@@ -117,7 +117,7 @@ La cola y la caché no intervienen en la elección del ganador. En Estímulo Poc
 
 | Tabla | Contenido |
 |---|---|
-| `sorteos` | Sorteo: nombre, modalidad (`padron` o `poceada`), si está activo (`is_active`), si se ocultó de los listados, cuándo (`hidden_at`), y el diseño de la pantalla principal (`diseno`). Sin diseño propio, el sorteo usa el diseño general |
+| `sorteos` | Sorteo: nombre, modalidad (`padron` o `poceada`), si está activo (`is_active`), si se ocultó de los listados, cuándo (`hidden_at`), el diseño de la pantalla principal (`diseno`) y, en Estímulo Poceada, el nombre y el cargo de quienes firman el extracto de ganadores (`firmante_1_nombre`, `firmante_1_cargo`, `firmante_2_nombre` y `firmante_2_cargo`). Sin diseño propio, el sorteo usa el diseño general |
 | `instancias_sorteo` | Cada fecha del sorteo: fecha programada, estado (`pendiente` o `finalizada`) y, en padrón, la importación con la que se armó su lista (`import_log_id`). En Estímulo Poceada, además: tipo (`diaria` o `final`), fecha de venta (`fecha_venta`), cuándo se armó la lista (`lista_armada_en`), las fechas de venta con que se armó la de la final (`lista_fechas_de_venta`) y el motivo si no se pudo armar (`lista_error`). Dos instancias de un mismo sorteo no comparten fecha de venta |
 | `premios` | Catálogo de premios |
 | `premio_instancia` | Premios de cada instancia: posición y cantidad. La posición no se repite dentro de una instancia |
@@ -434,6 +434,8 @@ El comando `php artisan sorteo:verificar` hace estas comprobaciones sin modifica
 
 **Entrega.** Se registran fecha, nombre y documento de quien recibe, observaciones y una foto opcional, que se guarda en el almacenamiento privado y solo se ve con sesión iniciada. Hay una entrega por cartón y premio, aunque el cartón tenga varios titulares. En Estímulo Poceada cobra quien presenta el ticket: su nombre y su documento son obligatorios. El sistema emite un comprobante en PDF.
 
+**Extracto de Estímulo Poceada.** Una instancia de Estímulo Poceada finalizada y con ganadores emite su extracto en PDF (`GET /instancias/{instancia}/extracto`, con sesión iniciada). El de una diaria lista sus ganadores; el de la final, los de todas las instancias del sorteo, cada diaria por fecha y la final al cierre. Los ganadores se ordenan por zona de venta y, dentro de la zona, por la posición del premio y el orden del sorteo. Cada uno figura con su número de ticket, zona, agencia, subagencia y premio. Al pie hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo; sin cargo, DIRECCIÓN DE QUINIELA y JEFE DE SALA. El extracto solo lee datos ya registrados: no cambia nada.
+
 **Edición.** El nombre y la fecha de una instancia se pueden corregir hasta que finaliza; en Estímulo Poceada también el tipo y la fecha de venta, lo que desactualiza las listas afectadas. Los premios ya sorteados no se pueden quitar, y los premios de una instancia con ganadores no se pueden reemplazar. Si al quitar un premio no queda ninguno pendiente en una instancia con ganadores, la instancia finaliza y queda registrado en `registro_acciones`.
 
 **Cierre de una instancia.** Una instancia con al menos un ganador que ya no puede completar sus premios (por ejemplo, una diaria con menos tickets que premios) se finaliza a mano, con un motivo. Los premios sin sortear quedan sin ganador. Queda registrado en `registro_acciones` y, en Estímulo Poceada, se arman las listas que esperaban a esa instancia.
@@ -583,9 +585,9 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 ### 14.4 Pruebas automáticas y Estímulo Poceada
 
-Del 15 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
+Del 16 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
 
-La suite automática tiene 885 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 894 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|
@@ -605,8 +607,8 @@ Medición de la final de Estímulo Poceada con 1.200.000 tickets de 5 fechas de 
 
 | Etapa | Duración |
 |---|---|
-| Armado de la lista | 15,3 a 19,3 s |
-| Sorteo | 1,9 a 2,4 s |
+| Armado de la lista | 15,1 a 15,7 s |
+| Sorteo | 1,9 a 2,0 s |
 
 ## 15. Limitaciones conocidas
 

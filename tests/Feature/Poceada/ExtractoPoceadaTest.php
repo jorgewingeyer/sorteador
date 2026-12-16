@@ -1,0 +1,202 @@
+<?php
+
+use App\Actions\Poceada\ExtractoPoceada;
+use App\Enums\InstanciaStatus;
+use App\Models\Ganador;
+use App\Models\Inscripto;
+use App\Models\InstanciaSorteo;
+use App\Models\Sorteo;
+use App\Models\TicketPoceada;
+use App\Models\User;
+use Illuminate\Support\Facades\Queue;
+
+beforeEach(function () {
+    // Finalizar una instancia de Poceada encola el armado de las listas, que estas pruebas no necesitan
+    Queue::fake();
+});
+
+/**
+ * Registra como ganador del premio en la posición dada al ticket indicado, vendido en la zona, agencia y
+ * subagencia dadas.
+ */
+function ganadorDelExtracto(InstanciaSorteo $instancia, string $idTicket, int $posicion, int $zona, int $agencia, int $subagencia): Ganador
+{
+    $ticket = TicketPoceada::where('id_ticket', $idTicket)->sole();
+    $ticket->update(['zona' => $zona, 'agencia' => $agencia, 'subagencia' => $subagencia]);
+
+    return Ganador::create([
+        'instancia_sorteo_id' => $instancia->id,
+        'carton_number' => $idTicket,
+        'premio_instancia_id' => $instancia->premiosInstancia()->where('posicion', $posicion)->sole()->id,
+        'winning_position' => $posicion,
+        'ticket_poceada_id' => $ticket->id,
+    ]);
+}
+
+/**
+ * Finaliza la instancia como sorteada en la fecha y hora dadas.
+ */
+function finalizarParaExtracto(InstanciaSorteo $instancia, string $fechaEjecucion): InstanciaSorteo
+{
+    $instancia->update(['estado' => InstanciaStatus::Finalizada, 'fecha_ejecucion' => $fechaEjecucion]);
+
+    return $instancia->refresh();
+}
+
+/**
+ * Diaria del lunes 21/12/2026, finalizada, con cuatro ganadores en dos zonas.
+ */
+function diariaConGanadores(Sorteo $sorteo): InstanciaSorteo
+{
+    cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000011', '000000000000000012', '000000000000000013', '000000000000000014']]);
+    $diaria = diariaPoceada($sorteo, '2026-12-21', [1, 3]);
+
+    ganadorDelExtracto($diaria, '000000000000000011', 2, 3, 645, 0);
+    ganadorDelExtracto($diaria, '000000000000000012', 1, 3, 73, 5);
+    ganadorDelExtracto($diaria, '000000000000000013', 2, 1, 755, 0);
+    ganadorDelExtracto($diaria, '000000000000000014', 2, 3, 196, 11);
+
+    return finalizarParaExtracto($diaria, '2026-12-21 21:00:00');
+}
+
+it('lists the winners of a daily by zone, in the order of the prizes', function () {
+    $diaria = diariaConGanadores(sorteoPoceada());
+
+    expect(ExtractoPoceada::execute($diaria))->toBe([
+        'dia' => 'LUNES',
+        'fecha' => '21/12/26',
+        'titulo' => 'SORTEO ESTÍMULO DE POCEADA DEL 21/12/26',
+        'secciones' => [
+            [
+                'titulo' => null,
+                'zonas' => [
+                    ['zona' => 1, 'ganadores' => [
+                        ['ticket' => '000 000 000 000 000 013', 'agencia' => 755, 'subagencia' => 0, 'premio' => 'Premio 2'],
+                    ]],
+                    ['zona' => 3, 'ganadores' => [
+                        ['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'premio' => 'Premio 1'],
+                        ['ticket' => '000 000 000 000 000 011', 'agencia' => 645, 'subagencia' => 0, 'premio' => 'Premio 2'],
+                        ['ticket' => '000 000 000 000 000 014', 'agencia' => 196, 'subagencia' => 11, 'premio' => 'Premio 2'],
+                    ]],
+                ],
+            ],
+        ],
+        'firmantes' => [
+            ['nombre' => '', 'cargo' => 'DIRECCIÓN DE QUINIELA'],
+            ['nombre' => '', 'cargo' => 'JEFE DE SALA'],
+        ],
+        'archivo' => 'extracto-poceada-2026-12-21.pdf',
+    ]);
+});
+
+it('lists every daily and then the final in the final extract', function () {
+    $sorteo = sorteoPoceada();
+    $lunes = diariaConGanadores($sorteo);
+    cargaPoceada($sorteo, ['2026-12-22' => ['000000000000000021']]);
+    $martes = diariaPoceada($sorteo, '2026-12-22');
+    ganadorDelExtracto($martes, '000000000000000021', 1, 9, 441, 1);
+    finalizarParaExtracto($martes, '2026-12-22 21:00:00');
+    $final = finalPoceada($sorteo);
+    ganadorDelExtracto($final, '000000000000000012', 1, 3, 73, 5);
+    finalizarParaExtracto($final, '2026-12-26 21:00:00');
+
+    $extracto = ExtractoPoceada::execute($final);
+
+    expect($extracto['dia'])->toBe('SÁBADO')
+        ->and($extracto['fecha'])->toBe('26/12/26')
+        ->and($extracto['titulo'])->toBe('EXTRACTO FINAL DEL SORTEO ESTÍMULO DE POCEADA')
+        ->and($extracto['archivo'])->toBe('extracto-final-poceada-2026-12-26.pdf')
+        ->and(array_column($extracto['secciones'], 'titulo'))->toBe([
+            'DIARIA DEL LUNES 21/12/26',
+            'DIARIA DEL MARTES 22/12/26',
+            'FINAL DEL SÁBADO 26/12/26',
+        ])
+        ->and($extracto['secciones'][0])->toBe(['titulo' => 'DIARIA DEL LUNES 21/12/26'] + ExtractoPoceada::execute($lunes)['secciones'][0])
+        ->and($extracto['secciones'][1]['zonas'])->toBe([
+            ['zona' => 9, 'ganadores' => [['ticket' => '000 000 000 000 000 021', 'agencia' => 441, 'subagencia' => 1, 'premio' => 'Premio 1']]],
+        ])
+        ->and($extracto['secciones'][2]['zonas'])->toBe([
+            ['zona' => 3, 'ganadores' => [['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'premio' => 'Premio 1']]],
+        ]);
+});
+
+it('downloads the extract as a PDF', function () {
+    $diaria = diariaConGanadores(sorteoPoceada());
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('instancias.extracto', $diaria))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertDownload('extracto-poceada-2026-12-21.pdf');
+});
+
+it('has no extract until the instance is finalized with winners, and only in Poceada', function (InstanciaSorteo $instancia) {
+    expect(ExtractoPoceada::disponible($instancia))->toBeFalse();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('instancias.extracto', $instancia))
+        ->assertNotFound();
+})->with([
+    'pending with a winner' => fn () => tap(diariaConGanadores(sorteoPoceada()))->update(['estado' => InstanciaStatus::Pendiente]),
+    'finalized without winners' => fn () => finalizarParaExtracto(diariaPoceada(sorteoPoceada(), '2026-12-21'), '2026-12-21 21:00:00'),
+    'padrón' => fn () => tap(crearSorteo()->instancia, function (InstanciaSorteo $instancia) {
+        $inscripto = Inscripto::where('sorteo_id', $instancia->sorteo_id)->firstOrFail();
+        Ganador::create([
+            'instancia_sorteo_id' => $instancia->id,
+            'carton_number' => $inscripto->carton_number,
+            'premio_instancia_id' => $instancia->premiosInstancia()->firstOrFail()->id,
+            'winning_position' => 1,
+            'inscripto_id' => $inscripto->id,
+        ]);
+        $instancia->update(['estado' => InstanciaStatus::Finalizada]);
+    }),
+]);
+
+it('asks guests to sign in before downloading', function () {
+    $diaria = diariaConGanadores(sorteoPoceada());
+
+    $this->get(route('instancias.extracto', $diaria))->assertRedirect(route('login'));
+});
+
+it('always leaves two signature spaces, with the signers of the sorteo or the usual positions', function () {
+    $sorteo = sorteoPoceada();
+    $sorteo->update(['firmante_1_nombre' => 'Ana Pérez', 'firmante_2_cargo' => 'Jefa de sala']);
+    $diaria = diariaConGanadores($sorteo);
+
+    $extracto = ExtractoPoceada::execute($diaria);
+    $html = view('pdf.extracto-poceada', [...$extracto, 'logos' => []])->render();
+
+    expect($extracto['firmantes'])->toBe([
+        ['nombre' => 'ANA PÉREZ', 'cargo' => 'DIRECCIÓN DE QUINIELA'],
+        ['nombre' => '', 'cargo' => 'JEFA DE SALA'],
+    ])
+        ->and($html)->toContain('ANA PÉREZ', 'DIRECCIÓN DE QUINIELA', 'JEFA DE SALA', 'ID TICKET GANADOR', '000 000 000 000 000 014', 'LEY N.º 1647-C')
+        ->and(substr_count($html, 'class="firmante"'))->toBe(2);
+});
+
+it('saves the signers with the sorteo', function () {
+    $this->actingAs(User::factory()->create());
+    $sorteo = sorteoPoceada();
+
+    $this->patch(route('sorteo.update', $sorteo), [
+        'nombre' => $sorteo->nombre,
+        'firmante_1_nombre' => 'ANA PÉREZ',
+        'firmante_1_cargo' => 'DIRECCIÓN DE POCEADA',
+        'firmante_2_nombre' => 'LUIS GÓMEZ',
+        'firmante_2_cargo' => 'JEFE DE SALA',
+    ])->assertSessionHasNoErrors();
+
+    expect($sorteo->refresh()->only(['firmante_1_nombre', 'firmante_1_cargo', 'firmante_2_nombre', 'firmante_2_cargo']))->toBe([
+        'firmante_1_nombre' => 'ANA PÉREZ',
+        'firmante_1_cargo' => 'DIRECCIÓN DE POCEADA',
+        'firmante_2_nombre' => 'LUIS GÓMEZ',
+        'firmante_2_cargo' => 'JEFE DE SALA',
+    ]);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => $sorteo->nombre, 'firmante_2_cargo' => str_repeat('A', 101)])
+        ->assertSessionHasErrors('firmante_2_cargo');
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Otro nombre'])->assertSessionHasNoErrors();
+
+    expect($sorteo->refresh()->firmante_1_nombre)->toBe('ANA PÉREZ');
+});

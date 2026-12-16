@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\CambioDeContrasenaController;
 use App\Http\Controllers\CuentasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EntregaPremioController;
+use App\Http\Controllers\ExtractoPoceadaController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstanciaSorteoController;
 use App\Http\Controllers\PantallaAjustesController;
@@ -39,6 +40,7 @@ Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function ()
         Route::delete('{instancia}', [InstanciaSorteoController::class, 'destroy'])->name('destroy');
         Route::post('{instancia}/clean', [InstanciaSorteoController::class, 'clean'])->name('clean');
         Route::post('{instancia}/cerrar', [InstanciaSorteoController::class, 'cerrar'])->name('cerrar');
+        Route::get('{instancia}/extracto', [ExtractoPoceadaController::class, 'show'])->name('extracto');
         Route::post('{instancia}/premios/add', [InstanciaSorteoController::class, 'addPremio'])->name('premios.add');
         Route::delete('{instancia}/premios/remove', [InstanciaSorteoController::class, 'removePremio'])->name('premios.remove');
     });

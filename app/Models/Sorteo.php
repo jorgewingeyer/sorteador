@@ -11,6 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Sorteo extends Model
 {
+    /**
+     * Nombre y cargo de las dos personas que firman el extracto de ganadores de Estímulo Poceada.
+     */
+    public const FIRMANTES = ['firmante_1_nombre', 'firmante_1_cargo', 'firmante_2_nombre', 'firmante_2_cargo'];
+
     protected $fillable =
         [
             'nombre',
@@ -19,7 +24,8 @@ class Sorteo extends Model
             'instancias_por_sorteo',
             'hidden_at',
             'diseno',
-            'modalidad'];
+            'modalidad',
+            ...self::FIRMANTES];
 
     /**
      * El mismo valor por defecto que la columna, para que un sorteo recién creado ya sepa su modalidad.

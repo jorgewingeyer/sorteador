@@ -4,6 +4,7 @@ namespace App\Actions\Poceada;
 
 use App\Actions\Action;
 use App\Models\InstanciaSorteo;
+use App\Models\Sorteo;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DocumentoPdf;
 use Illuminate\Http\Response;
@@ -23,6 +24,16 @@ abstract class DescargarExtractoPoceada extends Action
     public static function execute(InstanciaSorteo $instancia): Response
     {
         $extracto = ExtractoPoceada::execute($instancia);
+
+        return self::documento($extracto)->download($extracto['archivo']);
+    }
+
+    /**
+     * El extracto final del sorteo, tenga final o no.
+     */
+    public static function extractoFinal(Sorteo $sorteo): Response
+    {
+        $extracto = ExtractoPoceada::final($sorteo);
 
         return self::documento($extracto)->download($extracto['archivo']);
     }

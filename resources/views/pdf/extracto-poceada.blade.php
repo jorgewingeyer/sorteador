@@ -18,7 +18,6 @@
             border-collapse: collapse;
         }
         .logos td {
-            width: 33.33%;
             vertical-align: middle;
             padding: 0;
         }
@@ -87,10 +86,22 @@
         .agencia { width: 13%; text-align: center; }
         .subagencia { width: 13%; text-align: center; }
         .premio { width: 30%; text-align: right; }
-        .firmas {
-            width: 100%;
-            margin-top: 80px;
+        /* Las firmas van al final de la última página, justo encima de la leyenda. El espacio en blanco, que
+           sigue a los ganadores, les reserva el lugar: si no entra en la página, pasa con las firmas a una nueva */
+        .firmas-espacio {
+            height: 130px;
             page-break-inside: avoid;
+        }
+        .firmas {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+        }
+        .firmas table {
+            width: 100%;
+            border-collapse: collapse;
         }
         .firmas td {
             width: 50%;
@@ -122,7 +133,7 @@
     <table class="logos">
         <tr>
             @foreach (['izquierda', 'centro', 'derecha'] as $indice => $lugar)
-                <td style="text-align: {{ ['left', 'center', 'right'][$indice] }}">
+                <td style="width: {{ ['28%', '44%', '28%'][$indice] }}; text-align: {{ ['left', 'center', 'right'][$indice] }}">
                     @if (isset($logos[$indice]) && file_exists($logos[$indice]))
                         <img src="{{ $logos[$indice] }}" class="logo-{{ $lugar }}" alt="">
                     @endif
@@ -172,7 +183,9 @@
         </div>
     @endforeach
 
-    <table class="firmas">
+    <div class="firmas-espacio"></div>
+    <div class="firmas">
+    <table>
         <tr>
             @foreach ($firmantes as $firmante)
                 <td class="firmante">
@@ -185,5 +198,6 @@
             @endforeach
         </tr>
     </table>
+    </div>
 </body>
 </html>

@@ -44,7 +44,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 | Laravel Fortify | 1.45.0 |
 | Inertia (servidor) | 2.0.28 |
 | Interfaz | React 19 |
-| Base de datos | PostgreSQL 14 o posterior. Ensayos: versiones 14 y 18.1 (sección 14) |
+| Base de datos | PostgreSQL 18. Ensayos: versión 18.1 (sección 14.4); los de la sección 14.3, sobre la versión 14 |
 
 Datos del servidor de producción, a completar por el responsable:
 
@@ -589,7 +589,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 16 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
 
-La suite automática tiene 903 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 14 y 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 903 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|

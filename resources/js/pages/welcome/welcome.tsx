@@ -1,7 +1,5 @@
-import { MensajesDeResultado } from '@/components/mensajes-de-resultado';
 import GuestLayout from '@/layouts/guest-layout';
-import { type SharedData } from '@/types';
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { PantallaDelSorteo } from './components/PantallaDelSorteo';
@@ -49,7 +47,6 @@ export default function Welcome({
     modalidad,
     cifras = 5,
 }: WelcomeProps) {
-    const { auth } = usePage<SharedData>().props;
     const [disenoActivo, setDisenoActivo] = useState<DisenoId>(() =>
         normalizarDiseno(diseno),
     );
@@ -80,7 +77,6 @@ export default function Welcome({
 
     const {
         isDrawing,
-        isLocked,
         winner,
         showConfetti,
         countdown,
@@ -88,8 +84,6 @@ export default function Welcome({
         pantallaRecibida,
         modalidadRecibida,
         instanciaEnPantalla,
-        handleDraw,
-        resetRaffle,
     } = useRaffle({
         instanciaSorteoId,
         sorteoNombre,
@@ -130,14 +124,8 @@ export default function Welcome({
 
     useSonidoDesbloqueado();
 
-    const cerrarGanador = () => {
-        resetRaffle();
-        escena.presentador.cancelar();
-    };
-
     return (
         <GuestLayout>
-            {auth.user && <MensajesDeResultado />}
             <Head title={sorteoNombre || 'Sorteo Lotería Chaqueña'}>
                 <link rel="preconnect" href="https://fonts.googleapis.com" />
                 <link
@@ -160,12 +148,7 @@ export default function Welcome({
                 countdown={countdown}
                 winner={winner}
                 showConfetti={showConfetti}
-                puedeSortear={Boolean(instanciaSorteoId)}
                 isDrawing={isDrawing}
-                isLocked={isLocked}
-                isAuthenticated={!!auth.user}
-                onDraw={handleDraw}
-                onClose={cerrarGanador}
             />
         </GuestLayout>
     );

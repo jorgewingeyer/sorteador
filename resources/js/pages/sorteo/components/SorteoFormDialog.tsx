@@ -100,7 +100,7 @@ export default function SorteoFormDialog({
                 <DialogHeader>
                     <DialogTitle>Editar sorteo</DialogTitle>
                     <DialogDescription>
-                        El nombre se ve en la pantalla principal.
+                        El nombre se ve en la pantalla del sorteo.
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">

@@ -12,9 +12,10 @@ import {
 } from '@/components/ui/sidebar';
 import { sorteo } from '@/routes';
 import cuentas from '@/routes/cuentas';
+import pantalla from '@/routes/pantalla';
 import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Folder, Gift, MonitorPlay, UserCog, Users } from 'lucide-react';
+import { Folder, Gift, MonitorPlay, Tv, UserCog, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -49,7 +50,14 @@ const administracionNavItems: NavItem[] = [
     },
 ];
 
-const footerNavItems: NavItem[] = [];
+/** Se abren en una pestaña nueva. */
+const footerNavItems: NavItem[] = [
+    {
+        title: 'Pantalla del sorteo',
+        href: pantalla.enVivo(),
+        icon: Tv,
+    },
+];
 
 export function AppSidebar() {
     const { auth } = usePage<SharedData>().props;

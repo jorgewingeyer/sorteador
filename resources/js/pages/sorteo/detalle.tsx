@@ -300,8 +300,10 @@ export default function DetalleSorteo({
                         instancia.ganadores,
                     ) && (
                         <DescargarExtracto
-                            instanciaId={instancia.id}
-                            tipo={instancia.tipo}
+                            href={instanciasRoutes.extracto.url({
+                                instancia: instancia.id,
+                            })}
+                            final={instancia.tipo === 'final'}
                             size="sm"
                         />
                     )}
@@ -431,6 +433,14 @@ export default function DetalleSorteo({
                         }
                         lista={lista}
                         proxima={pendientes[0]}
+                        extractoFinal={
+                            esPoceada &&
+                            instancias.some(
+                                (instancia) => instancia.ganadores > 0,
+                            )
+                                ? sorteoRoutes.extractoFinal.url(sorteo.id)
+                                : undefined
+                        }
                     />
 
                     {esPoceada ? (
@@ -712,6 +722,8 @@ interface AvisoProps {
     finalizado: boolean;
     lista?: InstanciaDelSorteo;
     proxima?: InstanciaDelSorteo;
+    /** Dirección del extracto final, en Estímulo Poceada con ganadores. */
+    extractoFinal?: string;
 }
 
 function Aviso({
@@ -723,14 +735,18 @@ function Aviso({
     finalizado,
     lista,
     proxima,
+    extractoFinal,
 }: AvisoProps) {
     const caja =
         'flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border px-5 py-4 text-sm';
 
     if (finalizado) {
         return (
-            <div className={cn(caja, 'bg-muted/40')}>
+            <div className={cn(caja, 'justify-between bg-muted/40')}>
                 Todas las instancias finalizaron.
+                {extractoFinal && (
+                    <DescargarExtracto href={extractoFinal} final size="sm" />
+                )}
             </div>
         );
     }

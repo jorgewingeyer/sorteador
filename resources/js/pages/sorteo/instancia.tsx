@@ -207,8 +207,10 @@ export default function InstanciaPage({
                         ) && (
                             <div className="mt-4 flex flex-wrap gap-2 sm:mt-0">
                                 <DescargarExtracto
-                                    instanciaId={instancia.id}
-                                    tipo={instancia.tipo}
+                                    href={instancias.extracto.url({
+                                        instancia: instancia.id,
+                                    })}
+                                    final={instancia.tipo === 'final'}
                                 />
                             </div>
                         )

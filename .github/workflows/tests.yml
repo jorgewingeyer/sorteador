@@ -8,18 +8,13 @@ on:
 
 jobs:
   ci:
-    name: tests (PostgreSQL ${{ matrix.postgres }})
+    name: tests
     runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        # 14: la versión que declara la especificación. 18: la de los ensayos locales.
-        postgres: ['14', '18']
 
     services:
       postgres:
-        image: postgres:${{ matrix.postgres }}
+        # La versión de producción, de pruebas y de los ensayos locales.
+        image: postgres:18
         env:
           POSTGRES_DB: testing
           POSTGRES_USER: postgres

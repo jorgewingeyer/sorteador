@@ -15,7 +15,6 @@ resources/js/pages/welcome/
     ├── DrawButton.tsx         # Botón de sorteo
     ├── WinnerCard.tsx         # Tarjeta de ganador
     ├── InfoCard.tsx           # Tarjeta informativa
-    ├── Header.tsx             # Navegación superior
     ├── LotteryTitle.tsx       # Logo y títulos
     └── Footer.tsx             # Pie de página
 ```
@@ -31,7 +30,6 @@ Cada componente tiene una única responsabilidad:
 - `Confetti.tsx`: Solo muestra el efecto visual de confetti
 - `DrawButton.tsx`: Solo renderiza el botón de sorteo
 - `WinnerCard.tsx`: Solo muestra la información del ganador
-- `Header.tsx`: Solo maneja la navegación
 - `useRaffle.ts`: Solo maneja la lógica del sorteo
 
 #### **O - Open/Closed Principle (OCP)**
@@ -54,12 +52,6 @@ Cada componente recibe solo los props que necesita:
 interface DrawButtonProps {
     onClick: () => void;
     isDrawing: boolean;
-}
-
-// Header solo necesita autenticación y registro
-interface HeaderProps {
-    isAuthenticated: boolean;
-    canRegister: boolean;
 }
 ```
 
@@ -161,16 +153,7 @@ const { isDrawing, winner, showConfetti, handleDraw } = useRaffle();
 **Props**: Ninguno
 **Responsabilidad**: Explicar el sistema de sorteo
 
-### 6. **Header**
-
-```tsx
-<Header isAuthenticated={!!auth.user} canRegister={canRegister} />
-```
-
-**Props**: `isAuthenticated, canRegister`
-**Responsabilidad**: Navegación superior
-
-### 7. **LotteryTitle**
+### 6. **LotteryTitle**
 
 ```tsx
 <LotteryTitle />
@@ -179,7 +162,7 @@ const { isDrawing, winner, showConfetti, handleDraw } = useRaffle();
 **Props**: Ninguno
 **Responsabilidad**: Logo y títulos principales
 
-### 8. **Footer**
+### 7. **Footer**
 
 ```tsx
 <Footer />

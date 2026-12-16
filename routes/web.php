@@ -6,17 +6,19 @@ use App\Http\Controllers\CuentasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EntregaPremioController;
 use App\Http\Controllers\ExtractoPoceadaController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstanciaSorteoController;
 use App\Http\Controllers\PantallaAjustesController;
+use App\Http\Controllers\PantallaController;
 use App\Http\Controllers\ParticipantesController;
 use App\Http\Controllers\PremioController;
 use App\Http\Controllers\PremiosDelSorteoController;
 use App\Http\Controllers\SorteoController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 
-Route::get('/', [HomeController::class, 'index'])->name('home');
+// La dirección del sistema abre el ingreso; con la sesión iniciada lleva al panel.
+Route::get('/', [AuthenticatedSessionController::class, 'create'])->middleware('guest')->name('home');
 
 Route::middleware('auth')->group(function () {
     Route::get('cambiar-contrasena', [CambioDeContrasenaController::class, 'edit'])->name('contrasena.cambiar');
@@ -73,6 +75,7 @@ Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function ()
     Route::get('participantes/logs', [ParticipantesController::class, 'logs'])->name('participantes.logs');
 
     // Pantalla
+    Route::get('pantalla/en-vivo', [PantallaController::class, 'show'])->name('pantalla.en-vivo');
     Route::get('pantalla', [PantallaAjustesController::class, 'edit'])->name('pantalla.edit');
     Route::put('pantalla', [PantallaAjustesController::class, 'update'])->name('pantalla.update');
     Route::get('pantalla/vista-previa/{diseno}', [PantallaAjustesController::class, 'vistaPrevia'])->name('pantalla.vista-previa');

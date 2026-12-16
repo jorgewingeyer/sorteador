@@ -1,30 +1,19 @@
 interface DrawButtonProps {
     onClick: () => void;
     isDrawing: boolean;
-    isLocked: boolean;
-    isAuthenticated?: boolean;
 }
 
 /**
- * Botón principal de sorteo — optimizado para proyectores (unidades vmin)
+ * Botón de sorteo de la vista previa — optimizado para proyectores (unidades vmin)
  */
-export function DrawButton({
-    onClick,
-    isDrawing,
-    isLocked,
-    isAuthenticated,
-}: DrawButtonProps) {
-    if (!isAuthenticated) return null;
-
-    const isDisabled = isDrawing || isLocked;
-
+export function DrawButton({ onClick, isDrawing }: DrawButtonProps) {
     return (
         <div className="mb-8 flex justify-center">
             <button
                 onClick={onClick}
-                disabled={isDisabled}
+                disabled={isDrawing}
                 className={`group shine-effect relative transform rounded-2xl font-black transition-all duration-300 hover:scale-105 active:scale-95 ${
-                    isDisabled
+                    isDrawing
                         ? 'cursor-not-allowed bg-gray-500 opacity-70'
                         : 'gold-gradient pulse-gold hover:shadow-2xl'
                 } text-gray-900 disabled:opacity-70`}
@@ -36,7 +25,7 @@ export function DrawButton({
                     fontFamily: 'Montserrat, sans-serif',
                 }}
             >
-                {isDisabled ? (
+                {isDrawing ? (
                     <span className="flex items-center gap-4">
                         <svg
                             className="animate-spin"
@@ -59,7 +48,7 @@ export function DrawButton({
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                             />
                         </svg>
-                        {isDrawing ? 'SORTEANDO...' : 'ESPERE...'}
+                        SORTEANDO...
                     </span>
                 ) : (
                     <span>REALIZAR SORTEO</span>

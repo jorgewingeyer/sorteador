@@ -10,7 +10,7 @@ use App\Models\Sorteo;
 abstract class SorteoEnPantalla extends Action
 {
     /**
-     * Sorteo activo y su próxima instancia pendiente: lo que muestra la pantalla principal.
+     * Sorteo activo y su próxima instancia pendiente: lo que muestra la pantalla del sorteo.
      *
      * @return array{sorteo: Sorteo|null, instancia: InstanciaSorteo|null}
      */

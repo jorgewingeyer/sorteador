@@ -4,7 +4,8 @@ import { textosDelGanador } from '../utils/textos-modalidad';
 
 interface WinnerCardProps {
     winner: WinnerResult;
-    onClose: () => void;
+    /** Sin ella no hay botón: el ganador queda hasta el sorteo siguiente. */
+    onClose?: () => void;
 }
 
 /**
@@ -37,28 +38,32 @@ export function WinnerCard({ winner, onClose }: WinnerCardProps) {
             <div className="absolute top-0 left-0 h-2 w-full bg-gradient-to-r from-yellow-300 via-yellow-500 to-yellow-300" />
 
             {/* Botón cerrar */}
-            <button
-                onClick={onClose}
-                className="absolute top-6 right-8 z-10 flex items-center gap-2 text-sm font-medium text-white/60 transition-colors duration-200 hover:text-white"
-            >
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth={2}
-                    stroke="currentColor"
-                    style={{ width: '3vmin', height: '3vmin' }}
+            {onClose && (
+                <button
+                    onClick={onClose}
+                    className="absolute top-6 right-8 z-10 flex items-center gap-2 text-sm font-medium text-white/60 transition-colors duration-200 hover:text-white"
                 >
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M6 18L18 6M6 6l12 12"
-                    />
-                </svg>
-                <span style={{ fontSize: 'clamp(0.75rem, 1.5vmin, 1.25rem)' }}>
-                    Nuevo sorteo
-                </span>
-            </button>
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2}
+                        stroke="currentColor"
+                        style={{ width: '3vmin', height: '3vmin' }}
+                    >
+                        <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M6 18L18 6M6 6l12 12"
+                        />
+                    </svg>
+                    <span
+                        style={{ fontSize: 'clamp(0.75rem, 1.5vmin, 1.25rem)' }}
+                    >
+                        Nuevo sorteo
+                    </span>
+                </button>
+            )}
 
             {/* Contenido principal */}
             <div className="flex w-full flex-col items-center justify-center px-8 text-center">

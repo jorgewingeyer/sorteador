@@ -397,7 +397,7 @@ export default function DetalleSorteo({
                     <p className="text-sm text-muted-foreground">
                         Solo puede haber un sorteo activo a la vez
                         {sorteo.is_active
-                            ? ': este es el que se muestra en la pantalla principal.'
+                            ? ': este es el que se muestra en la pantalla del sorteo.'
                             : otroActivo
                               ? `. Ahora es “${otroActivo}”: si activas este, el otro se desactiva.`
                               : '. Ahora no hay ninguno.'}

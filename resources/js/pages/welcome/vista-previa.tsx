@@ -85,12 +85,8 @@ export default function VistaPrevia({
                 countdown={countdown}
                 winner={winner}
                 showConfetti={showConfetti}
-                puedeSortear
                 isDrawing={isDrawing}
-                isLocked={false}
-                isAuthenticated
-                onDraw={handleDraw}
-                onClose={cerrarGanador}
+                controles={{ onDraw: handleDraw, onClose: cerrarGanador }}
             />
 
             <div className="fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs text-white/80 backdrop-blur">

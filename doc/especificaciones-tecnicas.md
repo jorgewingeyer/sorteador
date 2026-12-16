@@ -104,7 +104,7 @@ Es una aplicación web. El navegador muestra la interfaz y envía pedidos; toda 
 
 | Parte | Función |
 |---|---|
-| Interfaz (React) | Panel de administración y pantalla principal |
+| Interfaz (React) | Panel de administración y pantalla del sorteo |
 | Aplicación (Laravel) | Validaciones, sorteo y registro |
 | Base de datos (PostgreSQL) | Padrón, tickets, listas, ganadores y auditoría |
 | Cola de trabajos | Procesa los archivos de origen y prepara las listas en segundo plano |
@@ -117,7 +117,7 @@ La cola y la caché no intervienen en la elección del ganador. En Estímulo Poc
 
 | Tabla | Contenido |
 |---|---|
-| `sorteos` | Sorteo: nombre, modalidad (`padron` o `poceada`), si está activo (`is_active`), si se ocultó de los listados, cuándo (`hidden_at`), el diseño de la pantalla principal (`diseno`) y, en Estímulo Poceada, el nombre y el cargo de quienes firman el extracto de ganadores (`firmante_1_nombre`, `firmante_1_cargo`, `firmante_2_nombre` y `firmante_2_cargo`). Sin diseño propio, el sorteo usa el diseño general |
+| `sorteos` | Sorteo: nombre, modalidad (`padron` o `poceada`), si está activo (`is_active`), si se ocultó de los listados, cuándo (`hidden_at`), el diseño de la pantalla del sorteo (`diseno`) y, en Estímulo Poceada, el nombre y el cargo de quienes firman el extracto de ganadores (`firmante_1_nombre`, `firmante_1_cargo`, `firmante_2_nombre` y `firmante_2_cargo`). Sin diseño propio, el sorteo usa el diseño general |
 | `instancias_sorteo` | Cada fecha del sorteo: fecha programada, estado (`pendiente` o `finalizada`) y, en padrón, la importación con la que se armó su lista (`import_log_id`). En Estímulo Poceada, además: tipo (`diaria` o `final`), fecha de venta (`fecha_venta`), cuándo se armó la lista (`lista_armada_en`), las fechas de venta con que se armó la de la final (`lista_fechas_de_venta`) y el motivo si no se pudo armar (`lista_error`). Dos instancias de un mismo sorteo no comparten fecha de venta |
 | `premios` | Catálogo de premios |
 | `premio_instancia` | Premios de cada instancia: posición y cantidad. La posición no se repite dentro de una instancia |
@@ -131,7 +131,7 @@ La cola y la caché no intervienen en la elección del ganador. En Estímulo Poc
 | `sorteo_audits` | Registro de cada sorteo realizado y, si un reseteo lo anuló, cuándo y por qué registro |
 | `registro_acciones` | Acciones excepcionales: reseteo de ganadores, cierre de una instancia, quite del último premio pendiente y eliminación de una diaria, y el alta, el restablecimiento de contraseña, la desactivación y la reactivación de cuentas. Con el usuario, la fecha, el motivo cuando se pide, la cuenta afectada (`cuenta_id`) y el detalle de lo afectado |
 | `users` | Cuentas del panel: nombre, correo, contraseña (bcrypt), segundo factor, si es el administrador (`es_administrador`), si debe cambiar la contraseña al ingresar (`debe_cambiar_contrasena`) y desde cuándo está desactivada (`desactivada_en`). Un índice único parcial impide más de un administrador. Las cuentas no se borran |
-| `ajustes_pantalla` | Diseño general de la pantalla principal y si reproduce sonido. Tiene una sola fila |
+| `ajustes_pantalla` | Diseño general de la pantalla del sorteo y si reproduce sonido. Tiene una sola fila |
 
 Ocultar un sorteo no borra información ni cambia su funcionamiento: deja de aparecer en los listados y no se puede activar hasta volver a mostrarlo.
 
@@ -446,7 +446,7 @@ El comando `php artisan sorteo:verificar` hace estas comprobaciones sin modifica
 
 ## 11. Acceso y seguridad
 
-Son públicas la pantalla principal, la pantalla de ingreso, la consulta del estado en vivo (`GET /api/pantalla`, sección 12) y la comprobación de funcionamiento (`GET /up`), que no devuelve datos. Lo demás exige sesión iniciada. Los pedidos que modifican datos llevan protección CSRF.
+Son públicas la pantalla de ingreso, que es la dirección del sistema (`/`), la consulta del estado en vivo (`GET /api/pantalla`, sección 12) y la comprobación de funcionamiento (`GET /up`), que no devuelve datos. Lo demás exige sesión iniciada, también la pantalla del sorteo (sección 12). Con la sesión iniciada, la dirección del sistema lleva al panel. Los pedidos que modifican datos llevan protección CSRF.
 
 | Control | Detalle |
 |---|---|
@@ -468,7 +468,9 @@ En producción corresponde `APP_ENV=production`, `APP_DEBUG=false`, HTTPS, `SESS
 
 ## 12. Pantallas en vivo
 
-Cada pantalla consulta una vez por segundo `GET /api/pantalla`. La respuesta contiene:
+La pantalla del sorteo (`GET /pantalla/en-vivo`) es la que se transmite. Exige sesión iniciada y se abre desde el panel, en una pestaña nueva. No tiene botones: el sorteo se inicia desde el panel y la pantalla lo muestra. Puede haber varias abiertas, en distintas computadoras.
+
+Cada pantalla consulta una vez por segundo `GET /api/pantalla`, sin usar la sesión. La respuesta contiene:
 
 | Clave | Contenido |
 |---|---|
@@ -478,7 +480,7 @@ Cada pantalla consulta una vez por segundo `GET /api/pantalla`. La respuesta con
 | `en_vivo.ganador` | Cuando lo hay: cartón o número de ticket, premio, posición, cantidad de ganadores registrados, hora, modalidad y, en Estímulo Poceada, el punto de venta del ticket (zona, agencia y subagencia) |
 | `pantalla` | Diseño y sonido |
 
-No incluye el turno, nombres ni documentos. El punto de venta identifica a la agencia, no a una persona. La página principal recibe además la cantidad de cifras con que prepara la animación: en padrón, la del cartón más largo de la lista; en Estímulo Poceada, 18.
+No incluye el turno, nombres ni documentos. El punto de venta identifica a la agencia, no a una persona. Al abrirse, la pantalla recibe además la cantidad de cifras con que prepara la animación: en padrón, la del cartón más largo de la lista; en Estímulo Poceada, 18.
 
 La pantalla es solo de presentación. Si está cerrada, sin conexión o atrasada, el sorteo se realiza igual y el resultado queda registrado.
 
@@ -491,7 +493,7 @@ El diseño de la pantalla se elige en el panel: uno general y, en forma optativa
 | Número mostrado | La animación muestra el cartón o ticket que devolvió el servidor, tal como figura en el origen. No muestra ningún número antes de recibirlo |
 | Números largos | Los números de más de siete cifras que contienen solo cifras se muestran en grupos de tres. La separación es solo visual |
 | Números que no se dibujan cifra por cifra | Las animaciones que dibujan cifra por cifra admiten de 1 a 18 cifras. Cualquier otro número, por ejemplo uno con letras, se muestra como texto completo, sin reemplazar ningún carácter |
-| Cambio de diseño | Se aplica entre sorteos. Si llega durante un sorteo o con un ganador en pantalla, se aplica al cerrar el ganador o al comenzar el sorteo siguiente. Lo mismo vale cuando cambia la cantidad de cifras |
+| Cambio de diseño | Se aplica entre sorteos. Si llega durante un sorteo o con un ganador en pantalla, se aplica al comenzar el sorteo siguiente. Lo mismo vale cuando cambia la cantidad de cifras |
 | Equipo sin WebGL 2 | Los diseños en tres dimensiones se reemplazan por su versión en dos dimensiones o, si no la tienen, por el diseño Clásico |
 | Falla de un diseño | Si un diseño no se puede cargar, falla durante la animación o no muestra el resultado dentro de los 6 segundos de recibido, la pantalla usa el diseño Clásico. Lo mismo ocurre si el navegador pierde el acceso a la placa de video, en cualquier momento, también con el ganador en pantalla |
 

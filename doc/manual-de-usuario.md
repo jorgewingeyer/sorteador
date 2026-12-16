@@ -321,8 +321,8 @@ En la página del sorteo, **Editar nombre** permite cambiar el nombre, la descri
 
 Cuando una instancia de Estímulo Poceada finaliza con ganadores, se puede descargar su extracto en PDF con **Extracto**, en la pantalla de la instancia o en su renglón de la página del sorteo.
 
-- El extracto de una diaria lista sus ganadores ordenados por zona: número de ticket, zona, agencia, subagencia y premio.
-- El de la final se descarga con **Extracto final** y reúne a los ganadores de todo el sorteo: cada diaria por fecha y, al cierre, la final.
+- El extracto de una diaria lista sus ganadores ordenados por zona: número de ticket, zona, agencia, subagencia y premio. El título lleva la fecha de venta de los tickets que participan; arriba figura el día del sorteo.
+- El de la final se descarga con **Extracto final** y reúne a los ganadores de todo el sorteo: cada diaria por fecha de venta y, al cierre, la final.
 
 Al pie hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo. Si no se cargó el cargo, se imprimen **Dirección de Quiniela** y **Jefe de Sala**.
 

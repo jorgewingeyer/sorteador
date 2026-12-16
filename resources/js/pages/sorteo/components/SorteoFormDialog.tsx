@@ -35,6 +35,22 @@ function avisoDeCambio(actual: Modalidad, elegida: Modalidad): string | null {
         : 'Las instancias pierden el tipo y la fecha de venta.';
 }
 
+/** Nombre y cargo de quienes firman el extracto de Estímulo Poceada, en el orden en que se imprimen. */
+const FIRMANTES = [
+    {
+        nombre: 'firmante_1_nombre',
+        cargo: 'firmante_1_cargo',
+        cargoPorDefecto: 'DIRECCIÓN DE QUINIELA',
+    },
+    {
+        nombre: 'firmante_2_nombre',
+        cargo: 'firmante_2_cargo',
+        cargoPorDefecto: 'JEFE DE SALA',
+    },
+] as const;
+
+type CampoDeFirmante = (typeof FIRMANTES)[number]['nombre' | 'cargo'];
+
 /** El formulario toma sus valores al montarse: quien lo usa debe darle un `key` que cambie con el sorteo. */
 export default function SorteoFormDialog({
     sorteo,
@@ -44,16 +60,22 @@ export default function SorteoFormDialog({
 }: SorteoFormDialogProps) {
     const modalidadActual = sorteo.modalidad ?? 'padron';
     const { data, setData, patch, processing, errors, reset, clearErrors } =
-        useForm<{
-            nombre: string;
-            descripcion: string;
-            diseno: string | null;
-            modalidad: Modalidad;
-        }>({
+        useForm<
+            {
+                nombre: string;
+                descripcion: string;
+                diseno: string | null;
+                modalidad: Modalidad;
+            } & Record<CampoDeFirmante, string>
+        >({
             nombre: sorteo.nombre,
             descripcion: sorteo.descripcion ?? '',
             diseno: sorteo.diseno,
             modalidad: modalidadActual,
+            firmante_1_nombre: sorteo.firmante_1_nombre ?? '',
+            firmante_1_cargo: sorteo.firmante_1_cargo ?? '',
+            firmante_2_nombre: sorteo.firmante_2_nombre ?? '',
+            firmante_2_cargo: sorteo.firmante_2_cargo ?? '',
         });
 
     const handleOpenChange = (next: boolean) => {
@@ -125,6 +147,76 @@ export default function SorteoFormDialog({
                         ayuda={avisoDeCambio(modalidadActual, data.modalidad)}
                         error={errors.modalidad}
                     />
+                    {data.modalidad === 'poceada' && (
+                        <fieldset className="grid gap-3">
+                            <legend className="text-sm font-medium">
+                                Firmas del extracto (opcional)
+                            </legend>
+                            <p className="text-sm text-muted-foreground">
+                                El extracto de ganadores lleva al pie dos
+                                espacios de firma. Sin cargo, se imprime el que
+                                se muestra en gris.
+                            </p>
+                            {FIRMANTES.map((firmante, indice) => (
+                                <div
+                                    key={firmante.nombre}
+                                    className="grid gap-3 sm:grid-cols-2"
+                                >
+                                    <div className="grid gap-2">
+                                        <Label
+                                            htmlFor={`sorteo-${firmante.nombre}`}
+                                        >
+                                            Nombre de quien firma {indice + 1}
+                                        </Label>
+                                        <Input
+                                            id={`sorteo-${firmante.nombre}`}
+                                            value={data[firmante.nombre]}
+                                            maxLength={100}
+                                            onChange={(e) =>
+                                                setData(
+                                                    firmante.nombre,
+                                                    e.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors[firmante.nombre],
+                                            )}
+                                        />
+                                        <InputError
+                                            message={errors[firmante.nombre]}
+                                        />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label
+                                            htmlFor={`sorteo-${firmante.cargo}`}
+                                        >
+                                            Cargo
+                                        </Label>
+                                        <Input
+                                            id={`sorteo-${firmante.cargo}`}
+                                            value={data[firmante.cargo]}
+                                            placeholder={
+                                                firmante.cargoPorDefecto
+                                            }
+                                            maxLength={100}
+                                            onChange={(e) =>
+                                                setData(
+                                                    firmante.cargo,
+                                                    e.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors[firmante.cargo],
+                                            )}
+                                        />
+                                        <InputError
+                                            message={errors[firmante.cargo]}
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+                        </fieldset>
+                    )}
                     <DialogFooter>
                         <Button
                             type="button"

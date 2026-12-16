@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `f9ee3cb` de la rama `main` |
+| Código fuente | Commit `8fc689e` de la rama `main` |
 | PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
 | Laravel Framework | 13.46.0 |
 | Laravel Fortify | 1.45.0 |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `bd25d416107db532c754ee437f882a3144a3d580cfb5437cca49612dccafbd3a`.
+En el commit indicado el resultado es `ca0f6dc7956a5caff3d4e1652ed092d6ad4d44be7071588d93d5e59b39885906`.
 
 ## 3. Arquitectura
 

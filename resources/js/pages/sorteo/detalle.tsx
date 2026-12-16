@@ -25,6 +25,9 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CsvImportForm from '../participantes/components/CsvImportForm';
 import ArchivosPoceada from './components/ArchivosPoceada';
+import DescargarExtracto, {
+    tieneExtracto,
+} from './components/DescargarExtracto';
 import EliminarDiariaDialog from './components/EliminarDiariaDialog';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
 import SorteoFormDialog from './components/SorteoFormDialog';
@@ -288,7 +291,24 @@ export default function DetalleSorteo({
             </Button>
         );
 
-        if (instancia.paso === 'finalizada') return abrir('Ver ganadores');
+        if (instancia.paso === 'finalizada') {
+            return (
+                <>
+                    {tieneExtracto(
+                        modalidad,
+                        instancia.estado,
+                        instancia.ganadores,
+                    ) && (
+                        <DescargarExtracto
+                            instanciaId={instancia.id}
+                            tipo={instancia.tipo}
+                            size="sm"
+                        />
+                    )}
+                    {abrir('Ver ganadores')}
+                </>
+            );
+        }
         if (instancia.paso === 'lista') return abrir('Ir a sortear', 'default');
 
         const preparando = estaPreparando(instancia, modalidad);
@@ -631,7 +651,16 @@ export default function DetalleSorteo({
                 </div>
 
                 <SorteoFormDialog
-                    key={`${sorteo.nombre}|${sorteo.descripcion ?? ''}|${sorteo.diseno ?? ''}|${modalidad}`}
+                    key={[
+                        sorteo.nombre,
+                        sorteo.descripcion,
+                        sorteo.diseno,
+                        modalidad,
+                        sorteo.firmante_1_nombre,
+                        sorteo.firmante_1_cargo,
+                        sorteo.firmante_2_nombre,
+                        sorteo.firmante_2_cargo,
+                    ].join('|')}
                     sorteo={sorteo}
                     tieneCargas={tieneCargas}
                     open={editando}

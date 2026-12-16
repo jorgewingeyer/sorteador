@@ -286,6 +286,11 @@ export interface SorteoItem {
     created_at: string | null;
     instancias?: InstanciaSorteoItem[];
     resumen?: SorteoResumen;
+    /** Quienes firman el extracto de Estímulo Poceada. */
+    firmante_1_nombre?: string | null;
+    firmante_1_cargo?: string | null;
+    firmante_2_nombre?: string | null;
+    firmante_2_cargo?: string | null;
 }
 
 export interface SorteoQueryParams {

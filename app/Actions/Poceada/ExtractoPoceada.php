@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Actions\Poceada;
+
+use App\Actions\Action;
+use App\Enums\InstanciaStatus;
+use App\Models\Ganador;
+use App\Models\InstanciaSorteo;
+use App\Models\Sorteo;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
+
+/**
+ * ExtractoPoceada
+ *
+ * Datos del extracto de ganadores de Estímulo Poceada. El de una diaria lista sus ganadores; el de la final,
+ * los de todas las instancias del sorteo: cada diaria en orden y la final al cierre. En cada parte los
+ * ganadores se agrupan por zona de venta y, dentro de la zona, siguen el orden de los premios y del sorteo.
+ * Solo lee: no cambia nada.
+ */
+abstract class ExtractoPoceada extends Action
+{
+    /**
+     * Cargo de cada espacio de firma cuando el sorteo no tiene uno cargado.
+     */
+    public const CARGOS_POR_DEFECTO = ['DIRECCIÓN DE QUINIELA', 'JEFE DE SALA'];
+
+    /**
+     * Si la instancia tiene extracto: es de Estímulo Poceada, finalizó y tiene ganadores.
+     */
+    public static function disponible(InstanciaSorteo $instancia): bool
+    {
+        return $instancia->estado === InstanciaStatus::Finalizada
+            && $instancia->sorteo->esPoceada()
+            && $instancia->ganadores()->exists();
+    }
+
+    /**
+     * @return array{dia: string|null, fecha: string|null, titulo: string, secciones: list<array{titulo: string|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     */
+    public static function execute(InstanciaSorteo $instancia): array
+    {
+        $fecha = self::fechaDelSorteo($instancia);
+        $esFinal = $instancia->esFinal();
+
+        $instancias = $esFinal
+            ? self::instanciasConGanadores($instancia->sorteo_id)
+            : new Collection([$instancia]);
+
+        $secciones = $instancias->map(fn (InstanciaSorteo $parte): array => [
+            'titulo' => $esFinal ? self::tituloDeLaParte($parte) : null,
+            'zonas' => self::zonas($parte),
+        ])->values()->all();
+
+        return [
+            'dia' => $fecha ? self::dia($fecha) : null,
+            'fecha' => $fecha?->format('d/m/y'),
+            'titulo' => $esFinal
+                ? 'EXTRACTO FINAL DEL SORTEO ESTÍMULO DE POCEADA'
+                : 'SORTEO ESTÍMULO DE POCEADA'.($fecha ? ' DEL '.$fecha->format('d/m/y') : ''),
+            'secciones' => $secciones,
+            'firmantes' => self::firmantes($instancia->sorteo),
+            'archivo' => ($esFinal ? 'extracto-final-poceada-' : 'extracto-poceada-')
+                .($fecha ? $fecha->format('Y-m-d') : 'instancia-'.$instancia->id).'.pdf',
+        ];
+    }
+
+    /**
+     * Instancias del sorteo con ganadores: las diarias por fecha y la final al cierre.
+     *
+     * @return Collection<int, InstanciaSorteo>
+     */
+    private static function instanciasConGanadores(int $sorteoId): Collection
+    {
+        return InstanciaSorteo::query()
+            ->where('sorteo_id', $sorteoId)
+            ->whereHas('ganadores')
+            ->get()
+            ->sortBy([
+                fn (InstanciaSorteo $a, InstanciaSorteo $b): int => $a->esFinal() <=> $b->esFinal(),
+                fn (InstanciaSorteo $a, InstanciaSorteo $b): int => self::fechaDelSorteo($a)?->getTimestamp() <=> self::fechaDelSorteo($b)?->getTimestamp(),
+                fn (InstanciaSorteo $a, InstanciaSorteo $b): int => $a->id <=> $b->id,
+            ]);
+    }
+
+    /**
+     * Ganadores de la instancia agrupados por zona, de menor a mayor. Dentro de la zona, por posición del premio
+     * y en el orden en que salieron.
+     *
+     * @return list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>
+     */
+    private static function zonas(InstanciaSorteo $instancia): array
+    {
+        return $instancia->ganadores()
+            ->with(['ticketPoceada', 'premioInstancia.premio'])
+            ->orderBy('id')
+            ->get()
+            ->sortBy([
+                fn (Ganador $a, Ganador $b): int => $a->premioInstancia->posicion <=> $b->premioInstancia->posicion,
+                fn (Ganador $a, Ganador $b): int => $a->id <=> $b->id,
+            ])
+            ->groupBy(fn (Ganador $ganador): int => $ganador->ticketPoceada->zona)
+            ->sortKeys()
+            ->map(fn ($ganadores, int $zona): array => [
+                'zona' => $zona,
+                'ganadores' => $ganadores->map(fn (Ganador $ganador): array => [
+                    'ticket' => self::numeroDeTicket($ganador->ticketPoceada->id_ticket),
+                    'agencia' => $ganador->ticketPoceada->agencia,
+                    'subagencia' => $ganador->ticketPoceada->subagencia,
+                    'premio' => $ganador->premioInstancia->premio->nombre,
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Los dos espacios de firma, en mayúsculas como el resto del extracto: el nombre cargado en el sorteo, que
+     * puede faltar, y su cargo o, si no tiene, el cargo de siempre.
+     *
+     * @return list<array{nombre: string, cargo: string}>
+     */
+    private static function firmantes(Sorteo $sorteo): array
+    {
+        $firmantes = [];
+
+        foreach (self::CARGOS_POR_DEFECTO as $indice => $cargoPorDefecto) {
+            $numero = $indice + 1;
+            $nombre = trim((string) $sorteo->{"firmante_{$numero}_nombre"});
+            $cargo = trim((string) $sorteo->{"firmante_{$numero}_cargo"});
+
+            $firmantes[] = [
+                'nombre' => mb_strtoupper($nombre),
+                'cargo' => mb_strtoupper($cargo !== '' ? $cargo : $cargoPorDefecto),
+            ];
+        }
+
+        return $firmantes;
+    }
+
+    /**
+     * Título de cada parte del extracto final, por ejemplo "DIARIA DEL LUNES 21/12/26".
+     */
+    private static function tituloDeLaParte(InstanciaSorteo $instancia): string
+    {
+        $fecha = self::fechaDelSorteo($instancia);
+        $tipo = $instancia->esFinal() ? 'FINAL' : 'DIARIA';
+
+        return $fecha ? "{$tipo} DEL ".self::dia($fecha).' '.$fecha->format('d/m/y') : $tipo;
+    }
+
+    /**
+     * Día en que se sorteó la instancia; si no tiene fecha programada, la de venta.
+     */
+    private static function fechaDelSorteo(InstanciaSorteo $instancia): ?CarbonInterface
+    {
+        return $instancia->fecha_ejecucion ?? $instancia->fecha_venta;
+    }
+
+    private static function dia(CarbonInterface $fecha): string
+    {
+        return mb_strtoupper($fecha->copy()->locale('es')->isoFormat('dddd'));
+    }
+
+    /**
+     * El número de ticket en grupos de tres cifras, como en el panel y las pantallas.
+     */
+    private static function numeroDeTicket(string $idTicket): string
+    {
+        return ctype_digit($idTicket) ? implode(' ', str_split($idTicket, 3)) : $idTicket;
+    }
+}

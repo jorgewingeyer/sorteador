@@ -19,10 +19,11 @@ use Illuminate\Validation\ValidationException;
 abstract class UpdateSorteo extends Action
 {
     /**
-     * Corrige el nombre, la descripción y el diseño de pantalla de un sorteo y, mientras no tenga
-     * archivos cargados, su modalidad. Si no se envía el diseño o la modalidad, se conservan.
+     * Corrige el nombre, la descripción, el diseño de pantalla y los firmantes del extracto de un sorteo y,
+     * mientras no tenga archivos cargados, su modalidad. Si no se envía el diseño, la modalidad o un dato de
+     * los firmantes, se conserva.
      *
-     * @param  array{nombre: string, descripcion?: string|null, diseno?: string|null, modalidad?: string}  $data
+     * @param  array{nombre: string, descripcion?: string|null, diseno?: string|null, modalidad?: string, firmante_1_nombre?: string|null, firmante_1_cargo?: string|null, firmante_2_nombre?: string|null, firmante_2_cargo?: string|null}  $data
      *
      * @throws ValidationException
      */
@@ -54,6 +55,7 @@ abstract class UpdateSorteo extends Action
                 'nombre' => $data['nombre'],
                 'descripcion' => $data['descripcion'] ?? null,
                 'diseno' => array_key_exists('diseno', $data) ? $data['diseno'] : $sorteo->diseno,
+                ...array_intersect_key($data, array_flip(Sorteo::FIRMANTES)),
             ]);
         });
 
@@ -139,6 +141,6 @@ abstract class UpdateSorteo extends Action
      */
     private static function resumen(Sorteo $sorteo): array
     {
-        return [...$sorteo->only(['nombre', 'descripcion']), 'diseno' => $sorteo->diseno?->value];
+        return [...$sorteo->only(['nombre', 'descripcion', ...Sorteo::FIRMANTES]), 'diseno' => $sorteo->diseno?->value];
     }
 }

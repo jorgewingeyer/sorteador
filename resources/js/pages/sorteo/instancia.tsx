@@ -20,6 +20,9 @@ import { Lock, Pencil, RefreshCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { COUNTDOWN_MS, sleep } from '../welcome/utils/countdown';
 import CerrarInstanciaDialog from './components/CerrarInstanciaDialog';
+import DescargarExtracto, {
+    tieneExtracto,
+} from './components/DescargarExtracto';
 import EntregaPremioModal from './components/EntregaPremioModal';
 import GanadoresList from './components/GanadoresList';
 import InstanciaFormDialog from './components/InstanciaFormDialog';
@@ -196,7 +199,20 @@ export default function InstanciaPage({
                 title={instancia.nombre}
                 description={descripcion}
                 action={
-                    !isFinalizada && (
+                    isFinalizada ? (
+                        tieneExtracto(
+                            sorteo.modalidad,
+                            instancia.estado,
+                            ganadores.length,
+                        ) && (
+                            <div className="mt-4 flex flex-wrap gap-2 sm:mt-0">
+                                <DescargarExtracto
+                                    instanciaId={instancia.id}
+                                    tipo={instancia.tipo}
+                                />
+                            </div>
+                        )
+                    ) : (
                         <div className="mt-4 flex flex-wrap gap-2 sm:mt-0">
                             <Button
                                 variant="outline"

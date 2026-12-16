@@ -53,6 +53,7 @@ Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function ()
     Route::post('sorteo/resetear-ganadores', [SorteoController::class, 'resetearGanadores'])->name('sorteo.resetear');
     Route::get('sorteo/{sorteo}', [SorteoController::class, 'show'])->name('sorteo.show');
     Route::patch('sorteo/{sorteo}', [SorteoController::class, 'update'])->name('sorteo.update');
+    Route::get('sorteo/{sorteo}/extracto-final', [ExtractoPoceadaController::class, 'final'])->name('sorteo.extracto-final');
     Route::get('sorteo/{sorteo}/premios', [PremiosDelSorteoController::class, 'edit'])->name('sorteo.premios.edit');
     Route::put('sorteo/{sorteo}/premios', [PremiosDelSorteoController::class, 'update'])->name('sorteo.premios.update');
     Route::post('sorteo/{sorteo}/toggle-status', [SorteoController::class, 'toggleStatus'])->name('sorteo.toggleStatus');

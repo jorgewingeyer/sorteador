@@ -45,7 +45,7 @@ const FIRMANTES = [
     {
         nombre: 'firmante_2_nombre',
         cargo: 'firmante_2_cargo',
-        cargoPorDefecto: 'JEFE DE SALA',
+        cargoPorDefecto: 'ESCRIBANO/A',
     },
 ] as const;
 

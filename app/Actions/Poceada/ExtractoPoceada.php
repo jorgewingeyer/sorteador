@@ -13,18 +13,18 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * ExtractoPoceada
  *
- * Datos del extracto de ganadores de Estímulo Poceada. El de una diaria lista sus ganadores y su título lleva
- * la fecha de venta de los tickets que participan; arriba va el día del sorteo. El de la final lista los de
- * todas las instancias del sorteo: cada diaria por fecha de venta y la final al cierre. En cada parte los
- * ganadores se agrupan por zona de venta y, dentro de la zona, siguen el orden de los premios y del sorteo.
- * Solo lee: no cambia nada.
+ * Datos del extracto de ganadores de Estímulo Poceada. El título es el nombre del sorteo; arriba va el día del
+ * sorteo. El de una diaria lista sus ganadores. El final lista los de todas las instancias del sorteo: cada
+ * diaria por fecha de venta y la final al cierre. Se descarga desde la final o, con todas las instancias
+ * finalizadas, desde el sorteo, aunque no tenga final. En cada parte los ganadores se agrupan por zona de venta
+ * y, dentro de la zona, siguen el orden de los premios y del sorteo. Solo lee: no cambia nada.
  */
 abstract class ExtractoPoceada extends Action
 {
     /**
      * Cargo de cada espacio de firma cuando el sorteo no tiene uno cargado.
      */
-    public const CARGOS_POR_DEFECTO = ['DIRECCIÓN DE QUINIELA', 'JEFE DE SALA'];
+    public const CARGOS_POR_DEFECTO = ['DIRECCIÓN DE QUINIELA', 'ESCRIBANO/A'];
 
     /**
      * Si la instancia tiene extracto: es de Estímulo Poceada, finalizó y tiene ganadores.
@@ -37,13 +37,48 @@ abstract class ExtractoPoceada extends Action
     }
 
     /**
+     * Si el sorteo tiene extracto final: es de Estímulo Poceada, todas sus instancias finalizaron y alguna tiene
+     * ganadores.
+     */
+    public static function finalDisponible(Sorteo $sorteo): bool
+    {
+        return $sorteo->esPoceada()
+            && $sorteo->instancias()->exists()
+            && ! $sorteo->instancias()->whereNot('estado', InstanciaStatus::Finalizada)->exists()
+            && $sorteo->instancias()->whereHas('ganadores')->exists();
+    }
+
+    /**
+     * Extracto de la instancia: el de su diaria o, si es la final, el final del sorteo.
+     *
      * @return array{dia: string|null, fecha: string|null, titulo: string, secciones: list<array{titulo: string|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
      */
     public static function execute(InstanciaSorteo $instancia): array
     {
+        return self::armar($instancia, $instancia->esFinal());
+    }
+
+    /**
+     * Extracto final de un sorteo con extracto final disponible, tenga final o no. Arriba lleva el día de la
+     * última parte: la final o, si no hay, la diaria de la última fecha de venta.
+     *
+     * @return array{dia: string|null, fecha: string|null, titulo: string, secciones: list<array{titulo: string|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     */
+    public static function final(Sorteo $sorteo): array
+    {
+        return self::armar(self::instanciasConGanadores($sorteo->id)->last(), true);
+    }
+
+    /**
+     * Arma el extracto de la instancia sola o, si es final, el de todo su sorteo con el día de la instancia.
+     *
+     * @return array{dia: string|null, fecha: string|null, titulo: string, secciones: list<array{titulo: string|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     */
+    private static function armar(InstanciaSorteo $instancia, bool $esFinal): array
+    {
         $fecha = self::fechaDelSorteo($instancia);
-        $fechaDeLosTickets = self::fechaDeLaParte($instancia);
-        $esFinal = $instancia->esFinal();
+        $fechaDelArchivo = $esFinal ? $fecha : self::fechaDeLaParte($instancia);
+        $nombreDelSorteo = mb_strtoupper(trim($instancia->sorteo->nombre));
 
         $instancias = $esFinal
             ? self::instanciasConGanadores($instancia->sorteo_id)
@@ -57,13 +92,11 @@ abstract class ExtractoPoceada extends Action
         return [
             'dia' => $fecha ? self::dia($fecha) : null,
             'fecha' => $fecha?->format('d/m/y'),
-            'titulo' => $esFinal
-                ? 'EXTRACTO FINAL DEL SORTEO ESTÍMULO DE POCEADA'
-                : 'SORTEO ESTÍMULO DE POCEADA'.($fechaDeLosTickets ? ' DEL '.$fechaDeLosTickets->format('d/m/y') : ''),
+            'titulo' => $esFinal ? "EXTRACTO FINAL: {$nombreDelSorteo}" : $nombreDelSorteo,
             'secciones' => $secciones,
             'firmantes' => self::firmantes($instancia->sorteo),
             'archivo' => ($esFinal ? 'extracto-final-poceada-' : 'extracto-poceada-')
-                .($fechaDeLosTickets ? $fechaDeLosTickets->format('Y-m-d') : 'instancia-'.$instancia->id).'.pdf',
+                .($fechaDelArchivo ? $fechaDelArchivo->format('Y-m-d') : 'instancia-'.$instancia->id).'.pdf',
         ];
     }
 

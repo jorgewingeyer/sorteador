@@ -15,7 +15,7 @@ export default function Login({ status }: LoginProps) {
     return (
         <AuthLayout
             title="Iniciar sesión"
-            description="Ingresa tu correo y tu contraseña"
+            description="Sistema de sorteos de la Lotería Chaqueña. Ingresa tu correo y tu contraseña."
         >
             <Head title="Iniciar sesión" />
 

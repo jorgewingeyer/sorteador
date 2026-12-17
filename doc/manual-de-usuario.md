@@ -327,7 +327,7 @@ Cuando una instancia de Estímulo Poceada finaliza con ganadores, se puede desca
 - El extracto de una diaria lista sus ganadores ordenados por zona: número de ticket, zona, agencia, subagencia y premio. El título es el nombre del sorteo; arriba figura el día del sorteo.
 - El extracto final reúne a los ganadores de todo el sorteo: cada diaria por fecha de venta y, al cierre, la final. Su título es "EXTRACTO FINAL:" seguido del nombre del sorteo. Se descarga con **Extracto final**, en el renglón de la final ya sorteada o, cuando todas las instancias finalizaron, en el aviso de la página del sorteo. Desde ese aviso también se obtiene en un sorteo sin final.
 
-Al final de la última página hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo. Si no se cargó el cargo, se imprimen **Dirección de Quiniela**, a la izquierda, y **Escribano/a**, a la derecha.
+Al final de la última página hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo. Si no se cargó el cargo, se imprimen **Escribano/a**, a la izquierda, y **Dirección de Quiniela**, a la derecha.
 
 ### Cerrar una instancia
 

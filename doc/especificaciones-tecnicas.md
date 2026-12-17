@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `06c675b` de la rama `main` |
+| Código fuente | Commit `fa608fc` de la rama `main` |
 | PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
 | Laravel Framework | 13.46.0 |
 | Laravel Fortify | 1.45.0 |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `9d73313810c7c40812f7f7c7c6a7536322a21dde2e5ae9d83198b5f9272749d5`.
+En el commit indicado el resultado es `5948c19cfc318b49d122bf592dd8c7c8c99a3c307aca1701c6bf842990608280`.
 
 ## 3. Arquitectura
 
@@ -434,7 +434,7 @@ El comando `php artisan sorteo:verificar` hace estas comprobaciones sin modifica
 
 **Entrega.** Se registran fecha, nombre y documento de quien recibe, observaciones y una foto opcional, que se guarda en el almacenamiento privado y solo se ve con sesión iniciada. Hay una entrega por cartón y premio, aunque el cartón tenga varios titulares. En Estímulo Poceada cobra quien presenta el ticket: su nombre y su documento son obligatorios. El sistema emite un comprobante en PDF.
 
-**Extracto de Estímulo Poceada.** Una instancia de Estímulo Poceada finalizada y con ganadores emite su extracto en PDF (`GET /instancias/{instancia}/extracto`, con sesión iniciada). El título es el nombre del sorteo, precedido de "EXTRACTO FINAL:" en el de la final; arriba va el día del sorteo. El de una diaria lista sus ganadores. El de la final lista los de todas las instancias del sorteo: cada diaria por fecha de venta y la final al cierre. El mismo extracto final se emite desde el sorteo (`GET /sorteo/{sorteo}/extracto-final`) cuando todas sus instancias finalizaron y alguna tiene ganadores, aunque no tenga final; arriba va el día de la última parte. Los ganadores se ordenan por zona de venta y, dentro de la zona, por la posición del premio y el orden del sorteo. Cada uno figura con su número de ticket, zona, agencia, subagencia y premio. Al final de la última página hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo; sin cargo, DIRECCIÓN DE QUINIELA a la izquierda y ESCRIBANO/A a la derecha. El extracto solo lee datos ya registrados: no cambia nada.
+**Extracto de Estímulo Poceada.** Una instancia de Estímulo Poceada finalizada y con ganadores emite su extracto en PDF (`GET /instancias/{instancia}/extracto`, con sesión iniciada). El título es el nombre del sorteo, precedido de "EXTRACTO FINAL:" en el de la final; arriba va el día del sorteo. El de una diaria lista sus ganadores. El de la final lista los de todas las instancias del sorteo: cada diaria por fecha de venta y la final al cierre. El mismo extracto final se emite desde el sorteo (`GET /sorteo/{sorteo}/extracto-final`) cuando todas sus instancias finalizaron y alguna tiene ganadores, aunque no tenga final; arriba va el día de la última parte. Los ganadores se ordenan por zona de venta y, dentro de la zona, por la posición del premio y el orden del sorteo. Cada uno figura con su número de ticket, zona, agencia, subagencia y premio. Al final de la última página hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo; sin cargo, ESCRIBANO/A a la izquierda y DIRECCIÓN DE QUINIELA a la derecha. El extracto solo lee datos ya registrados: no cambia nada.
 
 **Edición.** El nombre y la fecha de una instancia se pueden corregir hasta que finaliza; en Estímulo Poceada también el tipo y la fecha de venta, lo que desactualiza las listas afectadas. Los premios ya sorteados no se pueden quitar, y los premios de una instancia con ganadores no se pueden reemplazar. Si al quitar un premio no queda ninguno pendiente en una instancia con ganadores, la instancia finaliza y queda registrado en `registro_acciones`.
 
@@ -589,7 +589,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 16 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
 
-La suite automática tiene 903 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 904 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|

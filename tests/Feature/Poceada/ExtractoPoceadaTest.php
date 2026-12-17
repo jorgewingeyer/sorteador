@@ -85,8 +85,8 @@ it('lists the winners of a daily by zone, under the name of the sorteo', functio
             ],
         ],
         'firmantes' => [
-            ['nombre' => '', 'cargo' => 'DIRECCIÓN DE QUINIELA'],
             ['nombre' => '', 'cargo' => 'ESCRIBANO/A'],
+            ['nombre' => '', 'cargo' => 'DIRECCIÓN DE QUINIELA'],
         ],
         'archivo' => 'extracto-poceada-2026-12-21.pdf',
     ]);
@@ -243,11 +243,42 @@ it('always leaves two signature spaces, with the signers of the sorteo or the us
     $html = view('pdf.extracto-poceada', [...$extracto, 'logos' => []])->render();
 
     expect($extracto['firmantes'])->toBe([
-        ['nombre' => 'ANA PÉREZ', 'cargo' => 'DIRECCIÓN DE QUINIELA'],
+        ['nombre' => 'ANA PÉREZ', 'cargo' => 'ESCRIBANO/A'],
         ['nombre' => '', 'cargo' => 'JEFA DE SALA'],
     ])
-        ->and($html)->toContain('ANA PÉREZ', 'DIRECCIÓN DE QUINIELA', 'JEFA DE SALA', 'ID TICKET GANADOR', '000 000 000 000 000 014', 'LEY N.º 1647-C')
+        ->and($html)->toContain('ANA PÉREZ', 'ESCRIBANO/A', 'JEFA DE SALA', 'ID TICKET GANADOR', '000 000 000 000 000 014', 'LEY N.º 1647-C')
         ->and(substr_count($html, 'class="firmante"'))->toBe(2);
+});
+
+it('swaps the signers already saved, so each keeps the position they had and only changes side', function () {
+    $conFirmantes = sorteoPoceada();
+    $conFirmantes->update(['firmante_1_nombre' => 'Ana Pérez', 'firmante_2_nombre' => 'Luis Gómez', 'firmante_2_cargo' => 'Jefe de sala']);
+    $sinFirmantes = sorteoPoceada();
+    $migracion = require database_path('migrations/2026_12_17_072418_swap_firmantes_in_sorteos_table.php');
+    $firmantes = fn (Sorteo $sorteo): array => $sorteo->refresh()->only(Sorteo::FIRMANTES);
+
+    $migracion->up();
+
+    expect($firmantes($conFirmantes))->toBe([
+        'firmante_1_nombre' => 'Luis Gómez',
+        'firmante_1_cargo' => 'Jefe de sala',
+        'firmante_2_nombre' => 'Ana Pérez',
+        'firmante_2_cargo' => null,
+    ])
+        ->and(array_filter($firmantes($sinFirmantes)))->toBe([])
+        ->and(ExtractoPoceada::execute(diariaConGanadores($conFirmantes))['firmantes'])->toBe([
+            ['nombre' => 'LUIS GÓMEZ', 'cargo' => 'JEFE DE SALA'],
+            ['nombre' => 'ANA PÉREZ', 'cargo' => 'DIRECCIÓN DE QUINIELA'],
+        ]);
+
+    $migracion->down();
+
+    expect($firmantes($conFirmantes))->toBe([
+        'firmante_1_nombre' => 'Ana Pérez',
+        'firmante_1_cargo' => null,
+        'firmante_2_nombre' => 'Luis Gómez',
+        'firmante_2_cargo' => 'Jefe de sala',
+    ]);
 });
 
 it('saves the signers with the sorteo', function () {

@@ -40,12 +40,12 @@ const FIRMANTES = [
     {
         nombre: 'firmante_1_nombre',
         cargo: 'firmante_1_cargo',
-        cargoPorDefecto: 'DIRECCIÓN DE QUINIELA',
+        cargoPorDefecto: 'ESCRIBANO/A',
     },
     {
         nombre: 'firmante_2_nombre',
         cargo: 'firmante_2_cargo',
-        cargoPorDefecto: 'ESCRIBANO/A',
+        cargoPorDefecto: 'DIRECCIÓN DE QUINIELA',
     },
 ] as const;
 

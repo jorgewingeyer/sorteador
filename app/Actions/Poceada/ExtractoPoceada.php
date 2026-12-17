@@ -22,9 +22,9 @@ use Illuminate\Database\Eloquent\Collection;
 abstract class ExtractoPoceada extends Action
 {
     /**
-     * Cargo de cada espacio de firma cuando el sorteo no tiene uno cargado.
+     * Cargo de cada espacio de firma, de izquierda a derecha, cuando el sorteo no tiene uno cargado.
      */
-    public const CARGOS_POR_DEFECTO = ['DIRECCIÓN DE QUINIELA', 'ESCRIBANO/A'];
+    public const CARGOS_POR_DEFECTO = ['ESCRIBANO/A', 'DIRECCIÓN DE QUINIELA'];
 
     /**
      * Si la instancia tiene extracto: es de Estímulo Poceada, finalizó y tiene ganadores.

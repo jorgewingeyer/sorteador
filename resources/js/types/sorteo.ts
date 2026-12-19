@@ -5,6 +5,9 @@ export type SorteoEstadoVariant = 'secondary' | 'default' | 'outline';
 /** `padron`: CSV de inscriptos con cartones. `poceada`: archivos .txt con los tickets de la Poceada. */
 export type Modalidad = 'padron' | 'poceada';
 
+/** Diseño del extracto de ganadores de Estímulo Poceada, como `DisenoExtracto` en el servidor. */
+export type DisenoExtracto = 'clasico' | 'navidad';
+
 /** Solo en Poceada: una diaria por fecha de venta y una final con los tickets de todas esas fechas. */
 export type TipoInstancia = 'diaria' | 'final';
 
@@ -286,6 +289,7 @@ export interface SorteoItem {
     created_at: string | null;
     instancias?: InstanciaSorteoItem[];
     resumen?: SorteoResumen;
+    diseno_extracto?: DisenoExtracto;
     /** Quienes firman el extracto de Estímulo Poceada. */
     firmante_1_nombre?: string | null;
     firmante_1_cargo?: string | null;

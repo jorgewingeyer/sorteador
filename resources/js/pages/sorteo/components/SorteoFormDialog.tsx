@@ -11,8 +11,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import sorteoRoutes from '@/routes/sorteo';
-import type { Modalidad, SorteoItem } from '@/types/sorteo';
+import type { DisenoExtracto, Modalidad, SorteoItem } from '@/types/sorteo';
 import { useForm } from '@inertiajs/react';
+import DisenoExtractoSelect from './DisenoExtractoSelect';
 import DisenoSelect from './DisenoSelect';
 import ModalidadSelect from './ModalidadSelect';
 
@@ -66,12 +67,14 @@ export default function SorteoFormDialog({
                 descripcion: string;
                 diseno: string | null;
                 modalidad: Modalidad;
+                diseno_extracto: DisenoExtracto;
             } & Record<CampoDeFirmante, string>
         >({
             nombre: sorteo.nombre,
             descripcion: sorteo.descripcion ?? '',
             diseno: sorteo.diseno,
             modalidad: modalidadActual,
+            diseno_extracto: sorteo.diseno_extracto ?? 'clasico',
             firmante_1_nombre: sorteo.firmante_1_nombre ?? '',
             firmante_1_cargo: sorteo.firmante_1_cargo ?? '',
             firmante_2_nombre: sorteo.firmante_2_nombre ?? '',
@@ -147,6 +150,16 @@ export default function SorteoFormDialog({
                         ayuda={avisoDeCambio(modalidadActual, data.modalidad)}
                         error={errors.modalidad}
                     />
+                    {data.modalidad === 'poceada' && (
+                        <DisenoExtractoSelect
+                            id="sorteo-diseno-extracto"
+                            value={data.diseno_extracto}
+                            onChange={(diseno) =>
+                                setData('diseno_extracto', diseno)
+                            }
+                            error={errors.diseno_extracto}
+                        />
+                    )}
                     {data.modalidad === 'poceada' && (
                         <fieldset className="grid gap-3">
                             <legend className="text-sm font-medium">

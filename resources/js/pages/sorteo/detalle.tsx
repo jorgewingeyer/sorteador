@@ -666,6 +666,7 @@ export default function DetalleSorteo({
                         sorteo.descripcion,
                         sorteo.diseno,
                         modalidad,
+                        sorteo.diseno_extracto,
                         sorteo.firmante_1_nombre,
                         sorteo.firmante_1_cargo,
                         sorteo.firmante_2_nombre,

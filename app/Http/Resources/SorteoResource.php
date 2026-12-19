@@ -25,6 +25,7 @@ class SorteoResource extends JsonResource
             'descripcion' => $this->descripcion,
             'modalidad' => $this->modalidad?->value,
             'diseno' => $this->diseno?->value,
+            'diseno_extracto' => $this->diseno_extracto?->value,
             'firmante_1_nombre' => $this->firmante_1_nombre,
             'firmante_1_cargo' => $this->firmante_1_cargo,
             'firmante_2_nombre' => $this->firmante_2_nombre,

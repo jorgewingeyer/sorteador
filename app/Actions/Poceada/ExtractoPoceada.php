@@ -3,11 +3,14 @@
 namespace App\Actions\Poceada;
 
 use App\Actions\Action;
+use App\Enums\DisenoExtracto;
+use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Models\Ganador;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -17,7 +20,8 @@ use Illuminate\Database\Eloquent\Collection;
  * sorteo. El de una diaria lista sus ganadores. El final lista los de todas las instancias del sorteo: cada
  * diaria por fecha de venta y la final al cierre. Se descarga desde la final o, con todas las instancias
  * finalizadas, desde el sorteo, aunque no tenga final. En cada parte los ganadores se agrupan por zona de venta
- * y, dentro de la zona, siguen el orden de los premios y del sorteo. Solo lee: no cambia nada.
+ * y, dentro de la zona, siguen el orden de los premios y del sorteo. El diseño es el elegido en el sorteo.
+ * Solo lee: no cambia nada.
  */
 abstract class ExtractoPoceada extends Action
 {
@@ -51,7 +55,7 @@ abstract class ExtractoPoceada extends Action
     /**
      * Extracto de la instancia: el de su diaria o, si es la final, el final del sorteo.
      *
-     * @return array{dia: string|null, fecha: string|null, titulo: string, secciones: list<array{titulo: string|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
      */
     public static function execute(InstanciaSorteo $instancia): array
     {
@@ -62,7 +66,7 @@ abstract class ExtractoPoceada extends Action
      * Extracto final de un sorteo con extracto final disponible, tenga final o no. Arriba lleva el día de la
      * última parte: la final o, si no hay, la diaria de la última fecha de venta.
      *
-     * @return array{dia: string|null, fecha: string|null, titulo: string, secciones: list<array{titulo: string|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
      */
     public static function final(Sorteo $sorteo): array
     {
@@ -72,7 +76,7 @@ abstract class ExtractoPoceada extends Action
     /**
      * Arma el extracto de la instancia sola o, si es final, el de todo su sorteo con el día de la instancia.
      *
-     * @return array{dia: string|null, fecha: string|null, titulo: string, secciones: list<array{titulo: string|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
      */
     private static function armar(InstanciaSorteo $instancia, bool $esFinal): array
     {
@@ -86,12 +90,16 @@ abstract class ExtractoPoceada extends Action
 
         $secciones = $instancias->map(fn (InstanciaSorteo $parte): array => [
             'titulo' => $esFinal ? self::tituloDeLaParte($parte) : null,
+            'numero' => self::numeroDePoceada($parte),
             'zonas' => self::zonas($parte),
         ])->values()->all();
 
         return [
+            'diseno' => $instancia->sorteo->diseno_extracto,
             'dia' => $fecha ? self::dia($fecha) : null,
             'fecha' => $fecha?->format('d/m/y'),
+            'hora' => $instancia->fecha_ejecucion?->format('H:i'),
+            'numero' => $esFinal ? null : $secciones[0]['numero'],
             'titulo' => $esFinal ? "EXTRACTO FINAL: {$nombreDelSorteo}" : $nombreDelSorteo,
             'secciones' => $secciones,
             'firmantes' => self::firmantes($instancia->sorteo),
@@ -122,7 +130,7 @@ abstract class ExtractoPoceada extends Action
      * Ganadores de la instancia agrupados por zona, de menor a mayor. Dentro de la zona, por posición del premio
      * y en el orden en que salieron.
      *
-     * @return list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, premio: string}>}>
+     * @return list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>
      */
     private static function zonas(InstanciaSorteo $instancia): array
     {
@@ -142,11 +150,32 @@ abstract class ExtractoPoceada extends Action
                     'ticket' => self::numeroDeTicket($ganador->ticketPoceada->id_ticket),
                     'agencia' => $ganador->ticketPoceada->agencia,
                     'subagencia' => $ganador->ticketPoceada->subagencia,
+                    'venta' => $ganador->ticketPoceada->vendido_en->format('d/m/y H:i'),
                     'premio' => $ganador->premioInstancia->premio->nombre,
                 ])->values()->all(),
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Número de sorteo de la Quiniela Poceada del día de la diaria: el de la mayoría de los tickets confirmados
+     * de su fecha de venta, porque ese día también se venden algunos para la Poceada siguiente. La final reúne
+     * varios números y no lleva ninguno.
+     */
+    private static function numeroDePoceada(InstanciaSorteo $instancia): ?int
+    {
+        if ($instancia->esFinal() || $instancia->fecha_venta === null) {
+            return null;
+        }
+
+        return $instancia->sorteo->tickets()
+            ->whereDate('fecha_venta', $instancia->fecha_venta->toDateString())
+            ->whereHas('importLog', fn (Builder $carga) => $carga->where('status', ImportStatus::Completada))
+            ->groupBy('nro_sorteo')
+            ->orderByRaw('count(*) desc')
+            ->orderBy('nro_sorteo')
+            ->value('nro_sorteo');
     }
 
     /**

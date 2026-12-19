@@ -1,6 +1,9 @@
 <?php
 
+use App\Actions\Poceada\DescargarExtractoPoceada;
 use App\Actions\Poceada\ExtractoPoceada;
+use App\Enums\DisenoExtracto;
+use App\Enums\ImportStatus;
 use App\Enums\InstanciaStatus;
 use App\Models\Ganador;
 use App\Models\Inscripto;
@@ -60,26 +63,41 @@ function diariaConGanadores(Sorteo $sorteo): InstanciaSorteo
     return finalizarParaExtracto($diaria, '2026-12-22 10:00:00');
 }
 
+/**
+ * Texto del PDF del extracto de la instancia, con los espacios y saltos seguidos como uno solo.
+ */
+function textoDelExtracto(InstanciaSorteo $instancia): string
+{
+    $dom = DescargarExtractoPoceada::documento(ExtractoPoceada::execute($instancia->refresh()))->getDomPDF()->getDom();
+    $textos = array_map(fn (DOMNode $nodo): string => $nodo->textContent, iterator_to_array((new DOMXPath($dom))->query('//body//text()')));
+
+    return trim(preg_replace('/\s+/u', ' ', implode(' ', $textos)));
+}
+
 it('lists the winners of a daily by zone, under the name of the sorteo', function () {
     $sorteo = sorteoPoceada();
     $sorteo->update(['nombre' => 'Sorteo estímulo Poceada número 2398']);
     $diaria = diariaConGanadores($sorteo);
 
     expect(ExtractoPoceada::execute($diaria))->toBe([
+        'diseno' => DisenoExtracto::Clasico,
         'dia' => 'MARTES',
         'fecha' => '22/12/26',
+        'hora' => '10:00',
+        'numero' => 2393,
         'titulo' => 'SORTEO ESTÍMULO POCEADA NÚMERO 2398',
         'secciones' => [
             [
                 'titulo' => null,
+                'numero' => 2393,
                 'zonas' => [
                     ['zona' => 1, 'ganadores' => [
-                        ['ticket' => '000 000 000 000 000 013', 'agencia' => 755, 'subagencia' => 0, 'premio' => 'Premio 2'],
+                        ['ticket' => '000 000 000 000 000 013', 'agencia' => 755, 'subagencia' => 0, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
                     ]],
                     ['zona' => 3, 'ganadores' => [
-                        ['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'premio' => 'Premio 1'],
-                        ['ticket' => '000 000 000 000 000 011', 'agencia' => 645, 'subagencia' => 0, 'premio' => 'Premio 2'],
-                        ['ticket' => '000 000 000 000 000 014', 'agencia' => 196, 'subagencia' => 11, 'premio' => 'Premio 2'],
+                        ['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 1'],
+                        ['ticket' => '000 000 000 000 000 011', 'agencia' => 645, 'subagencia' => 0, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
+                        ['ticket' => '000 000 000 000 000 014', 'agencia' => 196, 'subagencia' => 11, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
                     ]],
                 ],
             ],
@@ -110,6 +128,9 @@ it('lists every daily by sale date and then the final in the final extract', fun
         ->and($extracto['fecha'])->toBe('26/12/26')
         ->and($extracto['titulo'])->toBe('EXTRACTO FINAL: POCEADA TEST')
         ->and($extracto['archivo'])->toBe('extracto-final-poceada-2026-12-26.pdf')
+        ->and($extracto['hora'])->toBe('21:00')
+        ->and($extracto['numero'])->toBeNull()
+        ->and(array_column($extracto['secciones'], 'numero'))->toBe([2393, 2393, null])
         ->and(array_column($extracto['secciones'], 'titulo'))->toBe([
             'DIARIA DEL LUNES 21/12/26',
             'DIARIA DEL MARTES 22/12/26',
@@ -117,10 +138,10 @@ it('lists every daily by sale date and then the final in the final extract', fun
         ])
         ->and($extracto['secciones'][0])->toBe(['titulo' => 'DIARIA DEL LUNES 21/12/26'] + ExtractoPoceada::execute($lunes)['secciones'][0])
         ->and($extracto['secciones'][1]['zonas'])->toBe([
-            ['zona' => 9, 'ganadores' => [['ticket' => '000 000 000 000 000 021', 'agencia' => 441, 'subagencia' => 1, 'premio' => 'Premio 1']]],
+            ['zona' => 9, 'ganadores' => [['ticket' => '000 000 000 000 000 021', 'agencia' => 441, 'subagencia' => 1, 'venta' => '22/12/26 10:00', 'premio' => 'Premio 1']]],
         ])
         ->and($extracto['secciones'][2]['zonas'])->toBe([
-            ['zona' => 3, 'ganadores' => [['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'premio' => 'Premio 1']]],
+            ['zona' => 3, 'ganadores' => [['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 1']]],
         ]);
 });
 
@@ -306,4 +327,80 @@ it('saves the signers with the sorteo', function () {
     $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Otro nombre'])->assertSessionHasNoErrors();
 
     expect($sorteo->refresh()->firmante_1_nombre)->toBe('ANA PÉREZ');
+});
+
+it('takes the number of a daily from most of the confirmed tickets sold that day', function () {
+    $sorteo = sorteoPoceada();
+    $diaria = diariaConGanadores($sorteo);
+    // Un ganador comprado por adelantado para la Poceada siguiente no cambia el número de la diaria
+    TicketPoceada::where('id_ticket', '000000000000000011')->sole()->update(['nro_sorteo' => 2394]);
+    // Los tickets de un archivo sin confirmar todavía no participan
+    $sinConfirmar = cargaPoceada($sorteo, ['2026-12-21' => array_map(fn (int $n): string => sprintf('%018d', $n), range(101, 110))], ImportStatus::PorConfirmar);
+    TicketPoceada::where('import_log_id', $sinConfirmar->id)->update(['nro_sorteo' => 2395]);
+
+    expect(ExtractoPoceada::execute($diaria)['numero'])->toBe(2393);
+});
+
+it('prints the Christmas extract with the sale date of each ticket when the sorteo uses it', function () {
+    $sorteo = sorteoPoceada();
+    $sorteo->update(['nombre' => 'Sorteo estímulo quiniela Poceada', 'diseno_extracto' => DisenoExtracto::Navidad]);
+    $diaria = diariaConGanadores($sorteo);
+    TicketPoceada::where('id_ticket', '000000000000000013')->sole()->update(['vendido_en' => '2026-12-21 18:47:09']);
+
+    $texto = textoDelExtracto($diaria);
+
+    expect($texto)->toContain(
+        'SORTEO ESTÍMULO QUINIELA POCEADA',
+        'FECHA: 22/12/26',
+        'HORA: 10:00',
+        'SORTEO N.º: 2393',
+        'FECHA Y HORA DE VENTA',
+        '000 000 000 000 000 013 1 755 0 21/12/26 18:47 Premio 2',
+        'ESCRIBANO/A',
+        'DIRECCIÓN DE QUINIELA',
+        'LEY N.º 1647-C',
+    );
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('instancias.extracto', $diaria))
+        ->assertOk()
+        ->assertDownload('extracto-poceada-2026-12-21.pdf');
+});
+
+it('prints the number of each daily next to its title in the Christmas final extract', function () {
+    $sorteo = sorteoPoceada();
+    $sorteo->update(['diseno_extracto' => DisenoExtracto::Navidad]);
+    diariaConGanadores($sorteo);
+    $final = finalPoceada($sorteo);
+    ganadorDelExtracto($final, '000000000000000012', 1, 3, 73, 5);
+
+    $texto = textoDelExtracto(finalizarParaExtracto($final, '2026-12-26 21:00:00'));
+
+    expect($texto)->toContain('HORA: 21:00', 'DIARIA DEL LUNES 21/12/26 - SORTEO N.º 2393', 'FINAL DEL SÁBADO 26/12/26')
+        ->and($texto)->not->toContain('SORTEO N.º:');
+});
+
+it('keeps the usual extract as it was, without sale dates or numbers', function () {
+    $texto = textoDelExtracto(diariaConGanadores(sorteoPoceada()));
+
+    expect($texto)->toContain('MARTES', '22/12/26', '000 000 000 000 000 013 1 755 0 Premio 2')
+        ->and($texto)->not->toContain('VENTA')
+        ->and($texto)->not->toContain('2393')
+        ->and($texto)->not->toContain('HORA');
+});
+
+it('saves the design of the extract with the sorteo and keeps it when it is not sent', function () {
+    $this->actingAs(User::factory()->create());
+    $sorteo = sorteoPoceada();
+
+    expect($sorteo->refresh()->diseno_extracto)->toBe(DisenoExtracto::Clasico);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => $sorteo->nombre, 'diseno_extracto' => 'navidad'])
+        ->assertSessionHasNoErrors();
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => 'Otro nombre'])->assertSessionHasNoErrors();
+
+    expect($sorteo->refresh()->diseno_extracto)->toBe(DisenoExtracto::Navidad);
+
+    $this->patch(route('sorteo.update', $sorteo), ['nombre' => $sorteo->nombre, 'diseno_extracto' => 'pascua'])
+        ->assertSessionHasErrors(['diseno_extracto' => 'Elige un diseño de la lista.']);
 });

@@ -318,7 +318,7 @@ En **Premios** se ven todos los premios y en qué sorteos se usan. **Nuevo premi
 
 ### Corregir un sorteo
 
-En la página del sorteo, **Editar nombre** permite cambiar el nombre, la descripción y el diseño de la pantalla. En Estímulo Poceada también se cargan ahí el nombre y el cargo de las dos personas que firman el extracto de ganadores.
+En la página del sorteo, **Editar nombre** permite cambiar el nombre, la descripción y el diseño de la pantalla. En Estímulo Poceada también se eligen ahí el diseño del extracto de ganadores y el nombre y el cargo de las dos personas que lo firman.
 
 ### Extracto de ganadores (Estímulo Poceada)
 
@@ -326,6 +326,13 @@ Cuando una instancia de Estímulo Poceada finaliza con ganadores, se puede desca
 
 - El extracto de una diaria lista sus ganadores ordenados por zona: número de ticket, zona, agencia, subagencia y premio. El título es el nombre del sorteo; arriba figura el día del sorteo.
 - El extracto final reúne a los ganadores de todo el sorteo: cada diaria por fecha de venta y, al cierre, la final. Su título es "EXTRACTO FINAL:" seguido del nombre del sorteo. Se descarga con **Extracto final**, en el renglón de la final ya sorteada o, cuando todas las instancias finalizaron, en el aviso de la página del sorteo. Desde ese aviso también se obtiene en un sorteo sin final.
+
+El diseño se elige en el sorteo, con **Editar nombre**, y se puede cambiar en cualquier momento: el extracto se genera con el diseño elegido al descargarlo.
+
+| Diseño | Qué muestra |
+|---|---|
+| Clásico | Los datos anteriores |
+| Navidad | Los mismos datos con un fondo navideño y, además, la hora programada del sorteo, la fecha y hora de venta de cada ticket y el número de sorteo de la Quiniela Poceada de cada diaria, que sale del archivo de tickets |
 
 Al final de la última página hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo. Si no se cargó el cargo, se imprimen **Escribano/a**, a la izquierda, y **Dirección de Quiniela**, a la derecha.
 

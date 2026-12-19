@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DisenoExtracto;
 use App\Enums\DisenoPantalla;
 use App\Enums\ModalidadSorteo;
 use Illuminate\Database\Eloquent\Model;
@@ -25,15 +26,18 @@ class Sorteo extends Model
             'hidden_at',
             'diseno',
             'modalidad',
+            'diseno_extracto',
             ...self::FIRMANTES];
 
     /**
-     * El mismo valor por defecto que la columna, para que un sorteo recién creado ya sepa su modalidad.
+     * Los mismos valores por defecto que las columnas, para que un sorteo recién creado ya sepa su modalidad y el
+     * diseño de su extracto.
      *
      * @var array<string, mixed>
      */
     protected $attributes = [
         'modalidad' => ModalidadSorteo::Padron->value,
+        'diseno_extracto' => DisenoExtracto::Clasico->value,
     ];
 
     protected $casts = [
@@ -41,6 +45,7 @@ class Sorteo extends Model
         'hidden_at' => 'datetime',
         'diseno' => DisenoPantalla::class,
         'modalidad' => ModalidadSorteo::class,
+        'diseno_extracto' => DisenoExtracto::class,
     ];
 
     public function instancias(): HasMany

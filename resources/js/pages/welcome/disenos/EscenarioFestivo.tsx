@@ -111,7 +111,12 @@ export function EscenarioFestivo({
                             <span>{winner.localidad}</span>
                         </div>
                     )}
-                    <div className="win-date">
+                    <div
+                        className={cn(
+                            'win-date',
+                            winner.punto_venta && 'win-punto-venta',
+                        )}
+                    >
                         <span>
                             {winner.punto_venta
                                 ? `${winner.punto_venta} · `

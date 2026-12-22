@@ -284,6 +284,12 @@
 .escenario-festivo .win-localidad + .win-date {
     top: calc(var(--wp-top) + 11.6cqh);
 }
+/* Con el punto de venta (zona, agencia y subagencia), el renglón va más grande que la fecha sola */
+.escenario-festivo .win-date.win-punto-venta {
+    font-size: 2.9cqh;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+}
 .escenario-festivo .win-shared {
     top: calc(var(--wp-top) + 10.6cqh);
 }

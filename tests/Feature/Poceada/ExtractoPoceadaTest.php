@@ -20,12 +20,12 @@ beforeEach(function () {
 
 /**
  * Registra como ganador del premio en la posición dada al ticket indicado, vendido en la zona, agencia y
- * subagencia dadas.
+ * subagencia dadas y, si se indica, en esa localidad.
  */
-function ganadorDelExtracto(InstanciaSorteo $instancia, string $idTicket, int $posicion, int $zona, int $agencia, int $subagencia): Ganador
+function ganadorDelExtracto(InstanciaSorteo $instancia, string $idTicket, int $posicion, int $zona, int $agencia, int $subagencia, ?string $localidad = null): Ganador
 {
     $ticket = TicketPoceada::where('id_ticket', $idTicket)->sole();
-    $ticket->update(['zona' => $zona, 'agencia' => $agencia, 'subagencia' => $subagencia]);
+    $ticket->update(['zona' => $zona, 'agencia' => $agencia, 'subagencia' => $subagencia, ...($localidad === null ? [] : ['localidad' => $localidad])]);
 
     return Ganador::create([
         'instancia_sorteo_id' => $instancia->id,
@@ -55,10 +55,10 @@ function diariaConGanadores(Sorteo $sorteo): InstanciaSorteo
     cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000011', '000000000000000012', '000000000000000013', '000000000000000014']]);
     $diaria = diariaPoceada($sorteo, '2026-12-21', [1, 3]);
 
-    ganadorDelExtracto($diaria, '000000000000000011', 2, 3, 645, 0);
-    ganadorDelExtracto($diaria, '000000000000000012', 1, 3, 73, 5);
+    ganadorDelExtracto($diaria, '000000000000000011', 2, 3, 645, 0, 'RESISTENCIA');
+    ganadorDelExtracto($diaria, '000000000000000012', 1, 3, 73, 5, 'FONTANA');
     ganadorDelExtracto($diaria, '000000000000000013', 2, 1, 755, 0);
-    ganadorDelExtracto($diaria, '000000000000000014', 2, 3, 196, 11);
+    ganadorDelExtracto($diaria, '000000000000000014', 2, 3, 196, 11, 'PRESIDENCIA ROQUE SAENZ PEÑA');
 
     return finalizarParaExtracto($diaria, '2026-12-22 10:00:00');
 }
@@ -92,12 +92,12 @@ it('lists the winners of a daily by zone, under the name of the sorteo', functio
                 'numero' => 2393,
                 'zonas' => [
                     ['zona' => 1, 'ganadores' => [
-                        ['ticket' => '000 000 000 000 000 013', 'agencia' => 755, 'subagencia' => 0, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
+                        ['ticket' => '000 000 000 000 000 013', 'agencia' => 755, 'subagencia' => 0, 'localidad' => '', 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
                     ]],
                     ['zona' => 3, 'ganadores' => [
-                        ['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 1'],
-                        ['ticket' => '000 000 000 000 000 011', 'agencia' => 645, 'subagencia' => 0, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
-                        ['ticket' => '000 000 000 000 000 014', 'agencia' => 196, 'subagencia' => 11, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
+                        ['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'localidad' => 'FONTANA', 'venta' => '21/12/26 10:00', 'premio' => 'Premio 1'],
+                        ['ticket' => '000 000 000 000 000 011', 'agencia' => 645, 'subagencia' => 0, 'localidad' => 'RESISTENCIA', 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
+                        ['ticket' => '000 000 000 000 000 014', 'agencia' => 196, 'subagencia' => 11, 'localidad' => 'PRESIDENCIA ROQUE SAENZ PEÑA', 'venta' => '21/12/26 10:00', 'premio' => 'Premio 2'],
                     ]],
                 ],
             ],
@@ -138,10 +138,10 @@ it('lists every daily by sale date and then the final in the final extract', fun
         ])
         ->and($extracto['secciones'][0])->toBe(['titulo' => 'DIARIA DEL LUNES 21/12/26'] + ExtractoPoceada::execute($lunes)['secciones'][0])
         ->and($extracto['secciones'][1]['zonas'])->toBe([
-            ['zona' => 9, 'ganadores' => [['ticket' => '000 000 000 000 000 021', 'agencia' => 441, 'subagencia' => 1, 'venta' => '22/12/26 10:00', 'premio' => 'Premio 1']]],
+            ['zona' => 9, 'ganadores' => [['ticket' => '000 000 000 000 000 021', 'agencia' => 441, 'subagencia' => 1, 'localidad' => '', 'venta' => '22/12/26 10:00', 'premio' => 'Premio 1']]],
         ])
         ->and($extracto['secciones'][2]['zonas'])->toBe([
-            ['zona' => 3, 'ganadores' => [['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'venta' => '21/12/26 10:00', 'premio' => 'Premio 1']]],
+            ['zona' => 3, 'ganadores' => [['ticket' => '000 000 000 000 000 012', 'agencia' => 73, 'subagencia' => 5, 'localidad' => 'FONTANA', 'venta' => '21/12/26 10:00', 'premio' => 'Premio 1']]],
         ]);
 });
 

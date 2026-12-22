@@ -13,6 +13,7 @@ import sorteoRoutes from '@/routes/sorteo';
 import type { BreadcrumbItem } from '@/types';
 import type {
     ArchivoPoceada,
+    CatalogoDeAgencias,
     EstadoDeLaCola,
     InstanciaDelSorteo,
     Modalidad,
@@ -48,6 +49,8 @@ interface DetalleProps {
     padron: PadronDelSorteo | null;
     /** Cargas de Poceada, de la más nueva a la más vieja; `null` en padrón. */
     archivos: ArchivoPoceada[] | null;
+    /** Catálogo de agencias de donde sale la localidad; `null` en padrón. */
+    agencias: CatalogoDeAgencias | null;
     instancias: InstanciaDelSorteo[];
     /** Si la cola que procesa archivos y listas está trabajando. */
     cola: EstadoDeLaCola;
@@ -60,6 +63,7 @@ const PROPS_QUE_CAMBIAN = [
     'otroActivo',
     'padron',
     'archivos',
+    'agencias',
     'instancias',
     'cola',
 ];
@@ -154,6 +158,7 @@ export default function DetalleSorteo({
     otroActivo,
     padron,
     archivos,
+    agencias,
     instancias,
     cola,
     maxUploadKb,
@@ -447,6 +452,7 @@ export default function DetalleSorteo({
                         <ArchivosPoceada
                             sorteo={sorteo}
                             archivos={archivos ?? []}
+                            agencias={agencias}
                             maxUploadKb={maxUploadKbPoceada}
                         />
                     ) : (

@@ -132,15 +132,16 @@
         .ganadores thead tr, .ganadores .primera {
             page-break-after: avoid;
         }
-        .ganadores td.premio {
+        .ganadores td.premio, .ganadores td.localidad {
             white-space: normal;
         }
-        .ticket { width: 31%; }
-        .zona { width: 9%; }
-        .agencia { width: 9%; }
-        .subagencia { width: 10%; }
-        .venta { width: 17%; }
-        .premio { width: 24%; }
+        .ticket { width: 24%; }
+        .zona { width: 6%; }
+        .agencia { width: 6%; }
+        .subagencia { width: 7%; }
+        .localidad { width: 19%; }
+        .venta { width: 15%; }
+        .premio { width: 23%; }
         .firmas {
             position: absolute;
             bottom: -80pt;
@@ -214,7 +215,7 @@
             <thead>
                 @if ($seccion['titulo'])
                     <tr>
-                        <th class="parte" colspan="6">{{ $seccion['titulo'] }}{{ $seccion['numero'] !== null ? " - SORTEO N.º {$seccion['numero']}" : '' }}</th>
+                        <th class="parte" colspan="7">{{ $seccion['titulo'] }}{{ $seccion['numero'] !== null ? " - SORTEO N.º {$seccion['numero']}" : '' }}</th>
                     </tr>
                 @endif
                 <tr>
@@ -222,6 +223,7 @@
                     <th class="zona">ZONA</th>
                     <th class="agencia">AG.</th>
                     <th class="subagencia">SUBAG.</th>
+                    <th class="localidad">LOCALIDAD</th>
                     <th class="venta">FECHA Y HORA DE VENTA</th>
                     <th class="premio">PREMIO</th>
                 </tr>
@@ -233,6 +235,7 @@
                         <td class="zona">{{ $ganador['zona'] }}</td>
                         <td class="agencia">{{ $ganador['agencia'] }}</td>
                         <td class="subagencia">{{ $ganador['subagencia'] }}</td>
+                        <td class="localidad">{{ $ganador['localidad'] }}</td>
                         <td class="venta">{{ $ganador['venta'] }}</td>
                         <td class="premio">{{ $ganador['premio'] }}</td>
                     </tr>

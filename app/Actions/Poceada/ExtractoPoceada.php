@@ -55,7 +55,7 @@ abstract class ExtractoPoceada extends Action
     /**
      * Extracto de la instancia: el de su diaria o, si es la final, el final del sorteo.
      *
-     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, localidad: string, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
      */
     public static function execute(InstanciaSorteo $instancia): array
     {
@@ -66,7 +66,7 @@ abstract class ExtractoPoceada extends Action
      * Extracto final de un sorteo con extracto final disponible, tenga final o no. Arriba lleva el día de la
      * última parte: la final o, si no hay, la diaria de la última fecha de venta.
      *
-     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, localidad: string, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
      */
     public static function final(Sorteo $sorteo): array
     {
@@ -76,7 +76,7 @@ abstract class ExtractoPoceada extends Action
     /**
      * Arma el extracto de la instancia sola o, si es final, el de todo su sorteo con el día de la instancia.
      *
-     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
+     * @return array{diseno: DisenoExtracto, dia: string|null, fecha: string|null, hora: string|null, numero: int|null, titulo: string, secciones: list<array{titulo: string|null, numero: int|null, zonas: list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, localidad: string, venta: string, premio: string}>}>}>, firmantes: list<array{nombre: string, cargo: string}>, archivo: string}
      */
     private static function armar(InstanciaSorteo $instancia, bool $esFinal): array
     {
@@ -130,7 +130,7 @@ abstract class ExtractoPoceada extends Action
      * Ganadores de la instancia agrupados por zona, de menor a mayor. Dentro de la zona, por posición del premio
      * y en el orden en que salieron.
      *
-     * @return list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, venta: string, premio: string}>}>
+     * @return list<array{zona: int, ganadores: list<array{ticket: string, agencia: int, subagencia: int, localidad: string, venta: string, premio: string}>}>
      */
     private static function zonas(InstanciaSorteo $instancia): array
     {
@@ -150,6 +150,7 @@ abstract class ExtractoPoceada extends Action
                     'ticket' => self::numeroDeTicket($ganador->ticketPoceada->id_ticket),
                     'agencia' => $ganador->ticketPoceada->agencia,
                     'subagencia' => $ganador->ticketPoceada->subagencia,
+                    'localidad' => (string) $ganador->ticketPoceada->localidad,
                     'venta' => $ganador->ticketPoceada->vendido_en->format('d/m/y H:i'),
                     'premio' => $ganador->premioInstancia->premio->nombre,
                 ])->values()->all(),

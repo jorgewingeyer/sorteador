@@ -53,6 +53,7 @@ it('lists the tickets of the confirmed files by number, with their sale data and
     cargaListada($sorteo, 'AQP_21.txt', ['2026-12-21' => [30, 10]]);
     cargaListada($sorteo, 'AQP_22.txt', ['2026-12-22' => [20]]);
     cargaListada($sorteo, 'AQP_23.txt', ['2026-12-23' => [5]], ImportStatus::PorConfirmar);
+    TicketPoceada::query()->where('id_ticket', ticketListado(10))->update(['localidad' => 'RESISTENCIA']);
 
     $listado = ListarTicketsPoceada::execute($sorteo, []);
 
@@ -60,12 +61,14 @@ it('lists the tickets of the confirmed files by number, with their sale data and
         ->and($listado['data'][0])->toMatchArray([
             'fecha_venta' => '2026-12-21',
             'punto_venta' => 'Zona 1 · Agencia 002 · Subagencia 04',
+            'localidad' => 'RESISTENCIA',
             'importe_centavos' => 150000,
             'reimpreso' => false,
             'archivo' => 'AQP_21.txt',
             'linea' => 2,
             'ganador_en' => [],
         ])
+        ->and($listado['data'][1]['localidad'])->toBeNull()
         ->and($listado['meta']['total'])->toBe(3)
         ->and($listado['filtros'])->toBe(['estado' => 'incorporados', 'archivo' => null, 'fecha' => null, 'ticket' => null])
         ->and(array_column($listado['archivos'], 'nombre'))->toBe(['AQP_21.txt', 'AQP_22.txt'])

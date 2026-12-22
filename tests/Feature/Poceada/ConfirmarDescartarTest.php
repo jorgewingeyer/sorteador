@@ -380,7 +380,7 @@ it('lists imports newest first with their permissions and without per-date queri
         ->and($resumen[1]['motivo_no_confirmar'])->toBe('Solo se puede confirmar un archivo procesado que espera confirmación.')
         ->and($resumen[1]['puede_descartar'])->toBeFalse()
         ->and($resumen[1]['motivo_no_descartar'])->toBe('Este archivo ya fue descartado.')
-        ->and($consultas)->toBeLessThanOrEqual(8);
+        ->and($consultas)->toBeLessThanOrEqual(9);
 });
 
 it('locks the pending instances, then the sorteo, then the import when confirming or discarding', function (string $accion, ImportStatus $estado) {

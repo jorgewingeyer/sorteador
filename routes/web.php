@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgenciasController;
 use App\Http\Controllers\ArchivosPoceadaController;
 use App\Http\Controllers\Auth\CambioDeContrasenaController;
 use App\Http\Controllers\CuentasController;
@@ -63,6 +64,7 @@ Route::middleware(['auth', 'verified', 'contrasena.vigente'])->group(function ()
     Route::post('sorteo/{sorteo}/archivos-poceada', [ArchivosPoceadaController::class, 'store'])->name('sorteo.poceada.importar');
     Route::post('importaciones/{importLog}/confirmar', [ArchivosPoceadaController::class, 'confirmar'])->name('importaciones.confirmar');
     Route::post('importaciones/{importLog}/descartar', [ArchivosPoceadaController::class, 'descartar'])->name('importaciones.descartar');
+    Route::post('agencias/sincronizar', [AgenciasController::class, 'sincronizar'])->name('agencias.sincronizar');
 
     // Premios
     Route::get('premios', [PremioController::class, 'index'])->name('premios');

@@ -4,12 +4,14 @@ use App\Actions\Participantes\CleanParticipantesAction;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Enums\DisenoPantalla;
 use App\Enums\ImportStatus;
+use App\Models\Agencia;
 use App\Models\ImportLog;
 use App\Models\Inscripto;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -319,6 +321,7 @@ it('sends the imports of a Poceada sorteo to its page', function () {
     cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000001']], ImportStatus::PorConfirmar);
     diariaPoceada($sorteo, '2026-12-21');
     finalPoceada($sorteo);
+    Agencia::factory()->create(['sincronizada_en' => '2026-12-22 08:30:00']);
 
     $this->get(route('sorteo.show', $sorteo))
         ->assertOk()
@@ -327,6 +330,9 @@ it('sends the imports of a Poceada sorteo to its page', function () {
             ->where('padron', null)
             ->has('archivos', 1)
             ->where('archivos.0.status', 'por_confirmar')
+            ->where('archivos.0.sin_localidad.tickets', 1)
+            ->where('agencias.cantidad', 1)
+            ->where('agencias.actualizadas_en', Carbon::parse('2026-12-22 08:30:00')->toISOString())
             ->where('instancias.0.tipo', 'diaria')
             ->where('instancias.0.fecha_venta', '2026-12-21')
             ->where('instancias.0.fecha_venta_texto', '21/12/2026')

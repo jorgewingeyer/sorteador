@@ -58,6 +58,7 @@ function archivo(cambios: Partial<ArchivoPoceada>): ArchivoPoceada {
         errores: [],
         fechas: [],
         descartados_al_confirmar: [],
+        sin_localidad: { tickets: 0, puntos: 0, detalle: [] },
         puede_confirmar: true,
         motivo_no_confirmar: null,
         puede_descartar: true,

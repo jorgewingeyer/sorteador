@@ -148,6 +148,8 @@ export interface TicketPoceadaListado {
     /** ISO 8601 */
     vendido_en: string;
     punto_venta: string;
+    /** Del catálogo de agencias; `null` si el punto de venta no figura. */
+    localidad: string | null;
     terminal: string;
     importe_centavos: number;
     cantidad_apuestas: number;
@@ -201,10 +203,23 @@ export interface ArchivoPoceada {
     fechas: FechaDeArchivoPoceada[];
     /** Los primeros tickets descartados al confirmar, por línea del archivo (hasta 100). */
     descartados_al_confirmar: TicketDescartadoAlConfirmar[];
+    /** Tickets cuyo punto de venta no figura en el catálogo de agencias (detalle: los primeros 20 puntos). */
+    sin_localidad: {
+        tickets: number;
+        puntos: number;
+        detalle: { agencia: number; subagencia: number; tickets: number }[];
+    };
     puede_confirmar: boolean;
     motivo_no_confirmar: string | null;
     puede_descartar: boolean;
     motivo_no_descartar: string | null;
+}
+
+/** Catálogo de agencias del que sale la localidad de cada ticket. */
+export interface CatalogoDeAgencias {
+    cantidad: number;
+    /** ISO 8601; `null` si nunca se actualizó. */
+    actualizadas_en: string | null;
 }
 
 export interface PremioAsignado {
@@ -256,6 +271,8 @@ export interface TicketPoceada {
     importe_centavos: number;
     /** Ya formateado por el servidor, igual que en la pantalla. */
     punto_venta: string;
+    /** Del catálogo de agencias; `null` si el punto de venta no figura. */
+    localidad: string | null;
 }
 
 export interface GanadorDeInstancia {

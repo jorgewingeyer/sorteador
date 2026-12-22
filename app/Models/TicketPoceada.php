@@ -28,6 +28,7 @@ class TicketPoceada extends Model
         'cantidad_apuestas',
         'estado',
         'linea',
+        'localidad',
     ];
 
     /**

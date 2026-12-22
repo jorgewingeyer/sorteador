@@ -3,7 +3,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { participantes } from '@/routes';
 import importacionesRoutes from '@/routes/importaciones';
-import type { ArchivoPoceada, SorteoItem } from '@/types/sorteo';
+import type {
+    ArchivoPoceada,
+    CatalogoDeAgencias,
+    SorteoItem,
+} from '@/types/sorteo';
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import {
@@ -14,6 +18,7 @@ import {
     type DestinoDeTicketsTardios,
 } from '../utils/archivos-poceada';
 import { TONO_CLASES } from '../utils/pasos';
+import CatalogoAgencias from './CatalogoAgencias';
 import CargaPoceada from './DesgloseArchivoPoceada';
 import DialogoArchivoPoceada, {
     type AccionSobreArchivo,
@@ -23,6 +28,7 @@ import SubirArchivoPoceada from './SubirArchivoPoceada';
 interface ArchivosPoceadaProps {
     sorteo: SorteoItem;
     archivos: ArchivoPoceada[];
+    agencias: CatalogoDeAgencias | null;
     maxUploadKb: number;
 }
 
@@ -33,6 +39,7 @@ interface ArchivosPoceadaProps {
 export default function ArchivosPoceada({
     sorteo,
     archivos,
+    agencias,
     maxUploadKb,
 }: ArchivosPoceadaProps) {
     const [accion, setAccion] = useState<{
@@ -174,6 +181,8 @@ export default function ArchivosPoceada({
                     revisa el desglose y confírmalo: recién entonces sus tickets
                     participan y las listas se preparan solas.
                 </p>
+
+                <CatalogoAgencias agencias={agencias} />
 
                 {archivos.length === 0 ? (
                     <p className="text-sm text-muted-foreground">

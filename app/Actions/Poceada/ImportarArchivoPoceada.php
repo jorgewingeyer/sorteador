@@ -7,6 +7,7 @@ use App\Actions\Sorteo\ExigirSinSorteoEnCurso;
 use App\Enums\ImportStatus;
 use App\Http\Requests\Poceada\ImportarArchivoRequest;
 use App\Jobs\ProcesarBloquePoceada;
+use App\Jobs\SincronizarAgenciasAlCargar;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
 use ErrorException;
@@ -23,8 +24,9 @@ use RuntimeException;
  * ImportarArchivoPoceada
  *
  * Recibe el archivo de apuestas de la Poceada de un sorteo, lo guarda sin modificar y despacha un
- * ProcesarBloquePoceada por cada bloque de líneas. La carga queda en proceso hasta que se procesan
- * todos sus bloques y después espera la confirmación del operador.
+ * ProcesarBloquePoceada por cada bloque de líneas, después de un SincronizarAgenciasAlCargar que actualiza
+ * el catálogo de agencias. La carga queda en proceso hasta que se procesan todos sus bloques y después
+ * espera la confirmación del operador.
  *
  * El navegador puede enviarlo comprimido con gzip: se guarda descomprimido, así que el archivo
  * guardado, su SHA-256 y su tamaño son los del original. Se recorre una sola vez: mientras se copia
@@ -118,6 +120,9 @@ abstract class ImportarArchivoPoceada extends Action
             'archivo' => $guardado,
             'resumen' => self::RESUMEN_INICIAL,
         ]);
+
+        // Antes que los bloques: sus tickets toman la localidad del catálogo de agencias recién traído
+        SincronizarAgenciasAlCargar::dispatch()->afterCommit();
 
         foreach ($bloques as $indice => [$offset, $primeraLinea, $lineas]) {
             ProcesarBloquePoceada::dispatch($import->id, $indice + 1, $offset, $primeraLinea, $lineas)->afterCommit();

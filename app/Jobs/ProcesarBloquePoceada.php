@@ -2,11 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Actions\Agencias\SincronizarAgencias;
 use App\Actions\Poceada\ConfirmarImportacionPoceada;
 use App\Actions\Poceada\ImportarArchivoPoceada;
 use App\Actions\Poceada\LeerLineaPoceada;
 use App\Enums\ImportStatus;
 use App\Exceptions\ArchivoDeCargaIlegible;
+use App\Models\Agencia;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
 use App\Models\TicketPoceada;
@@ -29,6 +31,10 @@ use Throwable;
  *
  * Bloquea primero el sorteo y después la carga, en el mismo orden que la subida y el descarte,
  * para evitar un interbloqueo con ellos.
+ *
+ * Cada ticket toma la localidad de su punto de venta (agencia y subagencia) del catálogo de agencias; si no
+ * figura, queda sin localidad. Al terminar la carga se completan desde el catálogo los que hayan quedado sin
+ * ella, por si el catálogo se actualizó mientras se procesaban los bloques.
  *
  * Los tickets se guardan de una vez y solo si el intento falla, porque alguno ya está cargado en el
  * sorteo (el índice único de sorteo y número de ticket lo rechaza), se buscan los repetidos uno por
@@ -72,7 +78,7 @@ class ProcesarBloquePoceada implements ShouldQueue
             return;
         }
 
-        $bloque = $this->clasificar($this->leerLineas($import->archivo), $import);
+        $bloque = $this->clasificar($this->leerLineas($import->archivo), $import, Agencia::localidades());
         $sorteoId = $import->sorteo_id;
 
         DB::transaction(function () use ($bloque, $sorteoId): void {
@@ -176,12 +182,14 @@ class ProcesarBloquePoceada implements ShouldQueue
     }
 
     /**
-     * Clasifica cada línea y aparta los tickets repetidos dentro del bloque.
+     * Clasifica cada línea y aparta los tickets repetidos dentro del bloque. A cada ticket le agrega la localidad
+     * de su punto de venta.
      *
      * @param  list<string>  $lineas
+     * @param  array<int, array<int, string>>  $localidades  Localidad por agencia y subagencia (Agencia::localidades)
      * @return array{tickets: list<array<string, mixed>>, anulados: int, vacias: int, problemas: list<array{line: int, codigo: string, error: string}>}
      */
-    private function clasificar(array $lineas, ImportLog $import): array
+    private function clasificar(array $lineas, ImportLog $import, array $localidades): array
     {
         $tickets = [];
         $anulados = 0;
@@ -223,6 +231,7 @@ class ProcesarBloquePoceada implements ShouldQueue
             $lineaDeCadaTicket[$idTicket] = $numeroDeLinea;
             $tickets[] = [
                 ...$leida['ticket'],
+                'localidad' => $localidades[$leida['ticket']['agencia']][$leida['ticket']['subagencia']] ?? null,
                 'sorteo_id' => $import->sorteo_id,
                 'import_log_id' => $import->id,
                 'linea' => $numeroDeLinea,
@@ -409,10 +418,13 @@ class ProcesarBloquePoceada implements ShouldQueue
     }
 
     /**
-     * Deja la carga esperando confirmación, con sus tickets por fecha de venta y sus reimpresos.
+     * Deja la carga esperando confirmación, con sus tickets por fecha de venta y sus reimpresos, y completa la
+     * localidad de los tickets que quedaron sin ella.
      */
     private function completar(ImportLog $import): void
     {
+        SincronizarAgencias::completarTickets($import->id);
+
         $resumen = $import->resumen;
 
         $resumen['por_fecha'] = $import->tickets()

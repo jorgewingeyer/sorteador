@@ -59,7 +59,7 @@ abstract class SorteoEnVivo extends Action
      * que siguen el sorteo y la de la que lo realiza salen de acá.
      *
      * @param  array<string, mixed>  $resultado  Respuesta de ExecuteSorteoAction
-     * @return array{modalidad: string, punto_venta: string|null}
+     * @return array{modalidad: string, punto_venta: string|null, localidad: string|null}
      */
     public static function datosDeModalidad(InstanciaSorteo $instancia, array $resultado): array
     {
@@ -68,6 +68,7 @@ abstract class SorteoEnVivo extends Action
         return [
             'modalidad' => $instancia->sorteo->modalidad->value,
             'punto_venta' => $ticket?->puntoDeVenta(),
+            'localidad' => $ticket?->localidad,
         ];
     }
 

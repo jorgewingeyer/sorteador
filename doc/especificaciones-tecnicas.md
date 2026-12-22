@@ -38,7 +38,7 @@ El sistema no vende cartones ni tickets, no cobra ni paga. Los archivos de orige
 
 | Componente | Versión |
 |---|---|
-| Código fuente | Commit `f0c86b4` de la rama `main` |
+| Código fuente | Commit `c255298` de la rama `main` |
 | PHP | 8.4 o posterior. Desarrollo: 8.5.13. Ensayos: 8.4.18 y 8.5.13 (sección 14) |
 | Laravel Framework | 13.46.0 |
 | Laravel Fortify | 1.45.0 |

@@ -13,6 +13,7 @@ import {
     sleighShake,
     Sound,
     sparkles,
+    thunk,
     whoosh,
 } from '../sonido';
 import {
@@ -26,8 +27,19 @@ import {
     verticalFade,
 } from '../tres';
 import './regalo.css';
+import {
+    crearTapaVoladora,
+    MEDIDAS_TAPA,
+    type Golpe,
+    type TapaVoladora,
+} from './tapa';
 
 const azar = (min: number, max: number) => min + Math.random() * (max - min);
+
+/** Radio de los cantos redondeados de la caja y de la tapa. */
+const RADIO_DEL_CANTO = 0.06;
+/** Copos de nieve que levanta la tapa al caer. */
+const POLVO = 60;
 
 /** Separación entre grupos de cifras: un espacio de media letra. */
 const ESPACIO_ENTRE_GRUPOS = ' ';
@@ -63,6 +75,46 @@ function papelDeRegalo(): THREE.CanvasTexture {
     });
 }
 
+/**
+ * Caja forrada con una cara abierta: por fuera, la caja redondeada sin esa cara; por dentro, el
+ * cartón, que solo se ve por la abertura. Su origen es el centro de la cara de abajo.
+ */
+function cajaForrada(
+    ancho: number,
+    alto: number,
+    fondo: number,
+    abierta: 'arriba' | 'abajo',
+    papel: THREE.Material,
+    carton: THREE.Material,
+    sinCara: THREE.Material,
+): THREE.Group {
+    // Caras en el orden de BoxGeometry: +x, −x, +y, −y, +z, −z
+    const caras = [papel, papel, papel, papel, papel, papel];
+    caras[abierta === 'arriba' ? 2 : 3] = sinCara;
+    const forro = new THREE.Mesh(
+        new RoundedBoxGeometry(ancho, alto, fondo, 4, RADIO_DEL_CANTO),
+        caras,
+    );
+    forro.castShadow = true;
+    forro.receiveShadow = true;
+    // Sin esa cara, el canto redondeado termina un poco hacia adentro: el cartón llega hasta ahí
+    const canto = RADIO_DEL_CANTO * (1 - Math.SQRT1_2);
+    const interior = new THREE.Mesh(
+        new THREE.BoxGeometry(
+            ancho - 2 * canto,
+            alto - 2 * canto,
+            fondo - 2 * canto,
+        ),
+        carton,
+    );
+    forro.position.y = alto / 2;
+    interior.position.y = alto / 2;
+    const caja = new THREE.Group();
+    caja.add(forro, interior);
+
+    return caja;
+}
+
 interface LucesDelPino {
     points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
     base: Float32Array;
@@ -72,7 +124,8 @@ interface LucesDelPino {
 
 /**
  * Navidad · Regalo sorpresa: una caja de regalo en una noche nevada. Salta con la cuenta,
- * tiembla mientras se espera y, con el resultado, salta la tapa y sube el número.
+ * tiembla mientras se espera y, con el resultado, la tapa sale despedida, da una vuelta en el
+ * aire y cae sobre la nieve, mientras sube el número desde la caja abierta.
  */
 class Regalo implements Escena {
     private raiz!: HTMLElement;
@@ -86,6 +139,18 @@ class Regalo implements Escena {
     private pivot!: THREE.Group;
     private gift!: THREE.Group;
     private lid!: THREE.Group;
+    /** Moño: se mueve como un resorte. */
+    private lazo!: THREE.Group;
+    /** Interior de la caja: brilla con la luz que tiene adentro. */
+    private carton!: THREE.MeshStandardMaterial;
+    /** La tapa en el aire o sobre la nieve; `null` mientras está puesta. */
+    private tapa: TapaVoladora | null = null;
+    private readonly resorte = { estiramiento: 0, velocidad: 0 };
+    private polvo!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+    private polvoVelocidad!: Float32Array;
+    private polvoVida = 0;
+    private polvoSiguiente = 0;
+    private ultimoGolpe = 0;
     private seam!: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
     private inner!: THREE.PointLight;
     private rayMat!: THREE.MeshBasicMaterial;
@@ -104,7 +169,7 @@ class Regalo implements Escena {
     private fi = 0;
     private treeLights: LucesDelPino[] = [];
     private treeStars: THREE.Mesh[] = [];
-    private readonly state = { shake: 0, glow: 0, light: 0 };
+    private readonly state = { shake: 0, glow: 0, light: 0, lift: 0 };
     private readonly luces = { velocidad: 1 };
     private lightClock = 0;
     private idle = true;
@@ -273,6 +338,13 @@ class Regalo implements Escena {
     async revelar(carton: string): Promise<void> {
         Sound.fade(this.bus, 200);
         this.animador.animar(this.state, { shake: 0, duration: 150 });
+        // Algo empuja desde adentro: la tapa cede un poco y se escapa más luz
+        this.animador.animar(this.state, {
+            lift: 0.08,
+            glow: 1.6,
+            duration: 220,
+            ease: 'outQuad',
+        });
         await this.animador.jugar(this.pivot.scale, {
             y: 0.8,
             x: 1.1,
@@ -283,6 +355,7 @@ class Regalo implements Escena {
         if (!this.renderer) return;
 
         this.opened = true;
+        this.soltarTapa();
         this.animador.animar(this.pivot.scale, {
             y: 1,
             x: 1,
@@ -295,19 +368,6 @@ class Regalo implements Escena {
             sparkles(t + 0.05, 18);
             chord([523.25, 659.25, 783.99], t + 0.05, 0.1);
             jingleMelody(t + 0.5);
-        });
-        this.animador.animar(this.lid.position, {
-            y: 11,
-            x: 1.6,
-            z: -4,
-            duration: 1500,
-            ease: 'outCubic',
-        });
-        this.animador.animar(this.lid.rotation, {
-            x: -1.6,
-            z: 1.1,
-            duration: 1500,
-            ease: 'outCubic',
         });
         this.animador.animar(this.state, { glow: 0, light: 14, duration: 300 });
         this.animador.animar(this.beamMat, { opacity: 0.8, duration: 500 });
@@ -588,7 +648,10 @@ class Regalo implements Escena {
         });
     }
 
-    /** La caja: `pivot` para saltos y aplastamientos, `gift` para el giro y el temblor. */
+    /**
+     * La caja: `pivot` para saltos y aplastamientos, `gift` para el giro y el temblor. La base y
+     * la tapa son huecas: al destaparse se ve el interior, iluminado por la luz de adentro.
+     */
     private armarCaja(): void {
         this.pivot = new THREE.Group();
         this.scene.add(this.pivot);
@@ -623,67 +686,129 @@ class Regalo implements Escena {
             padre.add(m);
             return m;
         };
-        malla(
-            new RoundedBoxGeometry(2, 1.6, 2, 4, 0.06),
-            papel,
-            this.gift,
-            0,
-            0.8,
-            0,
+        // La cara abierta no se dibuja ni da sombra: la luz entra y sale por ahí
+        const sinCara = new THREE.MeshBasicMaterial({ visible: false });
+        const carton = (brillo: boolean) =>
+            new THREE.MeshStandardMaterial({
+                color: 0xf1e2c2,
+                roughness: 0.9,
+                side: THREE.BackSide,
+                emissive: brillo ? 0xffb54a : 0x000000,
+                emissiveIntensity: 0,
+            });
+        this.carton = carton(true);
+
+        this.gift.add(
+            cajaForrada(2, 1.6, 2, 'arriba', papel, this.carton, sinCara),
         );
-        malla(
-            new THREE.BoxGeometry(0.34, 1.61, 2.02),
-            oro,
-            this.gift,
-            0,
-            0.8,
-            0,
-        );
-        malla(
-            new THREE.BoxGeometry(2.02, 1.61, 0.34),
-            oro,
-            this.gift,
-            0,
-            0.8,
-            0,
-        );
+        // Cinta de la base: una tira por cara, doblada sobre el borde hacia adentro
+        for (const lado of [-1, 1]) {
+            const cara = lado * 1.004;
+            const borde = lado * 0.975;
+            malla(
+                new THREE.BoxGeometry(0.34, 1.59, 0.014),
+                oro,
+                this.gift,
+                0,
+                0.795,
+                cara,
+            );
+            malla(
+                new THREE.BoxGeometry(0.014, 1.59, 0.34),
+                oro,
+                this.gift,
+                cara,
+                0.795,
+                0,
+            );
+            malla(
+                new THREE.BoxGeometry(0.34, 0.014, 0.07),
+                oro,
+                this.gift,
+                0,
+                1.588,
+                borde,
+            );
+            malla(
+                new THREE.BoxGeometry(0.07, 0.014, 0.34),
+                oro,
+                this.gift,
+                borde,
+                1.588,
+                0,
+            );
+        }
+
+        const { ancho, alto, fondo } = MEDIDAS_TAPA;
         this.lid = new THREE.Group();
         this.lid.position.y = 1.6;
         this.gift.add(this.lid);
-        malla(
-            new RoundedBoxGeometry(2.18, 0.42, 2.18, 4, 0.06),
-            papel,
-            this.lid,
-            0,
-            0.21,
-            0,
+        this.lid.add(
+            cajaForrada(
+                ancho,
+                alto,
+                fondo,
+                'abajo',
+                papel,
+                carton(false),
+                sinCara,
+            ),
         );
+        // Cinta de la tapa: la cruz de arriba y una tira por cara
         malla(
-            new THREE.BoxGeometry(0.36, 0.43, 2.2),
+            new THREE.BoxGeometry(0.36, 0.014, fondo + 0.02),
             oro,
             this.lid,
             0,
-            0.21,
+            alto + 0.004,
             0,
         );
         malla(
-            new THREE.BoxGeometry(2.2, 0.43, 0.36),
+            new THREE.BoxGeometry(ancho + 0.02, 0.014, 0.36),
             oro,
             this.lid,
             0,
-            0.21,
+            alto + 0.004,
             0,
         );
-        const lazo = new THREE.TorusGeometry(0.34, 0.09, 16, 48);
         for (const lado of [-1, 1]) {
-            const a = malla(lazo, oro, this.lid, lado * 0.34, 0.62, 0);
+            malla(
+                new THREE.BoxGeometry(0.36, alto, 0.014),
+                oro,
+                this.lid,
+                0,
+                alto / 2,
+                lado * (fondo / 2 + 0.004),
+            );
+            malla(
+                new THREE.BoxGeometry(0.014, alto, 0.36),
+                oro,
+                this.lid,
+                lado * (ancho / 2 + 0.004),
+                alto / 2,
+                0,
+            );
+        }
+        this.lazo = new THREE.Group();
+        this.lazo.position.y = alto;
+        this.lid.add(this.lazo);
+        const aro = new THREE.TorusGeometry(0.34, 0.09, 16, 48);
+        for (const lado of [-1, 1]) {
+            const a = malla(aro, oro, this.lazo, lado * 0.34, 0.2, 0);
             a.scale.set(1, 0.62, 0.6);
             a.rotation.z = lado * 0.45;
-            const b = malla(lazo, oro, this.lid, 0, 0.6, lado * 0.34);
+            const b = malla(aro, oro, this.lazo, 0, 0.18, lado * 0.34);
             b.scale.set(1, 0.62, 0.6);
             b.rotation.set(0, Math.PI / 2, -lado * 0.45);
         }
-        malla(new THREE.SphereGeometry(0.15, 24, 16), oro, this.lid, 0, 0.5, 0);
+        malla(
+            new THREE.SphereGeometry(0.15, 24, 16),
+            oro,
+            this.lazo,
+            0,
+            0.08,
+            0,
+        );
 
         this.seam = new THREE.Mesh(
             new THREE.BoxGeometry(2.06, 0.06, 2.06),
@@ -791,6 +916,125 @@ class Regalo implements Escena {
         this.burst = new Sparks(170, chispa, 0.32);
         this.fountain = new Sparks(140, chispa, 0.22);
         this.scene.add(this.burst.points, this.fountain.points);
+
+        this.polvo = makePoints(
+            POLVO,
+            new THREE.PointsMaterial({
+                map: punto,
+                size: 0.34,
+                color: 0xeef3ff,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+            }),
+            (_, v) => v.set(0, -20, 0),
+        );
+        this.polvoVelocidad = new Float32Array(POLVO * 3);
+        this.scene.add(this.polvo);
+    }
+
+    /** La tapa sale despedida: deja la caja y desde ahora la mueve la física. */
+    private soltarTapa(): void {
+        const posicion = new THREE.Vector3();
+        const orientacion = new THREE.Quaternion();
+        this.lid.updateWorldMatrix(true, false);
+        this.lid.matrixWorld.decompose(
+            posicion,
+            orientacion,
+            new THREE.Vector3(),
+        );
+        this.scene.add(this.lid);
+        this.lid.scale.setScalar(1);
+
+        // Cae a la derecha, delante de los pinos y sin tapar el número
+        this.tapa = crearTapaVoladora();
+        this.tapa.lanzar({
+            posicion,
+            orientacion,
+            destino: { x: azar(2.9, 3.1), z: azar(-0.85, -0.65) },
+            subida: 8.6,
+            giroPropio: azar(-0.3, 0.3),
+            inclinacionAlCaer: 0.35,
+        });
+        this.tapa.ubicar(this.lid);
+        this.resorte.velocidad -= 5;
+        sfx((t) => whoosh(t, 0.7, 500, 1600, 0.05));
+    }
+
+    /** La tapa golpea la nieve: un ruido sordo, nieve que salta y el moño que se sacude. */
+    private golpear(golpe: Golpe, ahora: number): void {
+        if (golpe.fuerza < 0.8 || ahora - this.ultimoGolpe < 0.12) return;
+
+        this.ultimoGolpe = ahora;
+        const fuerza = Math.min(1, golpe.fuerza / 16);
+        sfx((t) => thunk(t, 0.08 + 0.3 * fuerza));
+        this.resorte.velocidad -= 1 + 5 * fuerza;
+
+        const posiciones = this.polvo.geometry.attributes.position
+            .array as Float32Array;
+        const cantidad = Math.round(POLVO * (0.25 + 0.75 * fuerza));
+        for (let k = 0; k < cantidad; k++) {
+            const i = this.polvoSiguiente;
+            this.polvoSiguiente = (i + 1) % POLVO;
+            const angulo = azar(0, Math.PI * 2);
+            const rapidez = azar(0.4, 1.5) * (0.4 + fuerza);
+            posiciones.set(
+                [
+                    golpe.punto.x + azar(-0.6, 0.6),
+                    azar(0, 0.1),
+                    golpe.punto.z + azar(-0.6, 0.6),
+                ],
+                i * 3,
+            );
+            this.polvoVelocidad.set(
+                [
+                    Math.cos(angulo) * rapidez,
+                    azar(0.6, 1.9) * (0.4 + fuerza),
+                    Math.sin(angulo) * rapidez,
+                ],
+                i * 3,
+            );
+        }
+        this.polvoVida = Math.max(this.polvoVida, 0.4 + 0.6 * fuerza);
+    }
+
+    /** El moño es un resorte: tiembla con la caja y se aplasta cuando la tapa salta o golpea. */
+    private moverLazo(dt: number, temblor: number): void {
+        const resorte = this.resorte;
+        if (!this.opened)
+            resorte.velocidad += (Math.random() - 0.5) * 48 * temblor * dt;
+        resorte.velocidad +=
+            (-260 * resorte.estiramiento - 7 * resorte.velocidad) * dt;
+        resorte.estiramiento = THREE.MathUtils.clamp(
+            resorte.estiramiento + resorte.velocidad * dt,
+            -0.3,
+            0.3,
+        );
+        const ancho = 1 - resorte.estiramiento * 0.5;
+        this.lazo.scale.set(ancho, 1 + resorte.estiramiento, ancho);
+    }
+
+    private moverPolvo(dt: number): void {
+        if (this.polvoVida <= 0) return;
+
+        this.polvoVida = Math.max(0, this.polvoVida - dt / 0.9);
+        const posiciones = this.polvo.geometry.attributes.position
+            .array as Float32Array;
+        const velocidades = this.polvoVelocidad;
+        const freno = 1 - 1.5 * dt;
+        for (let i = 0; i < POLVO * 3; i += 3) {
+            velocidades[i + 1] -= 3 * dt;
+            for (let k = 0; k < 3; k++) {
+                velocidades[i + k] *= freno;
+                posiciones[i + k] += velocidades[i + k] * dt;
+            }
+            if (posiciones[i + 1] < 0) {
+                posiciones[i + 1] = 0;
+                velocidades.fill(0, i, i + 3);
+            }
+        }
+        this.polvo.geometry.attributes.position.needsUpdate = true;
+        this.polvo.material.opacity = 0.85 * Math.min(1, this.polvoVida * 1.6);
     }
 
     private redimensionar(): void {
@@ -819,11 +1063,20 @@ class Regalo implements Escena {
         this.gift.rotation.z = (Math.random() - 0.5) * 0.09 * temblor;
         if (!this.opened) {
             this.lid.rotation.x = (Math.random() - 0.5) * 0.12 * temblor;
-            this.lid.position.y = 1.6 + Math.random() * 0.07 * temblor;
+            this.lid.position.y =
+                1.6 + this.state.lift + Math.random() * 0.07 * temblor;
         }
+        if (this.tapa) {
+            const golpe = this.tapa.avanzar(dt);
+            this.tapa.ubicar(this.lid);
+            if (golpe) this.golpear(golpe, t);
+        }
+        this.moverLazo(dt, temblor);
+        this.moverPolvo(dt);
         this.seam.material.opacity =
             this.state.glow * (0.7 + Math.random() * 0.3);
         this.inner.intensity = this.state.light * (0.85 + Math.random() * 0.15);
+        this.carton.emissiveIntensity = this.state.light * 0.05;
         this.rays.rotation.y += dt * 0.35;
 
         const copos = this.snow.geometry.attributes.position

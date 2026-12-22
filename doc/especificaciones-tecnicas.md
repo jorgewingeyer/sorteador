@@ -77,8 +77,8 @@ Archivos que deciden quién participa y quién gana, con su SHA-256 en el commit
 | `app/Actions/Participantes/CleanParticipantesAction.php` | Padrón: lista de la instancia | `097ab550fcb6197fd9f1cb170723a1477527cb2dfd35d5df3e57192afabfb26f` |
 | `app/Actions/Participantes/PrepararListas.php` | Armado automático de listas | `0f4640fbf9ee06b3be972cc3d1dc605e3e53f5ac5527cb8744028c45df2f91fe` |
 | `app/Actions/Poceada/LeerLineaPoceada.php` | Estímulo Poceada: lectura de cada línea | `c63e4cbdfd496d34a28cdcb5ebdbfbb83ee07eace9f47089c79470b8868863ed` |
-| `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `b06631063e49fa97330ad07ec52bf6554f11a06d904e5cc885cbcc714ba7d82d` |
-| `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `96bff426ce4e93b57214fdf6e81cc64b66bf3a26707f2141dfb7f72e10a05d60` |
+| `app/Actions/Poceada/ImportarArchivoPoceada.php` | Estímulo Poceada: recepción y guarda del archivo | `a6807f9051ccb8f74313299f19e04ff6d92c3083ac6881687c48807412e7314e` |
+| `app/Jobs/ProcesarBloquePoceada.php` | Estímulo Poceada: incorporación de cada bloque y repetidos | `015aca9f48d314aea451960ceb18276af5860493054e47dbc48bd36d8b7d64fe` |
 | `app/Actions/Poceada/ConfirmarImportacionPoceada.php` | Estímulo Poceada: confirmación | `9394839ab97cd0e1dd6f582e6a45bb1dc1fd90544d9e04bb878bbc8b3c0f985b` |
 | `app/Actions/Poceada/DescartarImportacionPoceada.php` | Estímulo Poceada: descarte | `6f0d81efa8ec96f94372d148c59be6246fbd15b8812d3bb806d9bbb79fdeab83` |
 | `app/Actions/Poceada/ArmarListaPoceada.php` | Estímulo Poceada: lista de la instancia | `ec61a5a0e3f1367741993998de6a888fd13a10027fc0f827acc0e9655cc43089` |
@@ -96,7 +96,7 @@ Para identificar el código completo que interviene en el funcionamiento, y no s
 find app config database/migrations routes composer.lock -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-En el commit indicado el resultado es `651d9cbe97dec37c4fb228e06486284e8d02d0135bdeb41624e20b6869a028c7`.
+En el commit indicado el resultado es `329b381953d3e6281e60c9738e7f0936e01a682de649ec826f351bfbb07e1e59`.
 
 ## 3. Arquitectura
 
@@ -110,8 +110,9 @@ Es una aplicación web. El navegador muestra la interfaz y envía pedidos; toda 
 | Cola de trabajos | Procesa los archivos de origen y prepara las listas en segundo plano |
 | Caché compartida | Turno y estado en vivo. Se guarda en la base de datos |
 | Almacenamiento privado | Archivos de Estímulo Poceada y fotos de entregas, fuera del directorio público (`storage/app/private`) |
+| Servicio de agencias de la Lotería | Servicio externo que informa la localidad de cada agencia y subagencia (sección 5.3) |
 
-La cola y la caché no intervienen en la elección del ganador. En Estímulo Poceada las listas solo las arma la cola o el comando de la sección 13: sin ellos no se puede sortear.
+La cola, la caché y el servicio de agencias no intervienen en la elección del ganador. En Estímulo Poceada las listas solo las arma la cola o el comando de la sección 13: sin ellos no se puede sortear.
 
 ## 4. Modelo de datos
 
@@ -123,7 +124,8 @@ La cola y la caché no intervienen en la elección del ganador. En Estímulo Poc
 | `premio_instancia` | Premios de cada instancia: posición y cantidad. La posición no se repite dentro de una instancia |
 | `import_logs` | Cargas de archivos de origen: nombre, SHA-256 del archivo, filas, estado, errores, usuario y fecha. En Estímulo Poceada, además: ubicación del archivo guardado, resumen por fecha de venta, quién y cuándo la confirmó o la descartó, y las fechas de venta cuyos tickets se descartaron al confirmarla (`fechas_descartadas`). Estados: `procesando`, `por_confirmar`, `completada`, `fallida` y `descartada` |
 | `inscriptos` | Personas del padrón con su cartón y la última importación en la que figuraron. La combinación de sorteo, documento y cartón es única |
-| `tickets_poceada` | Tickets de Estímulo Poceada: número de ticket, fecha y hora de venta, zona, agencia, subagencia, terminal, sorteo de la apuesta, transacción, importe, cantidad de apuestas, estado, carga de origen y línea del archivo. Un número de ticket figura una sola vez por sorteo |
+| `tickets_poceada` | Tickets de Estímulo Poceada: número de ticket, fecha y hora de venta, zona, agencia, subagencia, terminal, sorteo de la apuesta, transacción, importe, cantidad de apuestas, estado, carga de origen, línea del archivo y localidad del punto de venta (`localidad`, tomada de `agencias`; vacía si el punto de venta no figura). Un número de ticket figura una sola vez por sorteo |
+| `agencias` | Catálogo de puntos de venta tomado del servicio de agencias de la Lotería: agencia, subagencia, zona, localidad, estado (`Activo`, `Inactivo` o `Baja`) y fecha de la última actualización (`sincronizada_en`). La combinación de agencia y subagencia es única. No guarda datos de titulares ni de colaboradores |
 | `tickets_poceada_descartados` | Tickets descartados al confirmar una carga porque la diaria de su fecha de venta ya se había sorteado, con los mismos datos que `tickets_poceada`. No participan en ningún sorteo ni cuentan como cargados; se conservan para consultarlos |
 | `participantes_sorteo` | Lista de cada instancia: números de cartón o de ticket. Cada uno figura una sola vez por instancia |
 | `ganadores` | Ganadores: cartón o ticket, titular del padrón o ticket de Estímulo Poceada, premio, posición, usuario y fecha. En PostgreSQL una restricción exige uno de los dos, titular o ticket, y no ambos |
@@ -193,6 +195,10 @@ Cada línea se clasifica así (`LeerLineaPoceada`):
 Un número de ticket que ya figura en otra carga del sorteo, o antes en el mismo archivo, no se incorpora de nuevo: vale la primera aparición. Se anota como repetido, con la carga de la que ya venía.
 
 Al terminar, la carga queda `por_confirmar` con un resumen: tickets por fecha de venta, anulados, reimpresos, errores por motivo y repetidos. Si un bloque falla después de sus reintentos, la carga queda `fallida`, con el motivo, y sus tickets no participan.
+
+**Localidad del punto de venta.** El archivo trae la zona, la agencia y la subagencia de cada ticket, pero no la localidad. La localidad sale del servicio de agencias de la Lotería (`GET {REST_CLIENT}/gestionjuegos/rest/LoteriaAgenciasGet/`, con un token OAuth que se pide en `/gestionjuegos/oauth/access_token` con las credenciales `WS_CLIENT_ID`, `WS_USERNAME` y `WS_PASSWORD` del entorno). El servicio entrega todas las agencias y subagencias, incluidas las dadas de baja; de cada una se guardan en `agencias` la agencia, la subagencia, la zona, la localidad y el estado (`SincronizarAgencias`). Los datos de titulares y colaboradores que el servicio también entrega no se guardan. Un punto de venta que deja de figurar en el servicio se conserva.
+
+Al recibir el archivo se encola, antes que sus bloques, una actualización del catálogo (`SincronizarAgenciasAlCargar`). Cada ticket toma la localidad del punto de venta con la misma agencia y subagencia. La zona no interviene: en algunos puntos de venta la del archivo difiere de la que informa el servicio. Al terminar la carga se completan desde el catálogo los tickets que quedaron sin localidad. Si el servicio no responde, la carga sigue con el catálogo que ya había y el desglose informa cuántos tickets quedaron sin localidad y de qué puntos de venta; el botón "Actualizar agencias" del panel y el comando `php artisan agencias:sincronizar` vuelven a consultar el servicio y completan los tickets sin localidad. La localidad que un ticket ya tiene no cambia. La localidad no interviene en las listas ni en el sorteo: solo se muestra.
 
 ### 5.4 Estímulo Poceada: confirmación y descarte
 
@@ -434,7 +440,7 @@ El comando `php artisan sorteo:verificar` hace estas comprobaciones sin modifica
 
 **Entrega.** Se registran fecha, nombre y documento de quien recibe, observaciones y una foto opcional, que se guarda en el almacenamiento privado y solo se ve con sesión iniciada. Hay una entrega por cartón y premio, aunque el cartón tenga varios titulares. En Estímulo Poceada cobra quien presenta el ticket: su nombre y su documento son obligatorios. El sistema emite un comprobante en PDF.
 
-**Extracto de Estímulo Poceada.** Una instancia de Estímulo Poceada finalizada y con ganadores emite su extracto en PDF (`GET /instancias/{instancia}/extracto`, con sesión iniciada). El título es el nombre del sorteo, precedido de "EXTRACTO FINAL:" en el de la final; arriba va el día del sorteo. El de una diaria lista sus ganadores. El de la final lista los de todas las instancias del sorteo: cada diaria por fecha de venta y la final al cierre. El mismo extracto final se emite desde el sorteo (`GET /sorteo/{sorteo}/extracto-final`) cuando todas sus instancias finalizaron y alguna tiene ganadores, aunque no tenga final; arriba va el día de la última parte. Los ganadores se ordenan por zona de venta y, dentro de la zona, por la posición del premio y el orden del sorteo. Cada uno figura con su número de ticket, zona, agencia, subagencia y premio. Al final de la última página hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo; sin cargo, ESCRIBANO/A a la izquierda y DIRECCIÓN DE QUINIELA a la derecha. El sorteo tiene un diseño de extracto, clásico o de Navidad, que solo cambia la presentación. El de Navidad agrega la hora programada del sorteo, la fecha y hora de venta de cada ticket (`tickets_poceada.vendido_en`) y, en cada diaria, el número de sorteo de la Quiniela Poceada: el de la mayoría de los tickets confirmados de su fecha de venta (`tickets_poceada.nro_sorteo`). El extracto solo lee datos ya registrados: no cambia nada.
+**Extracto de Estímulo Poceada.** Una instancia de Estímulo Poceada finalizada y con ganadores emite su extracto en PDF (`GET /instancias/{instancia}/extracto`, con sesión iniciada). El título es el nombre del sorteo, precedido de "EXTRACTO FINAL:" en el de la final; arriba va el día del sorteo. El de una diaria lista sus ganadores. El de la final lista los de todas las instancias del sorteo: cada diaria por fecha de venta y la final al cierre. El mismo extracto final se emite desde el sorteo (`GET /sorteo/{sorteo}/extracto-final`) cuando todas sus instancias finalizaron y alguna tiene ganadores, aunque no tenga final; arriba va el día de la última parte. Los ganadores se ordenan por zona de venta y, dentro de la zona, por la posición del premio y el orden del sorteo. Cada uno figura con su número de ticket, zona, agencia, subagencia, localidad del punto de venta (sección 5.3) y premio. Al final de la última página hay dos espacios de firma, con el nombre y el cargo cargados en el sorteo; sin cargo, ESCRIBANO/A a la izquierda y DIRECCIÓN DE QUINIELA a la derecha. El sorteo tiene un diseño de extracto, clásico o de Navidad, que solo cambia la presentación. El de Navidad agrega la hora programada del sorteo, la fecha y hora de venta de cada ticket (`tickets_poceada.vendido_en`) y, en cada diaria, el número de sorteo de la Quiniela Poceada: el de la mayoría de los tickets confirmados de su fecha de venta (`tickets_poceada.nro_sorteo`). El extracto solo lee datos ya registrados: no cambia nada.
 
 **Edición.** El nombre y la fecha de una instancia se pueden corregir hasta que finaliza; en Estímulo Poceada también el tipo y la fecha de venta, lo que desactualiza las listas afectadas. Los premios ya sorteados no se pueden quitar, y los premios de una instancia con ganadores no se pueden reemplazar. Si al quitar un premio no queda ninguno pendiente en una instancia con ganadores, la instancia finaliza y queda registrado en `registro_acciones`.
 
@@ -477,10 +483,10 @@ Cada pantalla consulta una vez por segundo `GET /api/pantalla`, sin usar la sesi
 | `sorteo` | `id`, `nombre` y `modalidad` del sorteo activo |
 | `instancia` | `id` y `nombre` de la próxima instancia pendiente |
 | `en_vivo` | El sorteo en curso: un identificador público derivado del turno (no el turno), la instancia que se sortea y su nombre, el tiempo transcurrido, los segundos de la cuenta regresiva y si se canceló |
-| `en_vivo.ganador` | Cuando lo hay: cartón o número de ticket, premio, posición, cantidad de ganadores registrados, hora, modalidad y, en Estímulo Poceada, el punto de venta del ticket (zona, agencia y subagencia) |
+| `en_vivo.ganador` | Cuando lo hay: cartón o número de ticket, premio, posición, cantidad de ganadores registrados, hora, modalidad y, en Estímulo Poceada, el punto de venta del ticket (zona, agencia y subagencia) y su localidad |
 | `pantalla` | Diseño y sonido |
 
-No incluye el turno, nombres ni documentos. El punto de venta identifica a la agencia, no a una persona. Al abrirse, la pantalla recibe además la cantidad de cifras con que prepara la animación: en padrón, la del cartón más largo de la lista; en Estímulo Poceada, 18.
+No incluye el turno, nombres ni documentos. El punto de venta y su localidad identifican a la agencia, no a una persona. Al abrirse, la pantalla recibe además la cantidad de cifras con que prepara la animación: en padrón, la del cartón más largo de la lista; en Estímulo Poceada, 18.
 
 La pantalla es solo de presentación. Si está cerrada, sin conexión o atrasada, el sorteo se realiza igual y el resultado queda registrado.
 
@@ -524,7 +530,7 @@ Los archivos de Estímulo Poceada son la evidencia de cada auditoría de esa mod
 2. Respaldar la base de datos (`pg_dump`) y `storage/app/private`.
 3. Detener el proceso de la cola.
 4. Publicar el código y ejecutar `composer install --no-dev -o` y `npm ci && npm run build`.
-5. Ejecutar `php artisan migrate --force`, `php artisan optimize:clear` y `php artisan queue:restart`.
+5. Ejecutar `php artisan migrate --force`, `php artisan optimize:clear` y `php artisan queue:restart`. Con las variables del servicio de agencias cargadas en el entorno (`REST_CLIENT`, `WS_CLIENT_ID`, `WS_USERNAME` y `WS_PASSWORD`), ejecutar `php artisan agencias:sincronizar`: la primera vez completa la localidad de todos los tickets ya cargados, lo que con más de un millón de tickets lleva alrededor de un minuto.
 6. Iniciar la cola bajo un supervisor con reinicio automático: un solo proceso `php artisan queue:work --timeout=600`, con un tiempo de detención mayor que 600 segundos y `DB_QUEUE_RETRY_AFTER=660`. En el servidor el proceso corre con el JIT de PHP (`php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=64M artisan queue:work ...`), que acelera la lectura de los archivos de Estímulo Poceada. Es optativo: no cambia ningún resultado.
 7. Anotar el commit publicado y comprobar los SHA-256 de la sección 2.
 
@@ -589,7 +595,7 @@ Sobre PostgreSQL 14, con procesos independientes:
 
 Del 16 de diciembre de 2026, sobre la versión de la sección 2, en macOS con PHP 8.5.13 y PostgreSQL 18.1.
 
-La suite automática tiene 909 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 18, junto con las de concurrencia y migraciones. Entre ellas:
+La suite automática tiene 931 pruebas. Pasan todas en PostgreSQL; en SQLite pasan todas salvo una, que requiere PostgreSQL y se omite. La carga de un archivo de 180 MB se omite donde PHP no acepta ese tamaño. Otras 9 corren aparte y solo en PostgreSQL: 6 de concurrencia, 2 de migraciones y la medición de volumen. La integración continua ejecuta la suite con cada cambio, en SQLite y en PostgreSQL 18, junto con las de concurrencia y migraciones. Entre ellas:
 
 | Prueba | Qué comprueba |
 |---|---|

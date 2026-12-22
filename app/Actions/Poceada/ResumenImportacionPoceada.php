@@ -3,11 +3,14 @@
 namespace App\Actions\Poceada;
 
 use App\Actions\Action;
+use App\Enums\ImportStatus;
 use App\Enums\TipoInstancia;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
+use App\Models\TicketPoceada;
 use App\Models\TicketPoceadaDescartado;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * ResumenImportacionPoceada
@@ -20,11 +23,17 @@ use Illuminate\Support\Carbon;
  * primera y la última diaria: no participa) y `fuera_de_promocion` (antes de la primera diaria o después de
  * la última: no participa). `descartados` indica que los tickets de esa fecha se descartaron al confirmar
  * porque su diaria ya se había sorteado; `descartados_al_confirmar` detalla los primeros, por línea del archivo.
+ *
+ * `sin_localidad` cuenta los tickets de la carga cuyo punto de venta no figura en el catálogo de agencias y
+ * detalla los primeros puntos de venta: actualizar las agencias los completa.
  */
 abstract class ResumenImportacionPoceada extends Action
 {
     /** Tickets descartados al confirmar que se detallan por carga; el resto se ve en el listado de tickets. */
     public const DESCARTADOS_A_DETALLAR = 100;
+
+    /** Puntos de venta sin localidad que se detallan por carga. */
+    public const PUNTOS_SIN_LOCALIDAD_A_DETALLAR = 20;
 
     /**
      * @return list<array<string, mixed>>
@@ -47,8 +56,9 @@ abstract class ResumenImportacionPoceada extends Action
         $paraDescartar = DescartarImportacionPoceada::datosDelSorteo($sorteo->id);
 
         $importaciones = $sorteo->importaciones()->with('user')->orderByDesc('id')->get();
+        $sinLocalidad = self::sinLocalidad($importaciones);
 
-        return $importaciones->map(function (ImportLog $import) use ($diarias, $finalConGanadores, $diaDeLaFinal, $primerDia, $ultimoDia, $paraDescartar): array {
+        return $importaciones->map(function (ImportLog $import) use ($diarias, $finalConGanadores, $diaDeLaFinal, $primerDia, $ultimoDia, $paraDescartar, $sinLocalidad): array {
             $resumen = $import->resumen ?? [];
             $porFecha = $resumen['por_fecha'] ?? [];
             ksort($porFecha);
@@ -100,11 +110,58 @@ abstract class ResumenImportacionPoceada extends Action
                 'errores' => $import->error_log ?? [],
                 'fechas' => $fechas,
                 'descartados_al_confirmar' => $descartadosAlConfirmar,
+                'sin_localidad' => $sinLocalidad[$import->id] ?? ['tickets' => 0, 'puntos' => 0, 'detalle' => []],
                 'puede_confirmar' => $motivoNoConfirmar === null,
                 'motivo_no_confirmar' => $motivoNoConfirmar,
                 'puede_descartar' => $motivoNoDescartar === null,
                 'motivo_no_descartar' => $motivoNoDescartar,
             ];
         })->all();
+    }
+
+    /**
+     * Tickets sin localidad de cada carga ya procesada, por punto de venta, con más tickets primero. Una sola
+     * consulta para todas las cargas, que recorre únicamente los tickets sin localidad (índice parcial).
+     *
+     * @param  Collection<int, ImportLog>  $importaciones
+     * @return array<int, array{tickets: int, puntos: int, detalle: list<array{agencia: int, subagencia: int, tickets: int}>}>
+     */
+    private static function sinLocalidad(Collection $importaciones): array
+    {
+        $procesadas = $importaciones
+            ->filter(fn (ImportLog $import): bool => in_array($import->status, [ImportStatus::PorConfirmar, ImportStatus::Completada], true))
+            ->pluck('id')
+            ->all();
+
+        if ($procesadas === []) {
+            return [];
+        }
+
+        return TicketPoceada::query()
+            ->whereIn('import_log_id', $procesadas)
+            ->whereNull('localidad')
+            ->select(['import_log_id', 'agencia', 'subagencia'])
+            ->selectRaw('count(*) as tickets')
+            ->groupBy('import_log_id', 'agencia', 'subagencia')
+            ->toBase()
+            ->get()
+            ->groupBy('import_log_id')
+            ->map(function (Collection $filas): array {
+                $puntos = $filas
+                    ->map(fn (object $punto): array => [
+                        'agencia' => (int) $punto->agencia,
+                        'subagencia' => (int) $punto->subagencia,
+                        'tickets' => (int) $punto->tickets,
+                    ])
+                    ->sortBy([['tickets', 'desc'], ['agencia', 'asc'], ['subagencia', 'asc']])
+                    ->values();
+
+                return [
+                    'tickets' => $puntos->sum('tickets'),
+                    'puntos' => $puntos->count(),
+                    'detalle' => $puntos->take(self::PUNTOS_SIN_LOCALIDAD_A_DETALLAR)->all(),
+                ];
+            })
+            ->all();
     }
 }

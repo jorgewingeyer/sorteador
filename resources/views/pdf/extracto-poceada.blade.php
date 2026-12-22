@@ -81,11 +81,12 @@
             border-top: 1.5px solid #82341a;
             padding-top: 4px;
         }
-        .ticket { width: 32%; }
-        .zona { width: 12%; text-align: center; }
-        .agencia { width: 13%; text-align: center; }
-        .subagencia { width: 13%; text-align: center; }
-        .premio { width: 30%; text-align: right; }
+        .ticket { width: 23%; }
+        .zona { width: 7%; text-align: center; }
+        .agencia { width: 8%; text-align: center; }
+        .subagencia { width: 9%; text-align: center; }
+        .localidad { width: 24%; text-align: center; }
+        .premio { width: 29%; text-align: right; }
         /* Las firmas van al final de la última página, justo encima de la leyenda. El espacio en blanco, que
            sigue a los ganadores, les reserva el lugar: si no entra en la página, pasa con las firmas a una nueva */
         .firmas-espacio {
@@ -166,6 +167,7 @@
                                 <th class="zona"><span>ZONA</span></th>
                                 <th class="agencia"><span>AG.</span></th>
                                 <th class="subagencia"><span>SUBAG.</span></th>
+                                <th class="localidad"><span>LOCALIDAD</span></th>
                                 <th class="premio"><span>PREMIO</span></th>
                             </tr>
                         </table>

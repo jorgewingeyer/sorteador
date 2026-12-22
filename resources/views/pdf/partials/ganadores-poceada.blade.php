@@ -6,6 +6,7 @@
         <td class="zona{{ $clase }}">{{ $zona }}</td>
         <td class="agencia{{ $clase }}">{{ $ganador['agencia'] }}</td>
         <td class="subagencia{{ $clase }}">{{ $ganador['subagencia'] }}</td>
+        <td class="localidad{{ $clase }}">{{ $ganador['localidad'] }}</td>
         <td class="premio{{ $clase }}">{{ $ganador['premio'] }}</td>
     </tr>
 @endforeach

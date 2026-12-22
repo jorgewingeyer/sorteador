@@ -293,6 +293,13 @@ export default function TicketsPoceadaList({
                                         )}
                                         <TableCell className="px-3">
                                             {item.punto_venta}
+                                            <span className="block font-medium">
+                                                {item.localidad ?? (
+                                                    <span className="font-normal text-muted-foreground">
+                                                        Sin localidad
+                                                    </span>
+                                                )}
+                                            </span>
                                             <span className="block text-xs text-muted-foreground">
                                                 Terminal {item.terminal}
                                             </span>

@@ -176,7 +176,7 @@
         </div>
         <div class="row">
             <span class="label">Punto de venta:</span>
-            <span class="value">{{ $ticket->puntoDeVenta() }}</span>
+            <span class="value">{{ $ticket->puntoDeVenta() }}{{ $ticket->localidad ? ' · '.$ticket->localidad : '' }}</span>
         </div>
         <div class="row">
             <span class="label">Terminal:</span>

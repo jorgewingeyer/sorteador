@@ -18,6 +18,8 @@ export interface WinnerResult {
     modalidad?: 'padron' | 'poceada';
     /** Punto de venta del ticket ganador (solo Poceada). */
     punto_venta?: string | null;
+    /** Localidad del punto de venta del ticket ganador (solo Poceada). */
+    localidad?: string | null;
 
     // Información de depuración
     debug_info?: {

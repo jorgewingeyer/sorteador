@@ -53,7 +53,7 @@ abstract class ListarTicketsPoceada extends Action
 
     public const FUERA_DE_PROMOCION = 'fuera_de_promocion';
 
-    private const COLUMNAS = ['id', 'import_log_id', 'id_ticket', 'fecha_venta', 'vendido_en', 'zona', 'agencia', 'subagencia', 'terminal', 'importe_centavos', 'cantidad_apuestas', 'estado', 'linea'];
+    private const COLUMNAS = ['id', 'import_log_id', 'id_ticket', 'fecha_venta', 'vendido_en', 'zona', 'agencia', 'subagencia', 'terminal', 'importe_centavos', 'cantidad_apuestas', 'estado', 'linea', 'localidad'];
 
     /**
      * @param  array<string, mixed>  $filtros  `estado`, `archivo` (id de la carga), `fecha` (Y-m-d), `ticket` y `page`
@@ -98,6 +98,7 @@ abstract class ListarTicketsPoceada extends Action
                 'fecha_venta' => $item->fecha_venta->format('Y-m-d'),
                 'vendido_en' => $item->vendido_en->toJSON(),
                 'punto_venta' => sprintf('Zona %d · Agencia %03d · Subagencia %02d', $item->zona, $item->agencia, $item->subagencia),
+                'localidad' => $item->localidad,
                 'terminal' => $item->terminal,
                 'importe_centavos' => $item->importe_centavos,
                 'cantidad_apuestas' => $item->cantidad_apuestas,

@@ -273,6 +273,17 @@
     font-weight: 600;
     text-shadow: 0 0.3cqh 1cqh rgba(0, 0, 0, 0.8);
 }
+/* En Estímulo Poceada, la localidad del punto de venta va en su renglón, entre el premio y la fecha */
+.escenario-festivo .win-localidad {
+    top: calc(var(--wp-top) + 6.4cqh);
+    font-size: 3.4cqh;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 0.4cqh 1.4cqh rgba(0, 0, 0, 0.8);
+}
+.escenario-festivo .win-localidad + .win-date {
+    top: calc(var(--wp-top) + 11.6cqh);
+}
 .escenario-festivo .win-shared {
     top: calc(var(--wp-top) + 10.6cqh);
 }
@@ -287,6 +298,7 @@
     padding: 0.6cqh 2.4cqh;
 }
 .escenario-festivo[data-theme='regalo'] .win-prize span,
+.escenario-festivo[data-theme='regalo'] .win-localidad span,
 .escenario-festivo[data-theme='regalo'] .win-date span {
     background: rgba(6, 15, 36, 0.62);
     padding: 0.5cqh 2.4cqh;
@@ -423,14 +435,18 @@
 .escenario-festivo[data-theme='maquina'] .cd {
     right: 54%;
 }
-/* Premio y fecha sobre una píldora del color del tema, para que se lean sobre la escena */
+/* Premio, localidad y fecha sobre una píldora del color del tema, para que se lean sobre la escena */
 .escenario-festivo[data-theme='anio'] .win-prize span,
+.escenario-festivo[data-theme='anio'] .win-localidad span,
 .escenario-festivo[data-theme='anio'] .win-date span,
 .escenario-festivo[data-theme='urna'] .win-prize span,
+.escenario-festivo[data-theme='urna'] .win-localidad span,
 .escenario-festivo[data-theme='urna'] .win-date span,
 .escenario-festivo[data-theme='bolillero'] .win-prize span,
+.escenario-festivo[data-theme='bolillero'] .win-localidad span,
 .escenario-festivo[data-theme='bolillero'] .win-date span,
 .escenario-festivo[data-theme='maquina'] .win-prize span,
+.escenario-festivo[data-theme='maquina'] .win-localidad span,
 .escenario-festivo[data-theme='maquina'] .win-date span {
     background: var(--pill);
     padding: 0.5cqh 2.4cqh;

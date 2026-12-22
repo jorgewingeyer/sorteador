@@ -2,9 +2,12 @@
 
 use App\Actions\Poceada\ArmarListaPoceada;
 use App\Actions\Poceada\ImportarArchivoPoceada;
+use App\Actions\Poceada\ResumenImportacionPoceada;
 use App\Enums\ImportStatus;
 use App\Jobs\PrepararListasDeSorteo;
 use App\Jobs\ProcesarBloquePoceada;
+use App\Jobs\SincronizarAgenciasAlCargar;
+use App\Models\Agencia;
 use App\Models\Ganador;
 use App\Models\ImportLog;
 use App\Models\Sorteo;
@@ -128,14 +131,62 @@ it('stores every field of each ticket', function () {
             'fecha_venta' => '2026-12-22', 'vendido_en' => '2026-12-22 23:59:58', 'zona' => '1', 'agencia' => '2', 'subagencia' => '4',
             'terminal' => '000010141072', 'nro_sorteo' => '2400', 'id_transaccion' => '0000000001', 'importe_centavos' => '150000',
             'cantidad_apuestas' => '1', 'estado' => 'R', 'linea' => '1', 'created_at' => '2026-12-21 22:30:15',
+            'localidad' => null,
         ],
         [
             'sorteo_id' => (string) $sorteo->id, 'import_log_id' => (string) $import->id, 'id_ticket' => '000000000000000007',
             'fecha_venta' => '2026-12-21', 'vendido_en' => '2026-12-21 10:15:00', 'zona' => '9', 'agencia' => '120', 'subagencia' => '7',
             'terminal' => '000000000099', 'nro_sorteo' => '99999', 'id_transaccion' => '9999999999', 'importe_centavos' => '999999999',
             'cantidad_apuestas' => '12', 'estado' => null, 'linea' => '2', 'created_at' => '2026-12-21 22:30:15',
+            'localidad' => null,
         ],
     ]);
+});
+
+it('gives each ticket the locality of its agency and subagency and reports the points of sale the catalog lacks', function () {
+    Agencia::factory()->create(['agencia' => 2, 'subagencia' => 4, 'zona' => 1, 'localidad' => 'RESISTENCIA']);
+    $sorteo = sorteoPoceada();
+
+    // Con el servicio sin configurar (como en las pruebas) la actualización del catálogo no frena la carga
+    ImportarArchivoPoceada::execute(archivoPoceada([
+        lineaPoceada(['id_ticket' => '000000000000000001']),
+        lineaPoceada(['id_ticket' => '000000000000000002', 'zona' => '4']),
+        lineaPoceada(['id_ticket' => '000000000000000003', 'agencia' => '635', 'subagencia' => '03']),
+        lineaPoceada(['id_ticket' => '000000000000000004', 'agencia' => '635', 'subagencia' => '03']),
+        lineaPoceada(['id_ticket' => '000000000000000005', 'agencia' => '120', 'subagencia' => '07']),
+    ]), $sorteo);
+
+    expect(TicketPoceada::query()->orderBy('linea')->pluck('localidad')->all())->toBe(['RESISTENCIA', 'RESISTENCIA', null, null, null])
+        ->and(collect(ResumenImportacionPoceada::execute($sorteo))->sole()['sin_localidad'])->toBe([
+            'tickets' => 3,
+            'puntos' => 2,
+            'detalle' => [
+                ['agencia' => 635, 'subagencia' => 3, 'tickets' => 2],
+                ['agencia' => 120, 'subagencia' => 7, 'tickets' => 1],
+            ],
+        ]);
+});
+
+it('completes at the end of the import the tickets of points of sale added to the catalog meanwhile', function () {
+    Queue::fake();
+    $import = ImportarArchivoPoceada::execute(archivoPoceada(lineasConTicketsCorrelativos(1, 10001)), sorteoPoceada());
+    $bloques = Queue::pushed(ProcesarBloquePoceada::class);
+
+    $bloques[0]->handle();
+    Agencia::factory()->create(['agencia' => 2, 'subagencia' => 4, 'localidad' => 'FONTANA']);
+    $bloques[1]->handle();
+
+    expect($import->refresh()->status)->toBe(ImportStatus::PorConfirmar)
+        ->and(TicketPoceada::query()->whereNull('localidad')->count())->toBe(0);
+});
+
+it('queues the update of the agencies before the blocks of the file', function () {
+    config()->set('queue.default', 'database');
+
+    ImportarArchivoPoceada::execute(archivoPoceada(lineasConTicketsCorrelativos(1, 10001)), sorteoPoceada());
+
+    expect(DB::table('jobs')->orderBy('id')->pluck('payload')->map(fn (string $payload): string => json_decode($payload, true)['displayName'])->all())
+        ->toBe([SincronizarAgenciasAlCargar::class, ProcesarBloquePoceada::class, ProcesarBloquePoceada::class]);
 });
 
 it('splits large files in blocks of 10,000 lines', function () {

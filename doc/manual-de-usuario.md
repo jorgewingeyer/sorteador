@@ -139,6 +139,12 @@ Los tickets participan solo después de confirmar el archivo. Al confirmarlo, el
 
 Mientras hay un archivo procesándose o sin confirmar no se puede subir otro ni sortear. El mismo archivo no se puede subir dos veces.
 
+### Localidad de cada ticket
+
+El archivo no trae la localidad del punto de venta: el sistema la toma del catálogo de agencias de la Lotería, por agencia y subagencia. Al subir cada archivo el catálogo se actualiza solo. Debajo de la zona de carga figuran la cantidad de agencias y subagencias del catálogo y cuándo se actualizó por última vez.
+
+Si algún punto de venta del archivo no figura en el catálogo, el desglose lo avisa: cuántos tickets quedaron sin localidad y de qué agencias y subagencias. En ese caso presionar **Actualizar agencias**. Si siguen sin figurar, los tickets participan igual, sin localidad. La localidad no cambia en qué sorteos participa un ticket ni quién gana: solo se muestra en el listado de tickets, en los ganadores, en la pantalla del sorteo y en el extracto.
+
 ### Dónde juega cada ticket
 
 Un archivo puede traer ventas de varias fechas. Para cada fecha, el desglose indica:
@@ -175,7 +181,7 @@ Una vez sorteada la final no se pueden sumar más tickets.
 
 ### Consultar los tickets
 
-**Ver los tickets**, en la sección **Archivos de la Poceada**, y **Ver sus tickets**, en cada archivo, llevan al listado de tickets del sorteo en **Participantes**. Se ordenan por número y muestran fecha y hora de venta, dónde juega cada uno, punto de venta, importe y cantidad de apuestas, archivo y línea, y en qué instancia ganó.
+**Ver los tickets**, en la sección **Archivos de la Poceada**, y **Ver sus tickets**, en cada archivo, llevan al listado de tickets del sorteo en **Participantes**. Se ordenan por número y muestran fecha y hora de venta, dónde juega cada uno, punto de venta y su localidad, importe y cantidad de apuestas, archivo y línea, y en qué instancia ganó.
 
 El primer filtro elige qué tickets ver:
 
@@ -271,7 +277,7 @@ El navegador reproduce sonido recién después de un clic en la página. Vale ta
 
 ![Instancia lista para sortear](imagenes/06-instancia.png)
 
-En la pantalla del sorteo comienza la cuenta regresiva. Al terminar se realiza el sorteo y aparece el número ganador: el cartón o, en Estímulo Poceada, el ticket con su punto de venta. En el panel, el ganador se agrega a la lista sin recargar la página.
+En la pantalla del sorteo comienza la cuenta regresiva. Al terminar se realiza el sorteo y aparece el número ganador: el cartón o, en Estímulo Poceada, el ticket con la localidad y el punto de venta. En el panel, el ganador se agrega a la lista sin recargar la página.
 
 ![Cartón ganador en la pantalla del sorteo](imagenes/08-pantalla-ganador.jpg)
 
@@ -324,7 +330,7 @@ En la página del sorteo, **Editar nombre** permite cambiar el nombre, la descri
 
 Cuando una instancia de Estímulo Poceada finaliza con ganadores, se puede descargar su extracto en PDF con **Extracto**, en la pantalla de la instancia o en su renglón de la página del sorteo.
 
-- El extracto de una diaria lista sus ganadores ordenados por zona: número de ticket, zona, agencia, subagencia y premio. El título es el nombre del sorteo; arriba figura el día del sorteo.
+- El extracto de una diaria lista sus ganadores ordenados por zona: número de ticket, zona, agencia, subagencia, localidad y premio. El título es el nombre del sorteo; arriba figura el día del sorteo.
 - El extracto final reúne a los ganadores de todo el sorteo: cada diaria por fecha de venta y, al cierre, la final. Su título es "EXTRACTO FINAL:" seguido del nombre del sorteo. Se descarga con **Extracto final**, en el renglón de la final ya sorteada o, cuando todas las instancias finalizaron, en el aviso de la página del sorteo. Desde ese aviso también se obtiene en un sorteo sin final.
 
 El diseño se elige en el sorteo, con **Editar nombre**, y se puede cambiar en cualquier momento: el extracto se genera con el diseño elegido al descargarlo.
@@ -396,6 +402,7 @@ La cuenta del administrador no se puede desactivar ni restablecer desde esta sec
 | No se pudo completar la operación por una falla del servidor. | No se registró ningún resultado. Volver a intentarlo y, si se repite, avisar al equipo técnico |
 | El archivo comprimido está dañado o incompleto: vuelve a subirlo. | Volver a subir el archivo; si se repite, avisar al equipo técnico |
 | La cola de trabajos no avanza... | Avisar al equipo técnico: los archivos y las listas no se van a procesar hasta que se resuelva |
+| No se pudieron actualizar las agencias... | El servicio de agencias de la Lotería no respondió. Volver a intentarlo más tarde; si se repite, avisar al equipo técnico. Los tickets se pueden confirmar y sortear igual |
 | Tu sesión venció. | Volver a iniciar sesión |
 
 Si la importación no avanza o las listas no se preparan, avisar al equipo técnico: el proceso que las ejecuta puede estar detenido.

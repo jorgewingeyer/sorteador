@@ -97,6 +97,7 @@ export function EscenarioFestivo({
                             {winner.punto_venta
                                 ? `, ${winner.punto_venta}`
                                 : ''}
+                            {winner.localidad ? `, ${winner.localidad}` : ''}
                         </span>
                     </div>
                     <div className="win-prize">
@@ -105,6 +106,11 @@ export function EscenarioFestivo({
                             <small>· {winner.posicion_sorteo}º premio</small>
                         </span>
                     </div>
+                    {winner.localidad && (
+                        <div className="win-localidad">
+                            <span>{winner.localidad}</span>
+                        </div>
+                    )}
                     <div className="win-date">
                         <span>
                             {winner.punto_venta

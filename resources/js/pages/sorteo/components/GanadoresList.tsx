@@ -75,6 +75,14 @@ export default function GanadoresList({
                                         <div className="font-semibold break-words">
                                             {ganador.ticket_poceada.punto_venta}
                                         </div>
+                                        {ganador.ticket_poceada.localidad && (
+                                            <div className="font-medium break-words">
+                                                {
+                                                    ganador.ticket_poceada
+                                                        .localidad
+                                                }
+                                            </div>
+                                        )}
                                         <div className="text-sm text-muted-foreground">
                                             Vendido el{' '}
                                             {fechaDeVenta(

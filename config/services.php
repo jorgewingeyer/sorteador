@@ -28,6 +28,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+     * Servicio de agencias de la Lotería (GeneXus, en app.chaco.gob.ar): de él sale la localidad de cada
+     * agencia y subagencia. REST_CLIENT es la dirección base, sin barra final.
+     */
+    'agencias' => [
+        'url' => env('REST_CLIENT'),
+        'client_id' => env('WS_CLIENT_ID'),
+        'username' => env('WS_USERNAME'),
+        'password' => env('WS_PASSWORD'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

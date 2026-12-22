@@ -218,6 +218,7 @@ it('discards on confirmation the late tickets of a drawn daily and keeps the res
     ConfirmarImportacionPoceada::execute(cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(1)]], ImportStatus::PorConfirmar));
     sortear($diaria13);
     $archivo14 = cargaDePromocion($sorteo, ['2026-12-13' => [ticketDePromocion(2), ticketDePromocion(4)], '2026-12-14' => [ticketDePromocion(3)]], ImportStatus::PorConfirmar);
+    $archivo14->tickets()->update(['localidad' => 'FONTANA']);
 
     ConfirmarImportacionPoceada::execute($archivo14, ['2026-12-13'], true);
 
@@ -225,8 +226,8 @@ it('discards on confirmation the late tickets of a drawn daily and keeps the res
     expect($archivo14->refresh()->status)->toBe(ImportStatus::Completada)
         ->and($archivo14->fechas_descartadas)->toBe(['2026-12-13'])
         ->and($archivo14->tickets()->pluck('id_ticket')->all())->toBe([ticketDePromocion(3)])
-        ->and($archivo14->ticketsDescartados()->orderBy('linea')->get(['id_ticket', 'fecha_venta', 'linea', 'sorteo_id'])->map(fn ($ticket) => [$ticket->id_ticket, $ticket->fecha_venta->format('Y-m-d'), $ticket->linea, $ticket->sorteo_id])->all())
-        ->toBe([[ticketDePromocion(2), '2026-12-13', 1, $sorteo->id], [ticketDePromocion(4), '2026-12-13', 2, $sorteo->id]])
+        ->and($archivo14->ticketsDescartados()->orderBy('linea')->get(['id_ticket', 'fecha_venta', 'linea', 'sorteo_id', 'localidad'])->map(fn ($ticket) => [$ticket->id_ticket, $ticket->fecha_venta->format('Y-m-d'), $ticket->linea, $ticket->sorteo_id, $ticket->localidad])->all())
+        ->toBe([[ticketDePromocion(2), '2026-12-13', 1, $sorteo->id, 'FONTANA'], [ticketDePromocion(4), '2026-12-13', 2, $sorteo->id, 'FONTANA']])
         ->and(collect($resumen['fechas'])->pluck('descartados', 'fecha')->all())->toBe(['2026-12-13' => true, '2026-12-14' => false])
         ->and($resumen['descartados_al_confirmar'])->toBe([
             ['ticket' => ticketDePromocion(2), 'fecha' => '2026-12-13', 'linea' => 1],

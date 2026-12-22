@@ -309,6 +309,45 @@ function DesgloseArchivoPoceada({
                 </div>
             )}
 
+            {archivo.sin_localidad.tickets > 0 && (
+                <div className={cn(CAJA_AVISO, 'flex gap-3')} role="note">
+                    <AlertTriangle
+                        className={cn(
+                            'mt-0.5 size-4 shrink-0',
+                            TONO_CLASES.falta,
+                        )}
+                    />
+                    <span>
+                        <strong className={TONO_CLASES.falta}>
+                            {contar(
+                                archivo.sin_localidad.tickets,
+                                'ticket no tiene',
+                                'tickets no tienen',
+                            )}{' '}
+                            localidad:
+                        </strong>{' '}
+                        {contar(
+                            archivo.sin_localidad.puntos,
+                            'punto de venta no figura',
+                            'puntos de venta no figuran',
+                        )}{' '}
+                        en el catálogo de agencias (
+                        {archivo.sin_localidad.detalle
+                            .map(
+                                (punto) =>
+                                    `Ag. ${String(punto.agencia).padStart(3, '0')} Sub. ${String(punto.subagencia).padStart(2, '0')}`,
+                            )
+                            .join(', ')}
+                        {archivo.sin_localidad.puntos >
+                        archivo.sin_localidad.detalle.length
+                            ? ' y otros'
+                            : ''}
+                        ). Actualiza las agencias; si siguen sin figurar, los
+                        tickets juegan igual, sin localidad.
+                    </span>
+                </div>
+            )}
+
             {porConfirmar && fuera > 0 && (
                 <p className="text-sm text-muted-foreground">
                     {avisoDeTicketsFueraDePromocion(fuera)}

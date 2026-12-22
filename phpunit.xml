@@ -41,5 +41,9 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="REST_CLIENT" value=""/>
+        <env name="WS_CLIENT_ID" value=""/>
+        <env name="WS_USERNAME" value=""/>
+        <env name="WS_PASSWORD" value=""/>
     </php>
 </phpunit>

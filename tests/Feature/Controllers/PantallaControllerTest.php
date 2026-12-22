@@ -8,6 +8,7 @@ use App\Models\AjustesPantalla;
 use App\Models\ImportLog;
 use App\Models\InstanciaSorteo;
 use App\Models\PremioInstancia;
+use App\Models\TicketPoceada;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
 
@@ -72,9 +73,10 @@ it('shows the winner on the screen without personal data', function () {
     $respuesta = pantalla();
 
     expect($respuesta->json('en_vivo.id'))->toBe($inicio['id'])
-        ->and(array_keys($respuesta->json('en_vivo.ganador')))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta'])
+        ->and(array_keys($respuesta->json('en_vivo.ganador')))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta', 'localidad'])
         ->and($respuesta->json('en_vivo.ganador.modalidad'))->toBe('padron')
         ->and($respuesta->json('en_vivo.ganador.punto_venta'))->toBeNull()
+        ->and($respuesta->json('en_vivo.ganador.localidad'))->toBeNull()
         ->and($respuesta->json('en_vivo.ganador.carton_number'))->toBe('1001');
 });
 
@@ -203,9 +205,10 @@ it('sends any design to the screens', function (DisenoPantalla $diseno) {
     pantalla()->assertJsonPath('pantalla.diseno', $diseno->value);
 })->with(fn () => DisenoPantalla::cases());
 
-it('shows the point of sale and no personal data for a ticket winner', function () {
+it('shows the point of sale, its locality and no personal data for a ticket winner', function () {
     $sorteo = sorteoPoceada();
     cargaPoceada($sorteo, ['2026-12-21' => ['000000000000000777']]);
+    TicketPoceada::query()->update(['localidad' => 'VILLA ANGELA']);
     $diaria = diariaPoceada($sorteo, '2026-12-21');
     ArmarListaPoceada::execute($diaria->id);
     fijarIndiceSorteado(0);
@@ -218,7 +221,8 @@ it('shows the point of sale and no personal data for a ticket winner', function 
     expect($ganador['carton_number'])->toBe('000000000000000777')
         ->and($ganador['modalidad'])->toBe('poceada')
         ->and($ganador['punto_venta'])->toBe('Zona 1 · Agencia 002 · Subagencia 04')
-        ->and(array_keys($ganador))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta']);
+        ->and($ganador['localidad'])->toBe('VILLA ANGELA')
+        ->and(array_keys($ganador))->toBe(['carton_number', 'premio', 'posicion_sorteo', 'total_ganadores', 'timestamp', 'modalidad', 'punto_venta', 'localidad']);
 });
 
 it('tells the screens the modalidad of the active sorteo', function () {

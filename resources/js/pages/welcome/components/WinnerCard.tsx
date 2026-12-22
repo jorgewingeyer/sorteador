@@ -113,9 +113,19 @@ export function WinnerCard({ winner, onClose }: WinnerCardProps) {
                     >
                         {numero.texto}
                     </p>
+                    {winner.localidad && (
+                        <p
+                            className="mt-3 font-bold text-white"
+                            style={{
+                                fontSize: 'clamp(1rem, 3.5vmin, 3.5rem)',
+                            }}
+                        >
+                            {winner.localidad}
+                        </p>
+                    )}
                     {winner.punto_venta && (
                         <p
-                            className="mt-3 font-semibold text-white/70"
+                            className={`${winner.localidad ? 'mt-1' : 'mt-3'} font-semibold text-white/70`}
                             style={{
                                 fontSize: 'clamp(0.875rem, 2.5vmin, 2.5rem)',
                             }}

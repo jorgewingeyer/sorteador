@@ -3,6 +3,7 @@
 namespace App\Actions\Sorteo;
 
 use App\Actions\Action;
+use App\Actions\Agencias\SincronizarAgencias;
 use App\Actions\Instancia\EliminarDiaria;
 use App\Actions\Instancia\SiguientePaso;
 use App\Actions\Poceada\ResumenImportacionPoceada;
@@ -21,7 +22,7 @@ abstract class DetalleSorteo extends Action
     /**
      * Padrón e instancias del sorteo, con lo que le falta a cada una.
      *
-     * @return array{padron: array<string, mixed>|null, archivos: list<array<string, mixed>>|null, instancias: array<int, array<string, mixed>>, cola: array{pendientes: int, mas_antiguo_desde: ?string, demorada: bool, fallidos_ultimas_24h: int}}
+     * @return array{padron: array<string, mixed>|null, archivos: list<array<string, mixed>>|null, agencias: array{cantidad: int, actualizadas_en: string|null}|null, instancias: array<int, array<string, mixed>>, cola: array{pendientes: int, mas_antiguo_desde: ?string, demorada: bool, fallidos_ultimas_24h: int}}
      */
     public static function execute(Sorteo $sorteo): array
     {
@@ -42,6 +43,7 @@ abstract class DetalleSorteo extends Action
         return [
             'padron' => $esPoceada ? null : self::padron($sorteo->ultimoImport),
             'archivos' => $esPoceada ? ResumenImportacionPoceada::execute($sorteo) : null,
+            'agencias' => $esPoceada ? SincronizarAgencias::estado() : null,
             'instancias' => $instancias->map(fn (InstanciaSorteo $instancia): array => self::instancia($instancia, $sorteo))->all(),
             'cola' => EstadoDeLaCola::execute(),
         ];

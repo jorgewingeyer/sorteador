@@ -10,6 +10,7 @@ use App\Actions\Instancia\RemovePremioFromInstancia;
 use App\Actions\Instancia\SiguientePaso;
 use App\Actions\Instancia\UpdateInstancia;
 use App\Actions\Premios\GetAllPremios;
+use App\Actions\Sorteo\DatosDelSorteo;
 use App\Actions\Sorteo\ReglasDeModalidad;
 use App\Actions\Sorteo\StoreInstanciaSorteo;
 use App\Http\Requests\Instancia\AddPremioRequest;
@@ -19,6 +20,7 @@ use App\Http\Requests\Instancia\SaveRequest;
 use App\Http\Resources\InstanciaSorteoResource;
 use App\Http\Resources\Premios\PremioResource;
 use App\Http\Resources\SorteoResource;
+use App\Models\Ganador;
 use App\Models\InstanciaSorteo;
 use App\Models\Sorteo;
 use Illuminate\Database\QueryException;
@@ -40,9 +42,12 @@ class InstanciaSorteoController extends Controller
             'ganadores' => fn ($query) => $query->orderByDesc('id'),
             'ganadores.premioInstancia.premio',
             'ganadores.inscripto',
-            'ganadores.ticketPoceada',
+            'ganadores.ticketPoceada.importLog:id,file_name,created_at',
             'ganadores.entregaPremio',
         ]);
+
+        $datosDelSorteo = DatosDelSorteo::execute($instancia);
+        $instancia->ganadores->each(fn (Ganador $ganador) => $ganador->setAttribute('datos_del_sorteo', $datosDelSorteo[$ganador->carton_number] ?? null));
 
         // Count participants ready for raffle
         $participantsCount = $instancia->participantesSorteo()->count();

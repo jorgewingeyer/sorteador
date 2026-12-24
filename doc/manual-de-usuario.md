@@ -297,6 +297,12 @@ Si el panel muestra un error después de presionar **Ejecutar Sorteo**, revisar 
 
 Los ganadores figuran en la pantalla de la instancia, el más reciente primero.
 
+Debajo de cada ganador se muestran los datos de su sorteo:
+
+- **Posición sorteada**: el lugar que salió, contado desde 1, y cuántos participantes había en la lista. Si la instancia tiene varios premios, se cuenta sobre los que quedaban en ese momento.
+- **Id en la lista** y **Rango de la lista** (Estímulo Poceada): el número interno del ticket en la lista del sorteo, y el primero y el último de esa lista. En el primer premio de la instancia, la posición es el id menos el comienzo del rango, más uno.
+- **Línea en el archivo** (Estímulo Poceada): el renglón del ticket en el archivo de ventas, con el nombre del archivo y la fecha en que se cargó. No coincide con la posición, porque la lista se ordena por número de ticket y solo incluye los del sorteo.
+
 ![Ganadores de la instancia](imagenes/10-ganadores.png)
 
 1. Presionar **Entregar** en el renglón del ganador.

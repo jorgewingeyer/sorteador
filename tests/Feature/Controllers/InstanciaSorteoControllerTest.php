@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Participantes\CleanParticipantesAction;
+use App\Actions\Poceada\ArmarListaPoceada;
 use App\Enums\InstanciaStatus;
 use App\Models\Ganador;
 use App\Models\ParticipanteSorteo;
@@ -117,4 +118,21 @@ it('gives the panel the point of sale of a ticket winner and no personal data', 
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('ganadores.0.ticket_poceada.punto_venta', 'Zona 1 · Agencia 002 · Subagencia 04')
             ->where('ganadores.0.inscripto', null));
+});
+
+it('gives the panel where each winner came from', function () {
+    $diaria = diariaPoceada(sorteoPoceada(), '2026-12-21');
+    cargaPoceada($diaria->sorteo, ['2026-12-21' => ['000000000000000002', '000000000000000001']]);
+    ArmarListaPoceada::execute($diaria->id);
+    $id = ParticipanteSorteo::where('instancia_sorteo_id', $diaria->id)->max('id');
+    fijarIndiceSorteado(1);
+    sortear($diaria);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('instancias.show', $diaria))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('ganadores.0.datos_del_sorteo', ['posicion' => 2, 'participantes' => 2, 'lista' => ['id' => $id, 'desde' => $id - 1, 'hasta' => $id]])
+            ->where('ganadores.0.ticket_poceada.linea', 1)
+            ->where('ganadores.0.ticket_poceada.import_log.file_name', 'AQP.txt')
+            ->missing('ganadores.0.ticket_poceada.import_log.sha256'));
 });

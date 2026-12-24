@@ -273,6 +273,19 @@ export interface TicketPoceada {
     punto_venta: string;
     /** Del catálogo de agencias; `null` si el punto de venta no figura. */
     localidad: string | null;
+    /** Número de línea en el archivo de la carga, desde 1. */
+    linea: number;
+    /** Archivo del que salió el ticket; solo viaja en los ganadores del panel. */
+    import_log?: { file_name: string; created_at: string } | null;
+}
+
+/** De dónde salió un ganador: lo que registró la auditoría de su sorteo. */
+export interface DatosDelSorteo {
+    /** Desde 1, en la lista tal como estaba en ese sorteo. */
+    posicion: number;
+    participantes: number;
+    /** Id en la lista completa y su rango; `null` en padrón o si no se puede deducir. */
+    lista: { id: number; desde: number; hasta: number } | null;
 }
 
 export interface GanadorDeInstancia {
@@ -283,6 +296,7 @@ export interface GanadorDeInstancia {
     inscripto?: { full_name: string; dni: string };
     ticket_poceada?: TicketPoceada | null;
     premio_instancia?: { premio: { nombre: string } };
+    datos_del_sorteo?: DatosDelSorteo | null;
     entrega_premio?: {
         id: number;
         fecha_entrega: string;
